@@ -28,5 +28,6 @@ detekt {
 
 dependencies {
     api(libs.compose.ui.test.junit4)
+    implementation(libs.espresso.core)
     testImplementation(libs.junit)
 }
