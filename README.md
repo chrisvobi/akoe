@@ -23,6 +23,16 @@ val compose = createAndroidComposeRule<MainActivity>()
 - Compose only · minSdk 26 · Apache 2.0
 - Requires a device or emulator with TalkBack installed.
 
+## Building
+
+Audroid builds with JDK 17 or newer; the JDK bundled with Android Studio (`jbr`) works.
+
+```bash
+./gradlew build                    # compile, unit tests and detekt (the check every change must pass)
+./gradlew detekt --auto-correct    # fix formatting findings
+./gradlew dokkaGenerate            # API docs in build/dokka/html
+```
+
 ## Contributing
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in the
