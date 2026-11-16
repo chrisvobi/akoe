@@ -16,6 +16,7 @@ android {
 }
 
 kotlin {
+    coreLibrariesVersion = "2.1.0"
     compilerOptions {
         apiVersion.set(KotlinVersion.KOTLIN_2_1)
         languageVersion.set(KotlinVersion.KOTLIN_2_1)
