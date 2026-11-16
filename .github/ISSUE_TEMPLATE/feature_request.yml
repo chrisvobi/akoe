@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a capability, assertion or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to test or do?
+      description: The accessibility behavior or workflow you can't cover today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would it look like?
+      description: A sketch of the test code you'd like to write, if you have one.
+      render: kotlin
+  - type: textarea
+    id: talkback
+    attributes:
+      label: How does a TalkBack user experience this?
+      description: The gestures, focus moves or announcements involved, if relevant.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered

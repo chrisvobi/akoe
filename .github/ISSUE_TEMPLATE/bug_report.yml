@@ -1,0 +1,83 @@
+name: Bug report
+description: Audroid behaves incorrectly, crashes, or reports a wrong result.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! TalkBack behavior depends heavily on the device, Android version and
+        TalkBack version, so please fill in every field. Security issues: see SECURITY.md instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what Audroid did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: The composable under test and the test code, as small as possible.
+      render: kotlin
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Failure output
+      description: The full assertion or error message, including the TalkBack walk/steps transcript if there is one.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: failure-kind
+    attributes:
+      label: Kind of failure
+      options:
+        - Wrong accessibility result (assertion passed/failed incorrectly)
+        - Environment / setup error (TalkBack not starting, device not ready, ...)
+        - Crash or exception inside Audroid
+        - Flaky (different results across runs)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: audroid-version
+    attributes:
+      label: Audroid version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device or emulator image
+      placeholder: "Emulator, API 36.1 google_apis_playstore x86_64 / Pixel 8"
+    validations:
+      required: true
+  - type: input
+    id: api-level
+    attributes:
+      label: Android API level
+      placeholder: "36"
+    validations:
+      required: true
+  - type: input
+    id: talkback-version
+    attributes:
+      label: TalkBack version
+      description: "adb shell dumpsys package com.google.android.marvin.talkback | grep versionName"
+      placeholder: "16.0.0.777931756"
+    validations:
+      required: true
+  - type: input
+    id: compose-version
+    attributes:
+      label: Compose BOM / UI version
+      placeholder: "2025.10.00"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Does it reproduce every run? Did it work on another device or TalkBack version?
