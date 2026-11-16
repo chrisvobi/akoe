@@ -52,6 +52,18 @@ class ControlTest {
     }
 
     @Test
+    fun eventsArePagedToStayUnderTheBinderLimit() {
+        val big = Journal(capacity = 10_000) { 0 }
+        repeat(MAX_EVENTS_PER_CALL + 1) { big.record("e") }
+        val control = Control(allowlist, big)
+
+        val events = control.call(APP_UID, "events", "0").getJSONArray("events")
+
+        assertEquals(MAX_EVENTS_PER_CALL, events.length())
+        assertEquals(1, events.getJSONObject(0).getLong("seq"))
+    }
+
+    @Test
     fun eventsWithInvalidArgReturnsAnError() {
         assertTrue(control.call(APP_UID, "events", "abc").has("error"))
     }

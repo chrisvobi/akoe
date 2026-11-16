@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 
-class ControlProvider : ContentProvider() {
+internal class ControlProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle = Bundle().apply {
         putString("json", Driver.control.call(Binder.getCallingUid(), method, arg).toString())

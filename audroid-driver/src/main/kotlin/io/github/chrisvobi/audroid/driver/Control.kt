@@ -5,6 +5,9 @@ import org.json.JSONObject
 
 internal const val PROTOCOL_VERSION = 1
 
+// Why: one Binder transaction is limited to about 1 MB; clients page through larger backlogs.
+internal const val MAX_EVENTS_PER_CALL = 500
+
 internal class Control(private val allowlist: Allowlist, private val journal: Journal) {
 
     fun call(callerUid: Int, method: String, arg: String?): JSONObject {
@@ -29,7 +32,7 @@ internal class Control(private val allowlist: Allowlist, private val journal: Jo
 
     private fun events(arg: String?): JSONObject {
         val afterSeq = if (arg == null) 0L else arg.toLongOrNull() ?: return failure("afterSeq is not a number: $arg")
-        val events = journal.since(afterSeq).map {
+        val events = journal.since(afterSeq, MAX_EVENTS_PER_CALL).map {
             JSONObject(it.fields).put("seq", it.seq).put("time", it.time).put("type", it.type)
         }
         return JSONObject().put("events", JSONArray(events))

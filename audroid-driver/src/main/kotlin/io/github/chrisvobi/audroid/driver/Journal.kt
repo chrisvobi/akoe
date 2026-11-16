@@ -16,10 +16,10 @@ internal class Journal(private val capacity: Int, private val clock: () -> Long)
     }
 
     @Synchronized
-    fun since(afterSeq: Long): List<Event> {
+    fun since(afterSeq: Long, limit: Int = Int.MAX_VALUE): List<Event> {
         val firstSeq = events.firstOrNull()?.seq ?: return emptyList()
-        val from = (afterSeq - firstSeq + 1).coerceIn(0, events.size.toLong()).toInt()
-        return events.subList(from, events.size).toList()
+        val from = if (afterSeq < firstSeq) 0 else (afterSeq - firstSeq + 1).coerceAtMost(events.size.toLong()).toInt()
+        return events.subList(from, events.size).take(limit)
     }
 
     @Synchronized

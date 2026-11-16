@@ -37,6 +37,15 @@ class JournalTest {
         assertEquals(listOf(3L, 4L, 5L), journal.since(0).map { it.seq })
         assertEquals(listOf(4L, 5L), journal.since(3).map { it.seq })
         assertEquals(emptyList<Journal.Event>(), journal.since(9))
+        assertEquals(listOf(3L, 4L, 5L), journal.since(Long.MIN_VALUE).map { it.seq })
+    }
+
+    @Test
+    fun sinceReturnsAtMostLimitOldestFirst() {
+        repeat(3) { journal.record("e$it") }
+
+        assertEquals(listOf(2L, 3L), journal.since(1, limit = 5).map { it.seq })
+        assertEquals(listOf(1L, 2L), journal.since(0, limit = 2).map { it.seq })
     }
 
     @Test
