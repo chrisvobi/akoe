@@ -13,9 +13,9 @@ class AuthorizeReceiver : BroadcastReceiver() {
         val error = when {
             packageName == null -> "missing --es package"
 
-            intent.action == "$PACKAGE.AUTHORIZE" -> authorize(context, packageName)
+            intent.action == "${context.packageName}.AUTHORIZE" -> authorize(context, packageName)
 
-            intent.action == "$PACKAGE.REVOKE" -> {
+            intent.action == "${context.packageName}.REVOKE" -> {
                 Driver.allowlist.revoke(packageName)
                 null
             }
@@ -33,7 +33,6 @@ class AuthorizeReceiver : BroadcastReceiver() {
     }
 
     private companion object {
-        const val PACKAGE = "io.github.chrisvobi.audroid.driver"
         const val RESULT_ERROR = 1
     }
 }

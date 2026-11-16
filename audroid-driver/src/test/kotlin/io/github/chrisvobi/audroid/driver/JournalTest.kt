@@ -35,6 +35,8 @@ class JournalTest {
         repeat(5) { journal.record("e$it") }
 
         assertEquals(listOf(3L, 4L, 5L), journal.since(0).map { it.seq })
+        assertEquals(listOf(4L, 5L), journal.since(3).map { it.seq })
+        assertEquals(emptyList<Journal.Event>(), journal.since(9))
     }
 
     @Test

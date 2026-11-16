@@ -23,23 +23,17 @@ internal class Control(private val allowlist: Allowlist, private val journal: Jo
                 JSONObject().put("ok", true)
             }
 
-            else -> error("unknown method: $method")
+            else -> failure("unknown method: $method")
         }
     }
 
     private fun events(arg: String?): JSONObject {
-        val afterSeq = if (arg == null) 0L else arg.toLongOrNull() ?: return error("afterSeq is not a number: $arg")
-        val events = JSONArray()
-        journal.since(afterSeq).forEach { event ->
-            events.put(
-                JSONObject(event.fields)
-                    .put("seq", event.seq)
-                    .put("time", event.time)
-                    .put("type", event.type),
-            )
+        val afterSeq = if (arg == null) 0L else arg.toLongOrNull() ?: return failure("afterSeq is not a number: $arg")
+        val events = journal.since(afterSeq).map {
+            JSONObject(it.fields).put("seq", it.seq).put("time", it.time).put("type", it.type)
         }
-        return JSONObject().put("events", events)
+        return JSONObject().put("events", JSONArray(events))
     }
 
-    private fun error(message: String) = JSONObject().put("error", message)
+    private fun failure(message: String) = JSONObject().put("error", message)
 }
