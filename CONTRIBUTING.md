@@ -26,8 +26,6 @@ export JAVA_HOME="/path/to/Android Studio/jbr"
 Instrumentation tests drive TalkBack on the connected device. While they run, **do not touch the
 emulator**: a stray tap is a real TalkBack gesture and will change the result.
 
-> The build is being set up; some commands above may not exist yet on `main`.
-
 ## Branches
 
 Work on a branch named after the kind of change, using Conventional Commit types:
