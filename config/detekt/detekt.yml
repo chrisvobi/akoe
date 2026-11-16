@@ -1,0 +1,7 @@
+comments:
+  DocumentationOverPrivateFunction:
+    active: true
+  DocumentationOverPrivateProperty:
+    active: true
+  OutdatedDocumentation:
+    active: true

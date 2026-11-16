@@ -1,0 +1,27 @@
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.dokka)
+}
+
+allprojects {
+    version = property("VERSION_NAME") as String
+}
+
+subprojects {
+    apply(plugin = "dev.detekt")
+    extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {
+        buildUponDefaultConfig.set(true)
+        config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    }
+    dependencies {
+        "detektPlugins"(rootProject.libs.detekt.ktlint.wrapper)
+    }
+}
+
+dependencies {
+    dokka(project(":audroid-core"))
+    dokka(project(":audroid-compose"))
+}
