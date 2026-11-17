@@ -3,6 +3,7 @@ agp = "9.0.1"
 kotlin = "2.3.0"
 compose-bom = "2025.10.00"
 compose-floor = "1.7.0"
+activity-compose = "1.12.3"
 androidx-test = "1.7.0"
 androidx-test-ext-junit = "1.3.0"
 espresso = "3.7.0"
@@ -13,6 +14,8 @@ dokka = "2.2.0"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "compose-floor" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test" }
