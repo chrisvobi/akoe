@@ -22,6 +22,7 @@ class DeviceSetupTest {
     private val reads = listOf("pm list", "settings get", "dumpsys")
     private var touchExploration = false
     private var driverConnected = true
+    private var checkDriver: () -> Unit = {}
 
     private val setup = DeviceSetup(
         shell = { command ->
@@ -32,6 +33,7 @@ class DeviceSetupTest {
         },
         appPackage = "com.example.app",
         touchExploration = { touchExploration },
+        checkDriver = { checkDriver() },
         driverConnected = { driverConnected },
         timeoutMs = 0,
     )
@@ -118,6 +120,19 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun theDriverCheckRunsAfterAuthorizingAndBeforeWaitingForTheConnection() {
+        driverConnected = false
+        checkDriver = {
+            assertTrue(commands.last().startsWith("am broadcast -a $DRIVER.AUTHORIZE"))
+            throw AudroidEnvironmentError("protocol mismatch")
+        }
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { setup.enable() }
+
+        assertEquals("protocol mismatch", error.message)
+    }
+
+    @Test
     fun restorePutsBackSavedValuesDeletesUnsetOnesAndRevokesTheGrant() {
         setup.restore(setup.snapshot())
 
@@ -141,5 +156,18 @@ class DeviceSetupTest {
         setup.restore(setup.snapshot())
 
         assertTrue(commands.none { it.startsWith("pm revoke") })
+    }
+
+    @Test
+    fun talkBackUidSkipsPackagesThatOnlyStartWithTalkBacksName() {
+        responses["pm list packages -U $TALKBACK"] =
+            "package:${TALKBACK}overlay uid:10098\npackage:$TALKBACK uid:10183\n"
+
+        assertEquals(10183, setup.talkBackUid())
+    }
+
+    @Test
+    fun talkBackUidFailsAsEnvironmentErrorWhenTalkBackIsMissing() {
+        assertThrows(AudroidEnvironmentError::class.java) { setup.talkBackUid() }
     }
 }

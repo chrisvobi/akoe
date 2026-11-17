@@ -8,7 +8,6 @@ import org.junit.runner.notification.RunListener
  * Register it with the instrumentation argument `listener=io.github.chrisvobi.audroid.core.AudroidRunListener`.
  */
 class AudroidRunListener : RunListener() {
-    @OptIn(InternalAudroidApi::class)
     override fun testRunFinished(result: Result) {
         AudroidDevice.restore()
     }

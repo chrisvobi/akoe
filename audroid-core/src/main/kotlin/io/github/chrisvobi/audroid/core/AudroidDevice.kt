@@ -5,8 +5,6 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityManager
 import androidx.test.platform.app.InstrumentationRegistry
-import org.json.JSONException
-import org.json.JSONObject
 
 private const val STARTUP_TIMEOUT_MS = 30_000L
 
@@ -30,10 +28,25 @@ object AudroidDevice {
             shell = ::shell,
             appPackage = context.packageName,
             touchExploration = accessibility::isTouchExplorationEnabled,
+            checkDriver = { client.requireProtocol() },
             driverConnected = ::driverConnected,
             timeoutMs = STARTUP_TIMEOUT_MS,
         )
     }
+
+    private val client: RemoteDriverClient by lazy {
+        RemoteDriverClient(
+            transport = { method, arg ->
+                instrumentation.targetContext.contentResolver
+                    .call(Uri.parse("content://$DRIVER.control"), method, arg, null)
+                    ?.getString("json")
+            },
+            talkBackUid = setup::talkBackUid,
+        )
+    }
+
+    /** The driver client. Call [enable] first: it authorizes the app and checks the driver's protocol. */
+    val driver: DriverClient get() = client
 
     @Volatile
     private var saved: Snapshot? = null
@@ -68,26 +81,5 @@ object AudroidDevice {
             .bufferedReader()
             .use { it.readText() }
 
-    private fun driverConnected(): Boolean {
-        val result = try {
-            instrumentation.targetContext.contentResolver
-                .call(Uri.parse("content://$DRIVER.control"), "focused", null, null)
-        } catch (e: SecurityException) {
-            throw AudroidEnvironmentError("The Audroid driver refused the app under test: ${e.message}", e)
-        } catch (e: IllegalArgumentException) {
-            throw AudroidEnvironmentError(
-                "The app under test cannot see the Audroid driver. Its manifest needs " +
-                    "<queries><package android:name=\"$DRIVER\"/></queries>.",
-                e,
-            )
-        }
-        val json = result?.getString("json") ?: return false
-        return !isError(json)
-    }
-
-    private fun isError(json: String): Boolean = try {
-        JSONObject(json).has("error")
-    } catch (e: JSONException) {
-        throw AudroidEnvironmentError("The Audroid driver sent a malformed reply: $json", e)
-    }
+    private fun driverConnected(): Boolean = !client.request("focused").has("error")
 }

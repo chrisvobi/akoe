@@ -1,0 +1,277 @@
+package io.github.chrisvobi.audroid.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val TALKBACK_UID = 10183
+
+class RemoteDriverClientTest {
+
+    private val calls = mutableListOf<Pair<String, String?>>()
+    private val replies = mutableMapOf<Pair<String, String?>, () -> String?>()
+    private val client = RemoteDriverClient(
+        transport = { method, arg ->
+            calls += method to arg
+            replies[method to arg]?.invoke() ?: error("unexpected call $method($arg)")
+        },
+        talkBackUid = { TALKBACK_UID },
+    )
+
+    private fun reply(method: String, arg: String? = null, json: String) {
+        replies[method to arg] = { json }
+    }
+
+    private fun fixture(name: String) = javaClass.getResource("/driver/$name")!!.readText()
+
+    private fun page(vararg events: String) = """{"events":[${events.joinToString(",")}]}"""
+
+    @Test
+    fun eventsParsesARecordedJournal() {
+        reply("events", "0", fixture("events.json"))
+        reply("events", "27", page())
+
+        val result = client.events(0)
+
+        assertEquals(27, result.lastSeq)
+        val events = result.events.associateBy { it.seq }
+        assertEquals(JournalEvent.Other(1, 95497625, "driver-connected"), events[1])
+        assertEquals(JournalEvent.Speech(2, 95498679, "TalkBack on", "talkback_0"), events[2])
+        val item0 = FocusedNode(
+            identity = 34742,
+            viewId = "item-0",
+            packageName = "io.github.chrisvobi.audroid.sample",
+            className = "android.view.View",
+            text = null,
+            contentDescription = null,
+            bounds = Bounds(21, 85, 251, 211),
+            windowId = 983,
+        )
+        assertEquals(JournalEvent.Focused(4, 95499540, item0), events[4])
+        assertEquals(JournalEvent.Other(5, 95499541, "windows-changed"), events[5])
+        assertEquals(JournalEvent.GestureStarted(9, 95505363, "double-tap"), events[9])
+        assertEquals(JournalEvent.GestureEnded(10, 95505570, "double-tap", GestureOutcome.COMPLETED), events[10])
+        assertEquals(JournalEvent.Clicked(11, 95505591, item0), events[11])
+        assertEquals(JournalEvent.GestureStarted(12, 95508846, "swipe-right"), events[12])
+        assertEquals(JournalEvent.FocusCleared(14, 95509103), events[14])
+        assertEquals(JournalEvent.Speech(17, 95509159, "Item 1", "talkback_4"), events[17])
+    }
+
+    @Test
+    fun eventsReadsPagesUntilOneComesBackEmpty() {
+        reply("events", "0", page(event(1), event(2)))
+        reply("events", "2", page(event(3)))
+        reply("events", "3", page())
+
+        val result = client.events(0)
+
+        assertEquals(listOf(1L, 2L, 3L), result.events.map { it.seq })
+        assertEquals(3, result.lastSeq)
+        assertEquals(listOf("0", "2", "3"), calls.map { it.second })
+    }
+
+    @Test
+    fun eventsKeepsOnlyTalkBackSpeechButAdvancesPastTheRest() {
+        reply(
+            "events",
+            "5",
+            page(
+                speech(6, """"text":"from another app","callerUid":10050"""),
+                speech(7, """"text":null,"callerUid":$TALKBACK_UID"""),
+                speech(8, """"text":"from another app","callerUid":10050"""),
+            ),
+        )
+        reply("events", "8", page())
+
+        val result = client.events(5)
+
+        assertEquals(listOf(JournalEvent.Speech(7, 0, null, "talkback_1")), result.events)
+        assertEquals(8, result.lastSeq)
+    }
+
+    @Test
+    fun eventsKeepsTalkBackSpeechFromAnotherUser() {
+        reply(
+            "events",
+            "0",
+            page(
+                speech(1, """"text":"talkback","callerUid":${1_000_000 + TALKBACK_UID}"""),
+                speech(2, """"text":"other app","callerUid":1010050"""),
+            ),
+        )
+        reply("events", "2", page())
+
+        assertEquals(listOf(JournalEvent.Speech(1, 0, "talkback", "talkback_1")), client.events(0).events)
+    }
+
+    @Test
+    fun eventsWithoutNewEntriesKeepsTheCursor() {
+        reply("events", "9", page())
+
+        assertEquals(Events(emptyList(), 9), client.events(9))
+    }
+
+    @Test
+    fun eventsReportsAnEventTheDriverCouldNotSerialize() {
+        reply("events", "0", page("""{"seq":1,"time":2,"type":"a11y-focused","error":"fields cannot be serialized"}"""))
+        reply("events", "1", page())
+
+        assertEquals(
+            listOf(JournalEvent.Unreadable(1, 2, "a11y-focused", "fields cannot be serialized")),
+            client.events(0).events,
+        )
+    }
+
+    @Test
+    fun aFocusEventWithoutItsNodeIsUnreadableAndReadingMovesOn() {
+        reply("events", "0", page("""{"seq":1,"time":2,"type":"a11y-focused","windowId":3}""", event(2)))
+        reply("events", "2", page())
+
+        val result = client.events(0)
+
+        assertEquals("a11y-focused", (result.events.first() as JournalEvent.Unreadable).type)
+        assertEquals(listOf(1L, 2L), result.events.map { it.seq })
+        assertEquals(2, result.lastSeq)
+    }
+
+    @Test
+    fun focusedParsesARecordedNode() {
+        reply("focused", json = fixture("focused.json"))
+
+        val node = client.focused()!!
+
+        assertEquals("item-0", node.viewId)
+        assertNull(node.text)
+        assertEquals(Bounds(21, 85, 251, 211), node.bounds)
+        assertEquals(34742, node.identity)
+    }
+
+    @Test
+    fun focusedIsNullWhenNothingHasFocus() {
+        reply("focused", json = """{"node":null}""")
+
+        assertNull(client.focused())
+    }
+
+    @Test
+    fun swipeSendsTheDirectionAndParsesTheOutcome() {
+        reply(
+            "swipe",
+            """{"direction":"left","durationMs":300}""",
+            """{"outcome":"timeout","startSeq":252,"endSeq":253}""",
+        )
+
+        assertEquals(GestureResult(GestureOutcome.TIMEOUT, 252, 253), client.swipe(SwipeDirection.LEFT, 300))
+    }
+
+    @Test
+    fun doubleTapParsesTheOutcome() {
+        reply("doubleTap", json = """{"outcome":"cancelled","startSeq":1,"endSeq":2}""")
+
+        assertEquals(GestureResult(GestureOutcome.CANCELLED, 1, 2), client.doubleTap())
+    }
+
+    @Test
+    fun anUnknownGestureOutcomeIsAMalformedReply() {
+        reply("doubleTap", json = """{"outcome":"exploded","startSeq":1,"endSeq":2}""")
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.doubleTap() }
+        assertTrue(error.message, error.message!!.contains("malformed reply to doubleTap"))
+    }
+
+    @Test
+    fun focusByTestTagIsNullWhenNoNodeHasTheTag() {
+        reply("focusByTestTag", "nope", """{"error":"no node with testTag: nope"}""")
+
+        assertNull(client.focusByTestTag("nope"))
+    }
+
+    @Test
+    fun focusByTestTagIsNullWhenTheNodeDidNotTakeFocus() {
+        reply("focusByTestTag", "item-0", """{"error":"could not focus testTag: item-0"}""")
+
+        assertNull(client.focusByTestTag("item-0"))
+    }
+
+    @Test
+    fun focusByTestTagReturnsTheFocusedNode() {
+        val node = fixture("focused.json").trim().removePrefix("{\"node\":").removeSuffix("}")
+        reply("focusByTestTag", "title", """{"ok":true,"node":$node}""")
+
+        assertEquals(34742, client.focusByTestTag("title")!!.identity)
+    }
+
+    @Test
+    fun focusByTestTagThrowsOnAnErrorItDoesNotKnow() {
+        reply("focusByTestTag", "title", """{"error":"boom"}""")
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.focusByTestTag("title") }
+        assertEquals("The Audroid driver failed focusByTestTag: boom", error.message)
+    }
+
+    @Test
+    fun anErrorReplyIsAnEnvironmentErrorNamingTheMethod() {
+        reply("doubleTap", json = """{"error":"unknown method: doubleTap"}""")
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.doubleTap() }
+        assertEquals("The Audroid driver failed doubleTap: unknown method: doubleTap", error.message)
+    }
+
+    @Test
+    fun aDisconnectedAccessibilityServiceIsAnEnvironmentError() {
+        reply(
+            "swipe",
+            """{"direction":"right","durationMs":200}""",
+            """{"error":"accessibility service is not connected"}""",
+        )
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.swipe(SwipeDirection.RIGHT) }
+        assertTrue(error.message, error.message!!.contains("accessibility service is not connected"))
+    }
+
+    @Test
+    fun aRefusedCallerIsAnEnvironmentErrorThatNamesTheHandshake() {
+        replies["status" to null] = { throw SecurityException("UID 10200 is not authorized") }
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.lastSeq() }
+        assertTrue(error.message, error.message!!.contains("AUTHORIZE handshake is missing"))
+    }
+
+    @Test
+    fun anInvisibleDriverIsAnEnvironmentErrorThatNamesTheQueriesElement() {
+        replies["status" to null] = { throw IllegalArgumentException("Unknown authority") }
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.lastSeq() }
+        assertTrue(error.message, error.message!!.contains("<queries>"))
+    }
+
+    @Test
+    fun malformedJsonIsAnEnvironmentError() {
+        reply("status", json = "not json")
+
+        assertThrows(AudroidEnvironmentError::class.java) { client.lastSeq() }
+    }
+
+    @Test
+    fun requireProtocolAcceptsTheMatchingVersion() {
+        reply("status", json = """{"protocolVersion":$PROTOCOL_VERSION,"lastSeq":251}""")
+
+        client.requireProtocol()
+        assertEquals(251, client.lastSeq())
+    }
+
+    @Test
+    fun requireProtocolRejectsAnotherVersion() {
+        reply("status", json = """{"protocolVersion":2,"lastSeq":0}""")
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.requireProtocol() }
+        assertTrue(error.message, error.message!!.contains("protocol 2"))
+    }
+
+    private fun event(seq: Int) = """{"seq":$seq,"time":0,"type":"windows-changed","packageName":null,"windowId":1}"""
+
+    private fun speech(seq: Int, fields: String) =
+        """{"seq":$seq,"time":0,"type":"speech","utteranceId":"talkback_1",$fields}"""
+}

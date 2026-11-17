@@ -18,6 +18,7 @@ internal class DeviceSetup(
     private val shell: (String) -> String,
     private val appPackage: String,
     private val touchExploration: () -> Boolean,
+    private val checkDriver: () -> Unit,
     private val driverConnected: () -> Boolean,
     private val timeoutMs: Long,
 ) {
@@ -58,6 +59,8 @@ internal class DeviceSetup(
                 "The Audroid driver did not authorize $appPackage. `am broadcast` said: $authorize",
             )
         }
+        // Why: a driver from another version may never look connected, so check it before waiting.
+        checkDriver()
         await("The Audroid driver's accessibility service did not connect.") { driverConnected() }
     }
 
@@ -70,6 +73,10 @@ internal class DeviceSetup(
         driverBroadcast("REVOKE")
         if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
     }
+
+    fun talkBackUid(): Int = shell("pm list packages -U $TALKBACK").lines()
+        .firstNotNullOfOrNull { it.trim().removePrefix("package:$TALKBACK uid:").toIntOrNull() }
+        ?: throw AudroidEnvironmentError("Could not find TalkBack's ($TALKBACK) user id with `pm list packages -U`.")
 
     // Why: TalkBack picks its speech engine when it starts, so a running TalkBack must stop first.
     private fun stopTalkBack(): Boolean {
