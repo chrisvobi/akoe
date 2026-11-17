@@ -30,5 +30,4 @@ detekt {
 dependencies {
     api(libs.junit)
     implementation(libs.androidx.test.runner)
-    testImplementation(libs.junit)
 }

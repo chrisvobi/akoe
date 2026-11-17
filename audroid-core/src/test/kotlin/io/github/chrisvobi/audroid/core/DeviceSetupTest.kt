@@ -8,8 +8,7 @@ import org.junit.Test
 
 class DeviceSetupTest {
 
-    private val talkBackService = "$TALKBACK/$TALKBACK.TalkBackService"
-    private val bothServices = "$talkBackService:$DRIVER/$DRIVER.DriverService"
+    private val bothServices = "$TALKBACK/$TALKBACK.TalkBackService:$DRIVER/$DRIVER.DriverService"
     private val commands = mutableListOf<String>()
     private val responses = mutableMapOf(
         "pm list packages $TALKBACK" to "package:$TALKBACK\n",
@@ -45,9 +44,9 @@ class DeviceSetupTest {
 
         assertEquals(
             mapOf(
+                "tts_default_synth" to "com.google.android.tts",
                 "enabled_accessibility_services" to "null",
                 "accessibility_enabled" to "0",
-                "tts_default_synth" to "com.google.android.tts",
             ),
             snapshot.settings,
         )
@@ -55,13 +54,14 @@ class DeviceSetupTest {
     }
 
     @Test
-    fun enableSetsTheSpeechEngineBeforeTalkBackAndAuthorizesAfterIt() {
-        setup.enable(setup.snapshot())
+    fun enableSetsTheSpeechEngineAndRestartsTalkBackThenAuthorizes() {
+        setup.enable()
 
         assertEquals(
             listOf(
                 "pm grant $TALKBACK android.permission.POST_NOTIFICATIONS",
                 "settings put secure tts_default_synth $DRIVER",
+                "settings delete secure enabled_accessibility_services",
                 "settings put secure enabled_accessibility_services $bothServices",
                 "settings put secure accessibility_enabled 1",
                 "am broadcast -a $DRIVER.AUTHORIZE -p $DRIVER --include-stopped-packages --es package com.example.app",
@@ -69,19 +69,6 @@ class DeviceSetupTest {
             changes(),
         )
         assertTrue(touchExploration)
-    }
-
-    @Test
-    fun enableRestartsTalkBackWhenItIsAlreadyRunning() {
-        responses["settings get secure enabled_accessibility_services"] = talkBackService
-        touchExploration = true
-
-        setup.enable(setup.snapshot())
-
-        val engine = commands.indexOf("settings put secure tts_default_synth $DRIVER")
-        val stop = commands.indexOf("settings delete secure enabled_accessibility_services")
-        val start = commands.indexOf("settings put secure enabled_accessibility_services $bothServices")
-        assertTrue(commands.toString(), engine in 0 until stop && stop < start)
     }
 
     @Test
@@ -98,7 +85,7 @@ class DeviceSetupTest {
     fun aDroppedAuthorizeBroadcastIsAnEnvironmentErrorQuotingTheOutput() {
         responses["am broadcast -a $DRIVER.AUTHORIZE"] = "Broadcast completed: result=0"
 
-        val error = assertThrows(AudroidEnvironmentError::class.java) { setup.enable(setup.snapshot()) }
+        val error = assertThrows(AudroidEnvironmentError::class.java) { setup.enable() }
 
         assertTrue(error.message, error.message!!.endsWith("`am broadcast` said: Broadcast completed: result=0"))
     }
@@ -107,7 +94,7 @@ class DeviceSetupTest {
     fun aDriverThatNeverConnectsIsAnEnvironmentError() {
         driverConnected = false
 
-        val error = assertThrows(AudroidEnvironmentError::class.java) { setup.enable(setup.snapshot()) }
+        val error = assertThrows(AudroidEnvironmentError::class.java) { setup.enable() }
 
         assertEquals("The Audroid driver's accessibility service did not connect. (waited 0 ms)", error.message)
     }
@@ -119,8 +106,9 @@ class DeviceSetupTest {
         assertEquals(
             listOf(
                 "settings delete secure enabled_accessibility_services",
-                "settings put secure accessibility_enabled 0",
                 "settings put secure tts_default_synth com.google.android.tts",
+                "settings delete secure enabled_accessibility_services",
+                "settings put secure accessibility_enabled 0",
                 "am broadcast -a $DRIVER.REVOKE -p $DRIVER --include-stopped-packages --es package com.example.app",
                 "pm revoke $TALKBACK android.permission.POST_NOTIFICATIONS",
             ),

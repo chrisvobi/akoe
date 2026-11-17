@@ -7,7 +7,10 @@ private const val TALKBACK_SERVICE = "$TALKBACK/$TALKBACK.TalkBackService"
 private const val DRIVER_SERVICE = "$DRIVER/$DRIVER.DriverService"
 private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 private const val SERVICES = "enabled_accessibility_services"
-private val SETTINGS = listOf(SERVICES, "accessibility_enabled", "tts_default_synth")
+
+// Why: restore writes in this order: TalkBack reads its speech engine when it starts, and Android
+// rewrites accessibility_enabled while the enabled services change.
+private val SETTINGS = listOf("tts_default_synth", SERVICES, "accessibility_enabled")
 
 internal data class Snapshot(val settings: Map<String, String>, val notificationsGranted: Boolean)
 
@@ -27,14 +30,12 @@ internal class DeviceSetup(
         )
     }
 
-    fun enable(saved: Snapshot) {
+    fun enable() {
         // Why: otherwise TalkBack's notification prompt can cover the app under test.
         shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
         shell("settings put secure tts_default_synth $DRIVER")
-        if (saved.settings.getValue(SERVICES).contains(TALKBACK_SERVICE)) {
-            // Why: TalkBack picks its speech engine when it starts, so a running TalkBack must restart.
-            shell("settings delete secure $SERVICES")
-            await("TalkBack did not stop while restarting it to use the Audroid speech engine.") { !touchExploration() }
+        if (!stopTalkBack()) {
+            throw AudroidEnvironmentError("TalkBack did not stop while restarting it to use the Audroid speech engine.")
         }
         shell("settings put secure $SERVICES $TALKBACK_SERVICE:$DRIVER_SERVICE")
         shell("settings put secure accessibility_enabled 1")
@@ -52,12 +53,19 @@ internal class DeviceSetup(
     }
 
     fun restore(saved: Snapshot) {
+        stopTalkBack()
         saved.settings.forEach { (key, value) ->
             val unset = value == "null" || value.isEmpty()
             shell(if (unset) "settings delete secure $key" else "settings put secure $key $value")
         }
         driverBroadcast("REVOKE")
         if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
+    }
+
+    // Why: TalkBack picks its speech engine when it starts, so a running TalkBack must stop first.
+    private fun stopTalkBack(): Boolean {
+        shell("settings delete secure $SERVICES")
+        return waitUntil(timeoutMs) { !touchExploration() }
     }
 
     private fun requireInstalled(packageName: String, name: String, fix: String) {

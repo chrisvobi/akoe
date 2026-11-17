@@ -35,31 +35,23 @@ object AudroidDevice {
     }
 
     private var saved: Snapshot? = null
-    private var enabled = false
-    private var failure: AudroidEnvironmentError? = null
 
-    /** Enables TalkBack and the driver, authorizes the app under test, and waits until both are ready. */
-    @Synchronized
-    fun enable() {
-        failure?.let { throw it }
-        if (enabled) return
-        try {
-            val snapshot = saved ?: setup.snapshot().also { saved = it }
-            setup.enable(snapshot)
-            enabled = true
-        } catch (e: AudroidEnvironmentError) {
-            failure = e
-            throw e
+    // Why: a failed setup is not retried, so every later test fails at once instead of waiting again.
+    private val enabled by lazy {
+        runCatching {
+            saved = setup.snapshot()
+            setup.enable()
         }
     }
+
+    /** Enables TalkBack and the driver, authorizes the app under test, and waits until both are ready. */
+    fun enable(): Unit = enabled.getOrThrow()
 
     /** Restores the settings [enable] changed. Does nothing if [enable] never ran. */
     @Synchronized
     fun restore() {
         saved?.let(setup::restore)
         saved = null
-        enabled = false
-        failure = null
     }
 
     /** Runs [command] through `UiAutomation` with shell rights. There is no shell: no quoting or pipes. */
