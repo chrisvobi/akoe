@@ -34,6 +34,17 @@ class AllowlistTest {
     }
 
     @Test
+    fun clearRemovesEveryPackage() {
+        allowlist.authorize("a", 10_001)
+        allowlist.authorize("b", 10_002)
+
+        allowlist.clear()
+
+        assertFalse(allowlist.allows(10_001, listOf("a")))
+        assertFalse(allowlist.allows(10_002, listOf("b")))
+    }
+
+    @Test
     fun reauthorizingAPackageReplacesItsUid() {
         allowlist.authorize("app", 10_001)
         allowlist.authorize("app", 10_005)

@@ -76,15 +76,16 @@ class DriverGestureTest {
             assertTrue("TalkBack is not installed", shell("pm list packages $TALKBACK").contains(TALKBACK))
             SETTINGS.forEach { saved[it] = shell("settings get secure $it").trim() }
             shell("pm grant $TALKBACK android.permission.POST_NOTIFICATIONS")
-            driverBroadcast("AUTHORIZE")
             shell("settings put secure enabled_accessibility_services $SERVICES")
             shell("settings put secure accessibility_enabled 1")
 
             val accessibility = InstrumentationRegistry.getInstrumentation().targetContext
                 .getSystemService(AccessibilityManager::class.java)
-            poll("TalkBack or the driver service did not start", STARTUP_TIMEOUT_MS) {
-                accessibility.takeIf { it.isTouchExplorationEnabled && !control("focused").has("error") }
-            }
+            poll("TalkBack did not start", STARTUP_TIMEOUT_MS) { accessibility.takeIf { it.isTouchExplorationEnabled } }
+            // Why: the driver clears its allowlist when its service unbinds, so authorize after enabling it.
+            val authorize = driverBroadcast("AUTHORIZE")
+            assertTrue(authorize, authorize.contains("result=-1"))
+            poll("the driver service did not connect", STARTUP_TIMEOUT_MS) { control("focused").takeUnless { it.has("error") } }
         }
 
         @JvmStatic

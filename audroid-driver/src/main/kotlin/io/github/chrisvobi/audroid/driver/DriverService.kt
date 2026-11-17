@@ -46,6 +46,8 @@ internal class DriverService :
 
     override fun onUnbind(intent: Intent?): Boolean {
         if (Driver.device === this) Driver.device = null
+        // Why: the bound service keeps the process alive, so a run that dies before REVOKE would stay authorized.
+        Driver.allowlist.clear()
         return super.onUnbind(intent)
     }
 
