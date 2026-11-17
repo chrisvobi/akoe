@@ -20,6 +20,7 @@ kotlin {
     compilerOptions {
         apiVersion.set(KotlinVersion.KOTLIN_2_1)
         languageVersion.set(KotlinVersion.KOTLIN_2_1)
+        optIn.add("io.github.chrisvobi.audroid.core.InternalAudroidApi")
     }
 }
 
@@ -30,4 +31,5 @@ detekt {
 dependencies {
     api(libs.junit)
     implementation(libs.androidx.test.runner)
+    testImplementation(libs.json)
 }
