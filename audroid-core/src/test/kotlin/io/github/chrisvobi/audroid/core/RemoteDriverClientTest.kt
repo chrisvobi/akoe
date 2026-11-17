@@ -31,31 +31,32 @@ class RemoteDriverClientTest {
     @Test
     fun eventsParsesARecordedJournal() {
         reply("events", "0", fixture("events.json"))
-        reply("events", "127", page())
+        reply("events", "27", page())
 
         val result = client.events(0)
 
-        assertEquals(127, result.lastSeq)
+        assertEquals(27, result.lastSeq)
         val events = result.events.associateBy { it.seq }
-        assertEquals(JournalEvent.Other(1, 93106246, "driver-connected"), events[1])
-        assertEquals(JournalEvent.Speech(3, 93108320, "TalkBack on", "talkback_0"), events[3])
+        assertEquals(JournalEvent.Other(1, 95497625, "driver-connected"), events[1])
+        assertEquals(JournalEvent.Speech(2, 95498679, "TalkBack on", "talkback_0"), events[2])
         val item0 = FocusedNode(
-            identity = 34267,
+            identity = 34742,
             viewId = "item-0",
             packageName = "io.github.chrisvobi.audroid.sample",
             className = "android.view.View",
             text = null,
             contentDescription = null,
             bounds = Bounds(21, 85, 251, 211),
-            windowId = 508,
+            windowId = 983,
         )
-        assertEquals(JournalEvent.Focused(15, 93111120, item0), events[15])
-        assertEquals(JournalEvent.GestureStarted(17, 93111198, "double-tap"), events[17])
-        assertEquals(JournalEvent.GestureEnded(19, 93111427, "double-tap", GestureOutcome.COMPLETED), events[19])
-        assertEquals(JournalEvent.Clicked(21, 93111529, item0), events[21])
-        assertEquals(JournalEvent.FocusCleared(24, 93112683), events[24])
-        assertEquals(JournalEvent.GestureStarted(41, 93114993, "swipe-right"), events[41])
-        assertEquals(JournalEvent.Other(127, 93119293, "scrolled"), events[127])
+        assertEquals(JournalEvent.Focused(4, 95499540, item0), events[4])
+        assertEquals(JournalEvent.Other(5, 95499541, "windows-changed"), events[5])
+        assertEquals(JournalEvent.GestureStarted(9, 95505363, "double-tap"), events[9])
+        assertEquals(JournalEvent.GestureEnded(10, 95505570, "double-tap", GestureOutcome.COMPLETED), events[10])
+        assertEquals(JournalEvent.Clicked(11, 95505591, item0), events[11])
+        assertEquals(JournalEvent.GestureStarted(12, 95508846, "swipe-right"), events[12])
+        assertEquals(JournalEvent.FocusCleared(14, 95509103), events[14])
+        assertEquals(JournalEvent.Speech(17, 95509159, "Item 1", "talkback_4"), events[17])
     }
 
     @Test
@@ -141,10 +142,10 @@ class RemoteDriverClientTest {
 
         val node = client.focused()!!
 
-        assertEquals("Pokémon Explorer", node.text)
-        assertNull(node.viewId)
-        assertEquals(Bounds(73, 84, 1007, 231), node.bounds)
-        assertEquals(37046, node.identity)
+        assertEquals("item-0", node.viewId)
+        assertNull(node.text)
+        assertEquals(Bounds(21, 85, 251, 211), node.bounds)
+        assertEquals(34742, node.identity)
     }
 
     @Test
@@ -199,7 +200,7 @@ class RemoteDriverClientTest {
         val node = fixture("focused.json").trim().removePrefix("{\"node\":").removeSuffix("}")
         reply("focusByTestTag", "title", """{"ok":true,"node":$node}""")
 
-        assertEquals(37046, client.focusByTestTag("title")!!.identity)
+        assertEquals(34742, client.focusByTestTag("title")!!.identity)
     }
 
     @Test
