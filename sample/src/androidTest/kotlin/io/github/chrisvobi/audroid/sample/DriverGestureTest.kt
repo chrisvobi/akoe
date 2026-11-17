@@ -51,7 +51,8 @@ class DriverGestureTest {
 
             val swipe = control("swipe", """{"direction":"right"}""")
 
-            awaitEvent(swipe.getLong("startSeq"), "speech") { it.optString("text").contains("Item 1") }
+            val speech = awaitEvent(swipe.getLong("startSeq"), "speech") { it.optString("text") == "Item 1" }
+            assertTrue(speech.toString(), speech.optString("utteranceId").isNotEmpty())
         }
     }
 
