@@ -23,9 +23,14 @@ class DriverHandshakeTest {
     private val context = instrumentation.targetContext
 
     @Before
-    @After
     fun revoke() {
         driverBroadcast("REVOKE")
+    }
+
+    // Why: TalkBack and the driver stay enabled for the whole run, and later classes expect the app authorized.
+    @After
+    fun authorize() {
+        driverBroadcast("AUTHORIZE")
     }
 
     @Test

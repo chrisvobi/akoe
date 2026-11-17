@@ -13,6 +13,7 @@ android {
         versionCode = 1
         versionName = version.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["listener"] = "io.github.chrisvobi.audroid.core.AudroidRunListener"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -21,11 +22,16 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions { optIn.add("io.github.chrisvobi.audroid.core.InternalAudroidApi") }
+}
+
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
 
+    androidTestImplementation(project(":audroid-core"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
