@@ -8,8 +8,7 @@ private const val DRIVER_SERVICE = "$DRIVER/$DRIVER.DriverService"
 private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 private const val SERVICES = "enabled_accessibility_services"
 
-// Why: restore writes in this order: TalkBack reads its speech engine when it starts, and Android
-// rewrites accessibility_enabled while the enabled services change.
+// Why: restore order: TalkBack reads its engine at start; Android rewrites accessibility_enabled on service changes.
 private val SETTINGS = listOf("tts_default_synth", SERVICES, "accessibility_enabled")
 
 internal data class Snapshot(val settings: Map<String, String>, val notificationsGranted: Boolean)
@@ -35,7 +34,9 @@ internal class DeviceSetup(
         shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
         shell("settings put secure tts_default_synth $DRIVER")
         if (!stopTalkBack()) {
-            throw AudroidEnvironmentError("TalkBack did not stop while restarting it to use the Audroid speech engine.")
+            throw AudroidEnvironmentError(
+                "TalkBack did not stop while restarting it to use the Audroid speech engine. (waited $timeoutMs ms)",
+            )
         }
         shell("settings put secure $SERVICES $TALKBACK_SERVICE:$DRIVER_SERVICE")
         shell("settings put secure accessibility_enabled 1")

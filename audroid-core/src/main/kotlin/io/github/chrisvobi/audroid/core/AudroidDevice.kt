@@ -34,18 +34,24 @@ object AudroidDevice {
         )
     }
 
+    @Volatile
     private var saved: Snapshot? = null
 
     // Why: a failed setup is not retried, so every later test fails at once instead of waiting again.
-    private val enabled by lazy {
-        runCatching {
+    private val failure: AudroidEnvironmentError? by lazy {
+        try {
             saved = setup.snapshot()
             setup.enable()
+            null
+        } catch (e: AudroidEnvironmentError) {
+            e
         }
     }
 
     /** Enables TalkBack and the driver, authorizes the app under test, and waits until both are ready. */
-    fun enable(): Unit = enabled.getOrThrow()
+    fun enable() {
+        failure?.let { throw it }
+    }
 
     /** Restores the settings [enable] changed. Does nothing if [enable] never ran. */
     @Synchronized
