@@ -1,5 +1,6 @@
 package io.github.chrisvobi.audroid.driver
 
+import org.json.JSONString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -83,15 +84,17 @@ class ControlTest {
     }
 
     @Test
-    fun anEventThatCannotBeSerializedIsReturnedWithAnErrorAndTheNextOneStillArrives() {
-        journal.record("bad", mapOf("value" to Double.NaN))
+    fun eventsThatCannotBeSerializedAreReturnedWithAnErrorAndTheNextOneStillArrives() {
+        journal.record("rejected", mapOf("value" to Double.NaN))
+        // Why: JVM org.json rejects NaN up front; this takes the path Android takes for NaN: toString() returns null.
+        journal.record("unprintable", mapOf("value" to JSONString { throw IllegalStateException("cannot print") }))
         journal.record("good")
 
         val events = control.call(APP_UID, APP, "events", "0").getJSONArray("events")
-        val types = (0 until events.length()).map { events.getJSONObject(it).getString("type") }
+        val pages = (0 until events.length()).map(events::getJSONObject)
 
-        assertEquals(listOf("bad", "good"), types)
-        assertTrue(events.getJSONObject(0).has("error"))
+        assertEquals(listOf("rejected", "unprintable", "good"), pages.map { it.getString("type") })
+        assertEquals(listOf(true, true, false), pages.map { it.has("error") })
     }
 
     @Test
