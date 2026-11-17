@@ -20,11 +20,13 @@ class DriverGestureTest {
         ActivityScenario.launch(ListActivity::class.java).use {
             focusItem0()
 
-            val visited = (1..20).map {
+            val visited = (1..20).runningFold("item-0") { previous, _ ->
                 val swipe = control("swipe", """{"direction":"right"}""")
                 assertEquals(swipe.toString(), "completed", swipe.getString("outcome"))
-                awaitEvent(swipe.getLong("startSeq"), "a11y-focused").getJSONObject("node").getString("viewId")
-            }
+                // Why: a late focus event for the item focused before the swipe can still land after startSeq.
+                awaitEvent(swipe.getLong("startSeq"), "a11y-focused") { it.getJSONObject("node").optString("viewId") != previous }
+                    .getJSONObject("node").getString("viewId")
+            }.drop(1)
 
             assertEquals((1..20).map { "item-$it" }, visited)
         }
@@ -43,13 +45,22 @@ class DriverGestureTest {
     }
 
     private fun focusItem0() = poll("item-0 never got focus") {
-        control("focusByTestTag", "item-0")
-        control("focused").optJSONObject("node")?.takeIf { it.optString("viewId") == "item-0" }
+        val node = control("focused").optJSONObject("node")
+        if (node?.optString("viewId") == "item-0") {
+            node
+        } else {
+            control("focusByTestTag", "item-0")
+            null
+        }
     }
 
-    private fun awaitEvent(afterSeq: Long, type: String): JSONObject = poll("no $type event after seq $afterSeq") {
+    private fun awaitEvent(
+        afterSeq: Long,
+        type: String,
+        matches: (JSONObject) -> Boolean = { true },
+    ): JSONObject = poll("no $type event after seq $afterSeq") {
         val events = control("events", afterSeq.toString()).getJSONArray("events")
-        (0 until events.length()).map(events::getJSONObject).firstOrNull { it.getString("type") == type }
+        (0 until events.length()).map(events::getJSONObject).firstOrNull { it.getString("type") == type && matches(it) }
     }
 
     companion object {
