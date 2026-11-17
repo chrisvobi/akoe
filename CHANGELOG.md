@@ -9,4 +9,12 @@ minor releases may contain breaking changes; they are always listed under **Chan
 
 ## [Unreleased]
 
+### Added
+
+- `AudroidRunListener` restores TalkBack, accessibility and text-to-speech settings when the test run
+  ends. Register it with the instrumentation argument
+  `listener=io.github.chrisvobi.audroid.core.AudroidRunListener`.
+- `AudroidEnvironmentError` reports device setup problems (TalkBack or the driver missing, TalkBack
+  not starting, the app not authorized) separately from accessibility failures.
+
 [Unreleased]: https://github.com/chrisvobi/audroid/commits/main
