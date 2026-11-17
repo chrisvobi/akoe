@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityManager
 import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONException
 import org.json.JSONObject
 
 private const val STARTUP_TIMEOUT_MS = 30_000L
@@ -40,7 +41,8 @@ object AudroidDevice {
     // Why: a failed setup is not retried, so every later test fails at once instead of waiting again.
     private val failure: AudroidEnvironmentError? by lazy {
         try {
-            saved = setup.snapshot()
+            // Why: an unexpected error re-runs this block, and a second snapshot would save the half-enabled device.
+            saved = saved ?: setup.snapshot()
             setup.enable()
             null
         } catch (e: AudroidEnvironmentError) {
@@ -80,6 +82,12 @@ object AudroidDevice {
             )
         }
         val json = result?.getString("json") ?: return false
-        return !JSONObject(json).has("error")
+        return !isError(json)
+    }
+
+    private fun isError(json: String): Boolean = try {
+        JSONObject(json).has("error")
+    } catch (e: JSONException) {
+        throw AudroidEnvironmentError("The Audroid driver sent a malformed reply: $json", e)
     }
 }
