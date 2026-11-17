@@ -22,6 +22,7 @@ class DeviceSetupTest {
     private val reads = listOf("pm list", "settings get", "dumpsys")
     private var touchExploration = false
     private var driverConnected = true
+    private var checkDriver: () -> Unit = {}
 
     private val setup = DeviceSetup(
         shell = { command ->
@@ -32,6 +33,7 @@ class DeviceSetupTest {
         },
         appPackage = "com.example.app",
         touchExploration = { touchExploration },
+        checkDriver = { checkDriver() },
         driverConnected = { driverConnected },
         timeoutMs = 0,
     )
@@ -115,6 +117,19 @@ class DeviceSetupTest {
         val error = assertThrows(AudroidEnvironmentError::class.java) { setup.enable() }
 
         assertEquals("The Audroid driver's accessibility service did not connect. (waited 0 ms)", error.message)
+    }
+
+    @Test
+    fun theDriverCheckRunsAfterAuthorizingAndBeforeWaitingForTheConnection() {
+        driverConnected = false
+        checkDriver = {
+            assertTrue(commands.last().startsWith("am broadcast -a $DRIVER.AUTHORIZE"))
+            throw AudroidEnvironmentError("protocol mismatch")
+        }
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { setup.enable() }
+
+        assertEquals("protocol mismatch", error.message)
     }
 
     @Test

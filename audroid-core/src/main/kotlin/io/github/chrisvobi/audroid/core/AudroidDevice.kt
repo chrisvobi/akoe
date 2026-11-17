@@ -28,12 +28,13 @@ object AudroidDevice {
             shell = ::shell,
             appPackage = context.packageName,
             touchExploration = accessibility::isTouchExplorationEnabled,
+            checkDriver = { client.requireProtocol() },
             driverConnected = ::driverConnected,
             timeoutMs = STARTUP_TIMEOUT_MS,
         )
     }
 
-    private val client by lazy {
+    private val client: RemoteDriverClient by lazy {
         RemoteDriverClient(
             transport = { method, arg ->
                 instrumentation.targetContext.contentResolver
@@ -56,7 +57,6 @@ object AudroidDevice {
             // Why: an unexpected error re-runs this block, and a second snapshot would save the half-enabled device.
             saved = saved ?: setup.snapshot()
             setup.enable()
-            client.requireProtocol()
             null
         } catch (e: AudroidEnvironmentError) {
             e
