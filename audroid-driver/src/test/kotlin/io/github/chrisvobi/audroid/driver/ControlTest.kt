@@ -9,13 +9,14 @@ class ControlTest {
 
     private val allowlist = Allowlist().apply { authorize("app", APP_UID) }
     private val journal = Journal(capacity = 10) { 500 }
-    private val control = Control(allowlist, journal)
+    private val device = FakeDevice()
+    private val control = Control(allowlist, journal) { device }
 
     @Test
     fun unauthorizedCallerIsRefusedBeforeAnythingRuns() {
         journal.record("speech")
 
-        assertThrows(SecurityException::class.java) { control.call(OTHER_UID, "clear", null) }
+        assertThrows(SecurityException::class.java) { control.call(OTHER_UID, APP, "clear", null) }
         assertEquals(1, journal.since(0).size)
     }
 
@@ -23,7 +24,7 @@ class ControlTest {
     fun statusReportsProtocolVersionAndLastSeq() {
         journal.record("a")
 
-        val status = control.call(APP_UID, "status", null)
+        val status = control.call(APP_UID, APP, "status", null)
 
         assertEquals(PROTOCOL_VERSION, status.getInt("protocolVersion"))
         assertEquals(1, status.getLong("lastSeq"))
@@ -34,7 +35,7 @@ class ControlTest {
         journal.record("focus", mapOf("node" to "Search"))
         journal.record("speech", mapOf("text" to "Button"))
 
-        val events = control.call(APP_UID, "events", "1").getJSONArray("events")
+        val events = control.call(APP_UID, APP, "events", "1").getJSONArray("events")
 
         assertEquals(1, events.length())
         val event = events.getJSONObject(0)
@@ -48,16 +49,16 @@ class ControlTest {
     fun eventsWithoutArgReturnsEverything() {
         journal.record("a")
 
-        assertEquals(1, control.call(APP_UID, "events", null).getJSONArray("events").length())
+        assertEquals(1, control.call(APP_UID, APP, "events", null).getJSONArray("events").length())
     }
 
     @Test
     fun eventsArePagedToStayUnderTheBinderLimit() {
         val big = Journal(capacity = 10_000) { 0 }
         repeat(MAX_EVENTS_PER_CALL + 1) { big.record("e") }
-        val control = Control(allowlist, big)
+        val control = Control(allowlist, big) { null }
 
-        val events = control.call(APP_UID, "events", "0").getJSONArray("events")
+        val events = control.call(APP_UID, APP, "events", "0").getJSONArray("events")
 
         assertEquals(MAX_EVENTS_PER_CALL, events.length())
         assertEquals(1, events.getJSONObject(0).getLong("seq"))
@@ -67,8 +68,8 @@ class ControlTest {
     fun eventsArePagedBySizeAndTheNextPageContinues() {
         repeat(5) { journal.record("speech", mapOf("text" to "x".repeat(MAX_CHARS_PER_CALL / 3 - 100))) }
 
-        val first = control.call(APP_UID, "events", "0").getJSONArray("events")
-        val second = control.call(APP_UID, "events", "3").getJSONArray("events")
+        val first = control.call(APP_UID, APP, "events", "0").getJSONArray("events")
+        val second = control.call(APP_UID, APP, "events", "3").getJSONArray("events")
 
         assertEquals(3, first.length())
         assertEquals(listOf(4L, 5L), (0 until second.length()).map { second.getJSONObject(it).getLong("seq") })
@@ -78,29 +79,134 @@ class ControlTest {
     fun anEventLargerThanThePageIsStillReturned() {
         journal.record("speech", mapOf("text" to "x".repeat(MAX_CHARS_PER_CALL)))
 
-        assertEquals(1, control.call(APP_UID, "events", "0").getJSONArray("events").length())
+        assertEquals(1, control.call(APP_UID, APP, "events", "0").getJSONArray("events").length())
     }
 
     @Test
     fun eventsWithInvalidArgReturnsAnError() {
-        assertTrue(control.call(APP_UID, "events", "abc").has("error"))
+        assertTrue(control.call(APP_UID, APP, "events", "abc").has("error"))
     }
 
     @Test
     fun clearEmptiesTheJournal() {
         journal.record("a")
 
-        assertTrue(control.call(APP_UID, "clear", null).getBoolean("ok"))
+        assertTrue(control.call(APP_UID, APP, "clear", null).getBoolean("ok"))
         assertEquals(0, journal.since(0).size)
     }
 
     @Test
     fun unknownMethodReturnsAnError() {
-        assertEquals("unknown method: fly", control.call(APP_UID, "fly", null).getString("error"))
+        assertEquals("unknown method: fly", control.call(APP_UID, APP, "fly", null).getString("error"))
+    }
+
+    @Test
+    fun swipeDispatchesTheStrokesBetweenGestureEvents() {
+        val result = control.call(APP_UID, APP, "swipe", """{"direction":"right","durationMs":300}""")
+
+        assertEquals(listOf(swipeStrokes("right", 1000, 2000, 300)), device.dispatched)
+        assertEquals("completed", result.getString("outcome"))
+        val events = journal.since(0)
+        assertEquals(listOf("gesture-start", "gesture-end"), events.map { it.type })
+        assertEquals(mapOf("gesture" to "swipe-right", "outcome" to "completed"), events[1].fields)
+        assertEquals(events[0].seq, result.getLong("startSeq"))
+        assertEquals(events[1].seq, result.getLong("endSeq"))
+    }
+
+    @Test
+    fun swipeDefaultsTo200Ms() {
+        control.call(APP_UID, APP, "swipe", """{"direction":"left"}""")
+
+        assertEquals(DEFAULT_SWIPE_MS, device.dispatched.single().single().durationMs)
+    }
+
+    @Test
+    fun gestureOutcomeIsReported() {
+        device.outcome = "rejected"
+
+        assertEquals("rejected", control.call(APP_UID, APP, "doubleTap", null).getString("outcome"))
+        assertEquals(listOf(doubleTapStrokes(1000, 2000)), device.dispatched)
+    }
+
+    @Test
+    fun invalidSwipeArgsAreErrorsAndDispatchNothing() {
+        val invalid = listOf(
+            null,
+            "right",
+            """{"direction":"sideways"}""",
+            """{"direction":"up","durationMs":0}""",
+            """{"direction":"up","durationMs":"slow"}""",
+            """{"direction":"up","durationMs":1.5}""",
+        )
+        for (arg in invalid) {
+            assertTrue(arg.toString(), control.call(APP_UID, APP, "swipe", arg).has("error"))
+        }
+        assertTrue(device.dispatched.isEmpty())
+        assertTrue(journal.since(0).isEmpty())
+    }
+
+    @Test
+    fun deviceMethodsFailWhenTheServiceIsNotConnected() {
+        val control = Control(allowlist, journal) { null }
+
+        for (method in listOf("swipe", "doubleTap", "focused", "focusByTestTag")) {
+            val error = control.call(APP_UID, APP, method, "x").getString("error")
+            assertEquals("accessibility service is not connected", error)
+        }
+    }
+
+    @Test
+    fun focusedReturnsTheNodeOrNull() {
+        assertTrue(control.call(APP_UID, APP, "focused", null).isNull("node"))
+
+        device.focusedNode = mapOf("text" to "Search")
+
+        assertEquals("Search", control.call(APP_UID, APP, "focused", null).getJSONObject("node").getString("text"))
+    }
+
+    @Test
+    fun focusByTestTagReturnsTheResultOrAnError() {
+        val missing = control.call(APP_UID, APP, "focusByTestTag", "missing")
+        assertEquals("no node with testTag: missing", missing.getString("error"))
+        assertEquals("missing testTag", control.call(APP_UID, APP, "focusByTestTag", null).getString("error"))
+
+        val result = control.call(APP_UID, APP, "focusByTestTag", "search")
+
+        assertTrue(result.getBoolean("ok"))
+        assertEquals("search", result.getJSONObject("node").getString("viewId"))
+    }
+
+    @Test
+    fun focusByTestTagThatCannotTakeFocusIsAnError() {
+        device.focusOk = false
+
+        val error = control.call(APP_UID, APP, "focusByTestTag", "search").getString("error")
+
+        assertEquals("could not focus testTag: search", error)
+    }
+
+    private class FakeDevice : Device {
+        override val screenWidth = 1000
+        override val screenHeight = 2000
+        var outcome = "completed"
+        var focusedNode: Map<String, Any?>? = null
+        var focusOk = true
+        val dispatched = mutableListOf<List<Stroke>>()
+
+        override fun dispatch(strokes: List<Stroke>): String {
+            dispatched += strokes
+            return outcome
+        }
+
+        override fun focused() = focusedNode
+
+        override fun focusByTestTag(tag: String) =
+            if (tag == "search") mapOf("ok" to focusOk, "node" to mapOf("viewId" to tag)) else null
     }
 
     private companion object {
         const val APP_UID = 10_001
+        val APP = listOf("app")
         const val OTHER_UID = 10_002
     }
 }
