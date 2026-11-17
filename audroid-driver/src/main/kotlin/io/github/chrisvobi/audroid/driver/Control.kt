@@ -1,6 +1,7 @@
 package io.github.chrisvobi.audroid.driver
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 internal const val PROTOCOL_VERSION = 1
@@ -89,13 +90,29 @@ internal class Control(
         val events = JSONArray()
         var chars = 0
         for (event in journal.since(afterSeq, MAX_EVENTS_PER_CALL)) {
-            val json = JSONObject(event.fields).put("seq", event.seq).put("time", event.time).put("type", event.type)
-            chars += json.toString().length
+            val (json, text) = serialize(event)
+            chars += text.length
             if (chars > MAX_CHARS_PER_CALL && events.length() > 0) break
             events.put(json)
         }
         return JSONObject().put("events", events)
     }
+
+    // Why: Android's JSONObject(Map) accepts a NaN and its toString() then returns null instead of throwing.
+    private fun serialize(event: Journal.Event): Pair<JSONObject, String> {
+        val json = try {
+            withHeader(JSONObject(event.fields), event)
+        } catch (_: JSONException) {
+            null
+        }
+        val text: String? = json?.toString()
+        if (json != null && text != null) return json to text
+        val error = withHeader(JSONObject().put("error", "fields cannot be serialized"), event)
+        return error to error.toString()
+    }
+
+    private fun withHeader(json: JSONObject, event: Journal.Event) =
+        json.put("seq", event.seq).put("time", event.time).put("type", event.type)
 
     private fun failure(message: String) = JSONObject().put("error", message)
 }

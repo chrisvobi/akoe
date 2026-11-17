@@ -44,6 +44,18 @@ class DriverGestureTest {
         }
     }
 
+    @Test
+    fun talkBackSpeaksTheNewlyFocusedItemThroughTheDriverEngine() {
+        ActivityScenario.launch(ListActivity::class.java).use {
+            focusItem0()
+
+            val swipe = control("swipe", """{"direction":"right"}""")
+
+            val speech = awaitEvent(swipe.getLong("startSeq"), "speech") { it.optString("text") == "Item 1" }
+            assertTrue(speech.toString(), speech.optString("utteranceId").isNotEmpty())
+        }
+    }
+
     private fun focusItem0() = poll("item-0 never got focus") {
         val node = control("focused").optJSONObject("node")
         if (node?.optString("viewId") == "item-0") {
@@ -67,7 +79,7 @@ class DriverGestureTest {
         private const val TALKBACK = "com.google.android.marvin.talkback"
         private const val SERVICES = "$TALKBACK/$TALKBACK.TalkBackService:$DRIVER/$DRIVER.DriverService"
         private const val STARTUP_TIMEOUT_MS = 30_000L
-        private val SETTINGS = listOf("enabled_accessibility_services", "accessibility_enabled")
+        private val SETTINGS = listOf("enabled_accessibility_services", "accessibility_enabled", "tts_default_synth")
         private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
         private val saved = mutableMapOf<String, String>()
         private var notificationsGranted = true
@@ -79,6 +91,7 @@ class DriverGestureTest {
             SETTINGS.forEach { saved[it] = shell("settings get secure $it").trim() }
             notificationsGranted = shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true")
             shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
+            shell("settings put secure tts_default_synth $DRIVER")
             shell("settings put secure enabled_accessibility_services $SERVICES")
             shell("settings put secure accessibility_enabled 1")
 
