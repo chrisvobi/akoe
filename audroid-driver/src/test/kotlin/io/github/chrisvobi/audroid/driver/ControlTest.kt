@@ -64,6 +64,24 @@ class ControlTest {
     }
 
     @Test
+    fun eventsArePagedBySizeAndTheNextPageContinues() {
+        repeat(5) { journal.record("speech", mapOf("text" to "x".repeat(MAX_CHARS_PER_CALL / 3 - 100))) }
+
+        val first = control.call(APP_UID, "events", "0").getJSONArray("events")
+        val second = control.call(APP_UID, "events", "3").getJSONArray("events")
+
+        assertEquals(3, first.length())
+        assertEquals(listOf(4L, 5L), (0 until second.length()).map { second.getJSONObject(it).getLong("seq") })
+    }
+
+    @Test
+    fun anEventLargerThanThePageIsStillReturned() {
+        journal.record("speech", mapOf("text" to "x".repeat(MAX_CHARS_PER_CALL)))
+
+        assertEquals(1, control.call(APP_UID, "events", "0").getJSONArray("events").length())
+    }
+
+    @Test
     fun eventsWithInvalidArgReturnsAnError() {
         assertTrue(control.call(APP_UID, "events", "abc").has("error"))
     }
