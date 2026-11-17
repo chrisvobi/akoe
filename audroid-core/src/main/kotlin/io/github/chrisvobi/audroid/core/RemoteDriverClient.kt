@@ -7,6 +7,9 @@ internal const val PROTOCOL_VERSION = 1
 
 private const val BOUNDS_EDGES = 4
 
+// Why: a UID is userId * 100 000 + appId, and `pm list packages -U` reports the UID of user 0.
+private const val PER_USER_RANGE = 100_000
+
 internal class RemoteDriverClient(
     private val transport: (method: String, arg: String?) -> String?,
     talkBackUid: () -> Int,
@@ -127,7 +130,7 @@ private fun parseFields(json: JSONObject, seq: Long, time: Long, type: String, t
         "clicked" -> JournalEvent.Clicked(seq, time, parseNode(json.getJSONObject("node")))
 
         // Why: any app can use the driver's TTS engine, so only TalkBack's requests are speech.
-        "speech" -> if (json.getInt("callerUid") != talkBackUid) {
+        "speech" -> if (json.getInt("callerUid") % PER_USER_RANGE != talkBackUid % PER_USER_RANGE) {
             null
         } else {
             JournalEvent.Speech(seq, time, json.stringOrNull("text"), json.stringOrNull("utteranceId"))

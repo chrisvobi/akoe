@@ -91,6 +91,21 @@ class RemoteDriverClientTest {
     }
 
     @Test
+    fun eventsKeepsTalkBackSpeechFromAnotherUser() {
+        reply(
+            "events",
+            "0",
+            page(
+                speech(1, """"text":"talkback","callerUid":${1_000_000 + TALKBACK_UID}"""),
+                speech(2, """"text":"other app","callerUid":1010050"""),
+            ),
+        )
+        reply("events", "2", page())
+
+        assertEquals(listOf(JournalEvent.Speech(1, 0, "talkback", "talkback_1")), client.events(0).events)
+    }
+
+    @Test
     fun eventsWithoutNewEntriesKeepsTheCursor() {
         reply("events", "9", page())
 
