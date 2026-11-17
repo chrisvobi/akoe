@@ -83,6 +83,13 @@ class ControlTest {
     }
 
     @Test
+    fun anEventThatCannotBeSerializedIsAnError() {
+        journal.record("bad", mapOf("value" to Double.NaN))
+
+        assertTrue(control.call(APP_UID, APP, "events", "0").has("error"))
+    }
+
+    @Test
     fun eventsWithInvalidArgReturnsAnError() {
         assertTrue(control.call(APP_UID, APP, "events", "abc").has("error"))
     }

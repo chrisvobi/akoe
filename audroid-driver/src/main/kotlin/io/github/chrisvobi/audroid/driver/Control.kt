@@ -1,6 +1,7 @@
 package io.github.chrisvobi.audroid.driver
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 internal const val PROTOCOL_VERSION = 1
@@ -88,13 +89,21 @@ internal class Control(
         val afterSeq = if (arg == null) 0L else arg.toLongOrNull() ?: return failure("afterSeq is not a number: $arg")
         val events = JSONArray()
         var chars = 0
-        for (event in journal.since(afterSeq, MAX_EVENTS_PER_CALL)) {
-            val json = JSONObject(event.fields).put("seq", event.seq).put("time", event.time).put("type", event.type)
-            chars += json.toString().length
-            if (chars > MAX_CHARS_PER_CALL && events.length() > 0) break
-            events.put(json)
+        // Why: an exception escaping call() is not parcelable, so the caller would only see a generic failure.
+        return try {
+            for (event in journal.since(afterSeq, MAX_EVENTS_PER_CALL)) {
+                val json = JSONObject(event.fields)
+                    .put("seq", event.seq)
+                    .put("time", event.time)
+                    .put("type", event.type)
+                chars += json.toString().length
+                if (chars > MAX_CHARS_PER_CALL && events.length() > 0) break
+                events.put(json)
+            }
+            JSONObject().put("events", events)
+        } catch (e: JSONException) {
+            failure("an event cannot be serialized: ${e.message}")
         }
-        return JSONObject().put("events", events)
     }
 
     private fun failure(message: String) = JSONObject().put("error", message)
