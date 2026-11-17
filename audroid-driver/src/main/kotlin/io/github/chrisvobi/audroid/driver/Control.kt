@@ -12,8 +12,8 @@ internal const val MAX_CHARS_PER_CALL = 200_000
 
 internal class Control(private val allowlist: Allowlist, private val journal: Journal) {
 
-    fun call(callerUid: Int, method: String, arg: String?): JSONObject {
-        if (callerUid !in allowlist) {
+    fun call(callerUid: Int, callerPackages: Collection<String>, method: String, arg: String?): JSONObject {
+        if (!allowlist.allows(callerUid, callerPackages)) {
             throw SecurityException("UID $callerUid is not authorized; send the AUTHORIZE broadcast from the shell")
         }
         return when (method) {

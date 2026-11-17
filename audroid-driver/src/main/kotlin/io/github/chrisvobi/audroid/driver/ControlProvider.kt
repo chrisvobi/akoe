@@ -9,8 +9,10 @@ import android.os.Bundle
 
 internal class ControlProvider : ContentProvider() {
 
-    override fun call(method: String, arg: String?, extras: Bundle?): Bundle = Bundle().apply {
-        putString("json", Driver.control.call(Binder.getCallingUid(), method, arg).toString())
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+        val uid = Binder.getCallingUid()
+        val packages = context?.packageManager?.getPackagesForUid(uid)?.toList().orEmpty()
+        return Bundle().apply { putString("json", Driver.control.call(uid, packages, method, arg).toString()) }
     }
 
     override fun onCreate() = true

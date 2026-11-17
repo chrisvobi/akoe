@@ -10,16 +10,16 @@ class AllowlistTest {
 
     @Test
     fun unknownUidIsRefused() {
-        assertFalse(10_001 in allowlist)
+        assertFalse(allowlist.allows(10_001, listOf("app")))
     }
 
     @Test
     fun authorizedUidIsAllowedUntilItsPackageIsRevoked() {
         allowlist.authorize("app", 10_001)
-        assertTrue(10_001 in allowlist)
+        assertTrue(allowlist.allows(10_001, listOf("app")))
 
         allowlist.revoke("app")
-        assertFalse(10_001 in allowlist)
+        assertFalse(allowlist.allows(10_001, listOf("app")))
     }
 
     @Test
@@ -29,8 +29,8 @@ class AllowlistTest {
 
         allowlist.revoke("a")
 
-        assertFalse(10_001 in allowlist)
-        assertTrue(10_002 in allowlist)
+        assertFalse(allowlist.allows(10_001, listOf("a")))
+        assertTrue(allowlist.allows(10_002, listOf("b")))
     }
 
     @Test
@@ -38,7 +38,22 @@ class AllowlistTest {
         allowlist.authorize("app", 10_001)
         allowlist.authorize("app", 10_005)
 
-        assertFalse(10_001 in allowlist)
-        assertTrue(10_005 in allowlist)
+        assertFalse(allowlist.allows(10_001, listOf("app")))
+        assertTrue(allowlist.allows(10_005, listOf("app")))
+    }
+
+    @Test
+    fun reusedUidOfAnotherPackageIsRefused() {
+        allowlist.authorize("app", 10_001)
+
+        assertFalse(allowlist.allows(10_001, listOf("other")))
+        assertFalse(allowlist.allows(10_001, emptyList()))
+    }
+
+    @Test
+    fun sharedUidIsAllowedWhenItContainsTheAuthorizedPackage() {
+        allowlist.authorize("app", 10_001)
+
+        assertTrue(allowlist.allows(10_001, listOf("other", "app")))
     }
 }
