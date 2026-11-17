@@ -1,0 +1,128 @@
+package io.github.chrisvobi.audroid.driver
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.Intent
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+private const val CALLBACK_GRACE_MS = 3_000L
+
+private val EVENT_TYPES = mapOf(
+    AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED to "a11y-focused",
+    AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED to "a11y-focus-cleared",
+    AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED to "window-state-changed",
+    AccessibilityEvent.TYPE_WINDOWS_CHANGED to "windows-changed",
+    AccessibilityEvent.TYPE_VIEW_SCROLLED to "scrolled",
+    AccessibilityEvent.TYPE_VIEW_CLICKED to "clicked",
+)
+
+private val EVENTS_WITH_NODE = setOf(
+    AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED,
+    AccessibilityEvent.TYPE_VIEW_CLICKED,
+)
+
+internal class DriverService :
+    AccessibilityService(),
+    Device {
+
+    private val callbackThread = HandlerThread("audroid-gestures").apply { start() }
+    private val callbacks = Handler(callbackThread.looper)
+
+    override val screenWidth get() = resources.displayMetrics.widthPixels
+    override val screenHeight get() = resources.displayMetrics.heightPixels
+
+    override fun onServiceConnected() {
+        Driver.device = this
+        Driver.journal.record("driver-connected")
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        Driver.device = null
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        Driver.device = null
+        callbackThread.quitSafely()
+        super.onDestroy()
+    }
+
+    override fun onInterrupt() = Unit
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        val type = EVENT_TYPES[event.eventType] ?: return
+        val fields = mutableMapOf<String, Any?>(
+            "packageName" to event.packageName?.toString(),
+            "windowId" to event.windowId,
+        )
+        if (event.eventType in EVENTS_WITH_NODE) event.source?.let { fields["node"] = snapshot(it) }
+        Driver.journal.record(type, fields)
+    }
+
+    override fun dispatch(strokes: List<Stroke>): String {
+        val gesture = GestureDescription.Builder().apply {
+            for (stroke in strokes) {
+                val path = Path().apply {
+                    moveTo(stroke.startX, stroke.startY)
+                    if (stroke.endX != stroke.startX || stroke.endY != stroke.startY) lineTo(stroke.endX, stroke.endY)
+                }
+                addStroke(GestureDescription.StrokeDescription(path, stroke.startMs, stroke.durationMs))
+            }
+        }.build()
+        val outcome = AtomicReference("timeout")
+        val done = CountDownLatch(1)
+        val callback = object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription) {
+                outcome.set("completed")
+                done.countDown()
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription) {
+                outcome.set("cancelled")
+                done.countDown()
+            }
+        }
+        if (!dispatchGesture(gesture, callback, callbacks)) return "rejected"
+        done.await(strokes.maxOf { it.startMs + it.durationMs } + CALLBACK_GRACE_MS, TimeUnit.MILLISECONDS)
+        return outcome.get()
+    }
+
+    override fun focused(): Map<String, Any?>? = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let(::snapshot)
+
+    override fun focusByTestTag(tag: String): Map<String, Any?>? {
+        val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } } ?: return null
+        return mapOf(
+            "ok" to node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS),
+            "node" to snapshot(node),
+        )
+    }
+
+    private fun find(node: AccessibilityNodeInfo, tag: String): AccessibilityNodeInfo? =
+        if (node.viewIdResourceName == tag) {
+            node
+        } else {
+            (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, tag) } }
+        }
+
+    private fun snapshot(node: AccessibilityNodeInfo): Map<String, Any?> {
+        val bounds = Rect().also(node::getBoundsInScreen)
+        return mapOf(
+            "identity" to node.hashCode(),
+            "viewId" to node.viewIdResourceName,
+            "packageName" to node.packageName?.toString(),
+            "className" to node.className?.toString(),
+            "text" to node.text?.toString(),
+            "contentDescription" to node.contentDescription?.toString(),
+            "bounds" to listOf(bounds.left, bounds.top, bounds.right, bounds.bottom),
+            "windowId" to node.windowId,
+        )
+    }
+}

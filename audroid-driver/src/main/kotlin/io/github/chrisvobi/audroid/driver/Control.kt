@@ -10,7 +10,14 @@ internal const val MAX_EVENTS_PER_CALL = 500
 // Why: one Binder transaction is limited to about 1 MB and Bundle strings are UTF-16.
 internal const val MAX_CHARS_PER_CALL = 200_000
 
-internal class Control(private val allowlist: Allowlist, private val journal: Journal) {
+internal const val DEFAULT_SWIPE_MS = 200L
+internal const val MAX_GESTURE_MS = 10_000L
+
+internal class Control(
+    private val allowlist: Allowlist,
+    private val journal: Journal,
+    private val device: () -> Device?,
+) {
 
     fun call(callerUid: Int, callerPackages: Collection<String>, method: String, arg: String?): JSONObject {
         if (!allowlist.allows(callerUid, callerPackages)) {
@@ -28,8 +35,45 @@ internal class Control(private val allowlist: Allowlist, private val journal: Jo
                 JSONObject().put("ok", true)
             }
 
+            "swipe", "doubleTap", "focused", "focusByTestTag" ->
+                device()?.let { deviceCall(it, method, arg) } ?: failure("accessibility service is not connected")
+
             else -> failure("unknown method: $method")
         }
+    }
+
+    private fun deviceCall(device: Device, method: String, arg: String?): JSONObject = when (method) {
+        "swipe" -> swipe(device, arg)
+
+        "doubleTap" -> gesture(device, "double-tap", doubleTapStrokes(device.screenWidth, device.screenHeight))
+
+        "focused" -> JSONObject().put("node", device.focused()?.let(::JSONObject) ?: JSONObject.NULL)
+
+        else -> if (arg.isNullOrEmpty()) {
+            failure("missing testTag")
+        } else {
+            device.focusByTestTag(arg)?.let(::JSONObject) ?: failure("no node with testTag: $arg")
+        }
+    }
+
+    private fun swipe(device: Device, arg: String?): JSONObject {
+        val params = arg?.let { runCatching { JSONObject(it) }.getOrNull() }
+            ?: return failure("swipe arg is not a JSON object: $arg")
+        val direction = params.optString("direction")
+        val durationMs = params.optLong("durationMs", DEFAULT_SWIPE_MS)
+        val strokes = swipeStrokes(direction, device.screenWidth, device.screenHeight, durationMs)
+        return when {
+            durationMs !in 1..MAX_GESTURE_MS -> failure("durationMs must be in 1..$MAX_GESTURE_MS: $durationMs")
+            strokes == null -> failure("unknown direction: $direction")
+            else -> gesture(device, "swipe-$direction", strokes)
+        }
+    }
+
+    private fun gesture(device: Device, name: String, strokes: List<Stroke>): JSONObject {
+        val startSeq = journal.record("gesture-start", mapOf("gesture" to name))
+        val outcome = device.dispatch(strokes)
+        val endSeq = journal.record("gesture-end", mapOf("gesture" to name, "outcome" to outcome))
+        return JSONObject().put("outcome", outcome).put("startSeq", startSeq).put("endSeq", endSeq)
     }
 
     private fun events(arg: String?): JSONObject {
