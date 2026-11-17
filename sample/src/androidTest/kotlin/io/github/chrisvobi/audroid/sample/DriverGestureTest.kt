@@ -1,8 +1,8 @@
 package io.github.chrisvobi.audroid.sample
 
-import io.github.chrisvobi.audroid.core.AudroidDevice
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.chrisvobi.audroid.core.AudroidDevice
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
