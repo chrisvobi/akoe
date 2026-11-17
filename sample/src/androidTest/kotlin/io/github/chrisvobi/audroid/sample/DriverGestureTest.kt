@@ -1,6 +1,5 @@
 package io.github.chrisvobi.audroid.sample
 
-import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -43,32 +42,20 @@ class DriverGestureTest {
         }
     }
 
-    private fun focusItem0() {
-        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
-        while (control("focused").optJSONObject("node")?.optString("viewId") != "item-0") {
-            assertTrue("item-0 never got focus", SystemClock.elapsedRealtime() < deadline)
-            control("focusByTestTag", "item-0")
-            SystemClock.sleep(POLL_MS)
-        }
+    private fun focusItem0() = poll("item-0 never got focus") {
+        control("focusByTestTag", "item-0")
+        control("focused").optJSONObject("node")?.takeIf { it.optString("viewId") == "item-0" }
     }
 
-    private fun awaitEvent(afterSeq: Long, type: String): JSONObject {
-        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
-        while (SystemClock.elapsedRealtime() < deadline) {
-            val events = control("events", afterSeq.toString()).getJSONArray("events")
-            (0 until events.length()).map(events::getJSONObject).firstOrNull { it.getString("type") == type }
-                ?.let { return it }
-            SystemClock.sleep(POLL_MS)
-        }
-        throw AssertionError("no $type event after seq $afterSeq")
+    private fun awaitEvent(afterSeq: Long, type: String): JSONObject = poll("no $type event after seq $afterSeq") {
+        val events = control("events", afterSeq.toString()).getJSONArray("events")
+        (0 until events.length()).map(events::getJSONObject).firstOrNull { it.getString("type") == type }
     }
 
     companion object {
         private const val TALKBACK = "com.google.android.marvin.talkback"
         private const val SERVICES = "$TALKBACK/$TALKBACK.TalkBackService:$DRIVER/$DRIVER.DriverService"
-        private const val TIMEOUT_MS = 5_000L
         private const val STARTUP_TIMEOUT_MS = 30_000L
-        private const val POLL_MS = 100L
         private val SETTINGS = listOf("enabled_accessibility_services", "accessibility_enabled")
         private val saved = mutableMapOf<String, String>()
 
@@ -84,10 +71,8 @@ class DriverGestureTest {
 
             val accessibility = InstrumentationRegistry.getInstrumentation().targetContext
                 .getSystemService(AccessibilityManager::class.java)
-            val deadline = SystemClock.elapsedRealtime() + STARTUP_TIMEOUT_MS
-            while (!accessibility.isTouchExplorationEnabled || control("focused").has("error")) {
-                assertTrue("TalkBack or the driver service did not start", SystemClock.elapsedRealtime() < deadline)
-                SystemClock.sleep(POLL_MS)
+            poll("TalkBack or the driver service did not start", STARTUP_TIMEOUT_MS) {
+                accessibility.takeIf { it.isTouchExplorationEnabled && !control("focused").has("error") }
             }
         }
 

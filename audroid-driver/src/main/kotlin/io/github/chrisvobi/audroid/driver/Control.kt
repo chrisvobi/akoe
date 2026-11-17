@@ -35,25 +35,25 @@ internal class Control(
                 JSONObject().put("ok", true)
             }
 
-            "swipe", "doubleTap", "focused", "focusByTestTag" ->
-                device()?.let { deviceCall(it, method, arg) } ?: failure("accessibility service is not connected")
+            "swipe" -> withDevice { swipe(it, arg) }
+
+            "doubleTap" -> withDevice { gesture(it, "double-tap", doubleTapStrokes(it.screenWidth, it.screenHeight)) }
+
+            "focused" -> withDevice { JSONObject().put("node", it.focused()?.let(::JSONObject) ?: JSONObject.NULL) }
+
+            "focusByTestTag" -> withDevice { focusByTestTag(it, arg) }
 
             else -> failure("unknown method: $method")
         }
     }
 
-    private fun deviceCall(device: Device, method: String, arg: String?): JSONObject = when (method) {
-        "swipe" -> swipe(device, arg)
+    private fun withDevice(block: (Device) -> JSONObject): JSONObject =
+        device()?.let(block) ?: failure("accessibility service is not connected")
 
-        "doubleTap" -> gesture(device, "double-tap", doubleTapStrokes(device.screenWidth, device.screenHeight))
-
-        "focused" -> JSONObject().put("node", device.focused()?.let(::JSONObject) ?: JSONObject.NULL)
-
-        else -> if (arg.isNullOrEmpty()) {
-            failure("missing testTag")
-        } else {
-            device.focusByTestTag(arg)?.let(::JSONObject) ?: failure("no node with testTag: $arg")
-        }
+    private fun focusByTestTag(device: Device, tag: String?): JSONObject = if (tag.isNullOrEmpty()) {
+        failure("missing testTag")
+    } else {
+        device.focusByTestTag(tag)?.let(::JSONObject) ?: failure("no node with testTag: $tag")
     }
 
     private fun swipe(device: Device, arg: String?): JSONObject {

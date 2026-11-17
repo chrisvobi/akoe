@@ -45,12 +45,12 @@ internal class DriverService :
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        Driver.device = null
+        if (Driver.device === this) Driver.device = null
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
-        Driver.device = null
+        if (Driver.device === this) Driver.device = null
         callbackThread.quitSafely()
         super.onDestroy()
     }

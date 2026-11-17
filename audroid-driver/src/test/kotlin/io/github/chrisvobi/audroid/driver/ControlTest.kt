@@ -9,7 +9,7 @@ class ControlTest {
 
     private val allowlist = Allowlist().apply { authorize("app", APP_UID) }
     private val journal = Journal(capacity = 10) { 500 }
-    private var device: FakeDevice? = FakeDevice()
+    private val device = FakeDevice()
     private val control = Control(allowlist, journal) { device }
 
     @Test
@@ -104,7 +104,7 @@ class ControlTest {
     fun swipeDispatchesTheStrokesBetweenGestureEvents() {
         val result = control.call(APP_UID, APP, "swipe", """{"direction":"right","durationMs":300}""")
 
-        assertEquals(listOf(swipeStrokes("right", 1000, 2000, 300)), device!!.dispatched)
+        assertEquals(listOf(swipeStrokes("right", 1000, 2000, 300)), device.dispatched)
         assertEquals("completed", result.getString("outcome"))
         val events = journal.since(0)
         assertEquals(listOf("gesture-start", "gesture-end"), events.map { it.type })
@@ -117,15 +117,15 @@ class ControlTest {
     fun swipeDefaultsTo200Ms() {
         control.call(APP_UID, APP, "swipe", """{"direction":"left"}""")
 
-        assertEquals(DEFAULT_SWIPE_MS, device!!.dispatched.single().single().durationMs)
+        assertEquals(DEFAULT_SWIPE_MS, device.dispatched.single().single().durationMs)
     }
 
     @Test
     fun gestureOutcomeIsReported() {
-        device!!.outcome = "rejected"
+        device.outcome = "rejected"
 
         assertEquals("rejected", control.call(APP_UID, APP, "doubleTap", null).getString("outcome"))
-        assertEquals(listOf(doubleTapStrokes(1000, 2000)), device!!.dispatched)
+        assertEquals(listOf(doubleTapStrokes(1000, 2000)), device.dispatched)
     }
 
     @Test
@@ -133,13 +133,13 @@ class ControlTest {
         for (arg in listOf(null, "right", """{"direction":"sideways"}""", """{"direction":"up","durationMs":0}""")) {
             assertTrue(arg.toString(), control.call(APP_UID, APP, "swipe", arg).has("error"))
         }
-        assertTrue(device!!.dispatched.isEmpty())
+        assertTrue(device.dispatched.isEmpty())
         assertTrue(journal.since(0).isEmpty())
     }
 
     @Test
     fun deviceMethodsFailWhenTheServiceIsNotConnected() {
-        device = null
+        val control = Control(allowlist, journal) { null }
 
         for (method in listOf("swipe", "doubleTap", "focused", "focusByTestTag")) {
             val error = control.call(APP_UID, APP, method, "x").getString("error")
@@ -151,7 +151,7 @@ class ControlTest {
     fun focusedReturnsTheNodeOrNull() {
         assertTrue(control.call(APP_UID, APP, "focused", null).isNull("node"))
 
-        device!!.focusedNode = mapOf("text" to "Search")
+        device.focusedNode = mapOf("text" to "Search")
 
         assertEquals("Search", control.call(APP_UID, APP, "focused", null).getJSONObject("node").getString("text"))
     }
