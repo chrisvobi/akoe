@@ -68,14 +68,17 @@ class DriverGestureTest {
         private const val SERVICES = "$TALKBACK/$TALKBACK.TalkBackService:$DRIVER/$DRIVER.DriverService"
         private const val STARTUP_TIMEOUT_MS = 30_000L
         private val SETTINGS = listOf("enabled_accessibility_services", "accessibility_enabled")
+        private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
         private val saved = mutableMapOf<String, String>()
+        private var notificationsGranted = true
 
         @JvmStatic
         @BeforeClass
         fun enableTalkBackAndDriver() {
             assertTrue("TalkBack is not installed", shell("pm list packages $TALKBACK").contains(TALKBACK))
             SETTINGS.forEach { saved[it] = shell("settings get secure $it").trim() }
-            shell("pm grant $TALKBACK android.permission.POST_NOTIFICATIONS")
+            notificationsGranted = shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true")
+            shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
             shell("settings put secure enabled_accessibility_services $SERVICES")
             shell("settings put secure accessibility_enabled 1")
 
@@ -95,6 +98,7 @@ class DriverGestureTest {
                 shell(if (value == "null" || value.isEmpty()) "settings delete secure $key" else "settings put secure $key $value")
             }
             driverBroadcast("REVOKE")
+            if (!notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
         }
     }
 }
