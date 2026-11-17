@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Resolves the package named in AUTHORIZE to its UID, whatever app is under test. -->
+    <!-- Why: resolves the package named in AUTHORIZE to its UID, whatever app is under test. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
@@ -11,14 +11,14 @@
         android:allowBackup="false"
         android:label="Audroid driver">
 
-        <!-- No permission on purpose: every call checks the caller's UID against the allowlist. -->
+        <!-- Why: no permission on purpose: every call checks the caller's UID against the allowlist. -->
         <provider
             android:name=".ControlProvider"
             android:authorities="${applicationId}.control"
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
 
-        <!-- DUMP is held by the shell, not by apps: only adb/UiAutomation can authorize a caller. -->
+        <!-- Why: DUMP is held by the shell, not by apps: only adb/UiAutomation can authorize a caller. -->
         <receiver
             android:name=".AuthorizeReceiver"
             android:exported="true"
