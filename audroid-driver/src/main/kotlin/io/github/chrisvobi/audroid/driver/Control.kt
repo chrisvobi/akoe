@@ -50,10 +50,14 @@ internal class Control(
     private fun withDevice(block: (Device) -> JSONObject): JSONObject =
         device()?.let(block) ?: failure("accessibility service is not connected")
 
-    private fun focusByTestTag(device: Device, tag: String?): JSONObject = if (tag.isNullOrEmpty()) {
-        failure("missing testTag")
-    } else {
-        device.focusByTestTag(tag)?.let(::JSONObject) ?: failure("no node with testTag: $tag")
+    private fun focusByTestTag(device: Device, tag: String?): JSONObject {
+        val result = tag?.takeIf { it.isNotEmpty() }?.let(device::focusByTestTag)
+        return when {
+            tag.isNullOrEmpty() -> failure("missing testTag")
+            result == null -> failure("no node with testTag: $tag")
+            result["ok"] != true -> failure("could not focus testTag: $tag")
+            else -> JSONObject(result)
+        }
     }
 
     private fun swipe(device: Device, arg: String?): JSONObject {

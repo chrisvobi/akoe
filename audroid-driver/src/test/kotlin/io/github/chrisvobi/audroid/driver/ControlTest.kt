@@ -176,11 +176,21 @@ class ControlTest {
         assertEquals("search", result.getJSONObject("node").getString("viewId"))
     }
 
+    @Test
+    fun focusByTestTagThatCannotTakeFocusIsAnError() {
+        device.focusOk = false
+
+        val error = control.call(APP_UID, APP, "focusByTestTag", "search").getString("error")
+
+        assertEquals("could not focus testTag: search", error)
+    }
+
     private class FakeDevice : Device {
         override val screenWidth = 1000
         override val screenHeight = 2000
         var outcome = "completed"
         var focusedNode: Map<String, Any?>? = null
+        var focusOk = true
         val dispatched = mutableListOf<List<Stroke>>()
 
         override fun dispatch(strokes: List<Stroke>): String {
@@ -191,7 +201,7 @@ class ControlTest {
         override fun focused() = focusedNode
 
         override fun focusByTestTag(tag: String) =
-            if (tag == "search") mapOf("ok" to true, "node" to mapOf("viewId" to tag)) else null
+            if (tag == "search") mapOf("ok" to focusOk, "node" to mapOf("viewId" to tag)) else null
     }
 
     private companion object {
