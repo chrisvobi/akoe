@@ -60,11 +60,15 @@ internal class Control(
         val params = arg?.let { runCatching { JSONObject(it) }.getOrNull() }
             ?: return failure("swipe arg is not a JSON object: $arg")
         val direction = params.optString("direction")
-        val durationMs = params.optLong("durationMs", DEFAULT_SWIPE_MS)
+        val rawDuration = params.opt("durationMs") ?: DEFAULT_SWIPE_MS
+        val durationMs = (rawDuration as? Int)?.toLong() ?: rawDuration as? Long ?: 0L
         val strokes = swipeStrokes(direction, device.screenWidth, device.screenHeight, durationMs)
         return when {
-            durationMs !in 1..MAX_GESTURE_MS -> failure("durationMs must be in 1..$MAX_GESTURE_MS: $durationMs")
+            durationMs !in 1..MAX_GESTURE_MS ->
+                failure("durationMs must be an integer in 1..$MAX_GESTURE_MS: $rawDuration")
+
             strokes == null -> failure("unknown direction: $direction")
+
             else -> gesture(device, "swipe-$direction", strokes)
         }
     }

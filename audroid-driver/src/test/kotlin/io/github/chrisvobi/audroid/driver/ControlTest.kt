@@ -130,7 +130,15 @@ class ControlTest {
 
     @Test
     fun invalidSwipeArgsAreErrorsAndDispatchNothing() {
-        for (arg in listOf(null, "right", """{"direction":"sideways"}""", """{"direction":"up","durationMs":0}""")) {
+        val invalid = listOf(
+            null,
+            "right",
+            """{"direction":"sideways"}""",
+            """{"direction":"up","durationMs":0}""",
+            """{"direction":"up","durationMs":"slow"}""",
+            """{"direction":"up","durationMs":1.5}""",
+        )
+        for (arg in invalid) {
             assertTrue(arg.toString(), control.call(APP_UID, APP, "swipe", arg).has("error"))
         }
         assertTrue(device.dispatched.isEmpty())
