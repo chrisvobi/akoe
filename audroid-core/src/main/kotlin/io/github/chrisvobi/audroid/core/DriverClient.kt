@@ -19,7 +19,8 @@ interface DriverClient {
     fun focused(): FocusedNode?
 
     /**
-     * Moves accessibility focus straight to the node with this test tag, or returns null if there is none.
+     * Moves accessibility focus straight to the node with this test tag. Returns null if there is no such
+     * node or it did not take focus, which can happen for a moment after TalkBack starts.
      * It bypasses TalkBack's traversal: use it to set up a scenario, never as a reachability check.
      */
     fun focusByTestTag(tag: String): FocusedNode?

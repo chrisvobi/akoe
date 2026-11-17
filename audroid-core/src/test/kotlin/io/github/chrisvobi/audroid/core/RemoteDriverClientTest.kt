@@ -161,6 +161,13 @@ class RemoteDriverClientTest {
     }
 
     @Test
+    fun focusByTestTagIsNullWhenTheNodeDidNotTakeFocus() {
+        reply("focusByTestTag", "item-0", """{"error":"could not focus testTag: item-0"}""")
+
+        assertNull(client.focusByTestTag("item-0"))
+    }
+
+    @Test
     fun focusByTestTagReturnsTheFocusedNode() {
         val node = fixture("focused.json").trim().removePrefix("{\"node\":").removeSuffix("}")
         reply("focusByTestTag", "title", """{"ok":true,"node":$node}""")

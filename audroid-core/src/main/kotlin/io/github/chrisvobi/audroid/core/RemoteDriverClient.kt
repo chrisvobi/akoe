@@ -53,7 +53,9 @@ internal class RemoteDriverClient(
 
     override fun focusByTestTag(tag: String): FocusedNode? {
         val reply = request("focusByTestTag", tag)
-        if (reply.optString("error").startsWith("no node with testTag")) return null
+        val error = reply.optString("error")
+        // Why: right after TalkBack starts, a node can refuse focus for a moment; callers retry.
+        if (error.startsWith("no node with testTag") || error.startsWith("could not focus testTag")) return null
         checked("focusByTestTag", reply, connected = true)
         return parse("focusByTestTag", reply) { parseNode(reply.getJSONObject("node")) }
     }
