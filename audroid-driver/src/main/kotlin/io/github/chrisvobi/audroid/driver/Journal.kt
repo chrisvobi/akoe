@@ -10,7 +10,7 @@ internal class Journal(private val capacity: Int, private val clock: () -> Long)
     @Synchronized
     fun record(type: String, fields: Map<String, Any?> = emptyMap()): Long {
         lastSeq++
-        events.addLast(Event(lastSeq, clock(), type, fields))
+        events.addLast(Event(lastSeq, clock(), type, fields.toMap()))
         if (events.size > capacity) events.removeFirst()
         return lastSeq
     }

@@ -49,6 +49,15 @@ class JournalTest {
     }
 
     @Test
+    fun recordedFieldsDoNotChangeWhenTheCallerReusesItsMap() {
+        val fields = mutableMapOf<String, Any?>("text" to "Search")
+        journal.record("speech", fields)
+        fields["text"] = "Button"
+
+        assertEquals("Search", journal.since(0).single().fields["text"])
+    }
+
+    @Test
     fun clearKeepsSequenceRunning() {
         journal.record("a")
         journal.clear()
