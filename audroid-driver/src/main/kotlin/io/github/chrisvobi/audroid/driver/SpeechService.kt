@@ -22,7 +22,7 @@ internal class SpeechService : TextToSpeechService() {
     override fun onGetLanguage(): Array<String> = language
 
     override fun onLoadLanguage(lang: String?, country: String?, variant: String?): Int {
-        language = arrayOf(lang.orEmpty(), country.orEmpty(), variant.orEmpty())
+        language = arrayOf(lang.orEmpty().ifEmpty { "eng" }, country.orEmpty(), variant.orEmpty())
         return TextToSpeech.LANG_COUNTRY_AVAILABLE
     }
 
@@ -36,6 +36,7 @@ internal class SpeechService : TextToSpeechService() {
             mapOf(
                 "text" to request.charSequenceText?.toString(),
                 "utteranceId" to request.params?.getString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID),
+                "callerUid" to request.callerUid,
             ),
         )
         callback.start(SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)

@@ -98,7 +98,7 @@ internal class Control(
         return JSONObject().put("events", events)
     }
 
-    // Why: an exception escaping call() is not parcelable, and failing the whole page would stall the caller's cursor.
+    // Why: Android's JSONObject throws only in toString(), and one bad event must not stall the caller's cursor.
     private fun fields(event: Journal.Event): JSONObject = try {
         JSONObject(event.fields).also { it.toString() }
     } catch (e: JSONException) {
