@@ -6,11 +6,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.chrisvobi.audroid.core.AudroidDevice
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -23,9 +25,14 @@ class DriverHandshakeTest {
     private val context = instrumentation.targetContext
 
     @Before
-    @After
     fun revoke() {
         driverBroadcast("REVOKE")
+    }
+
+    // Why: setup runs once per run, so later classes expect the app authorized, and restore must REVOKE it.
+    @After
+    fun authorize() {
+        driverBroadcast("AUTHORIZE")
     }
 
     @Test
@@ -62,4 +69,12 @@ class DriverHandshakeTest {
     }
 
     private fun status() = control("status")
+
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun enableTalkBackAndDriver() {
+            AudroidDevice.enable()
+        }
+    }
 }

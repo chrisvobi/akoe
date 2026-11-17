@@ -1,11 +1,9 @@
 package io.github.chrisvobi.audroid.sample
 
-import android.view.accessibility.AccessibilityManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
+import io.github.chrisvobi.audroid.core.AudroidDevice
 import org.json.JSONObject
-import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
@@ -76,42 +74,10 @@ class DriverGestureTest {
     }
 
     companion object {
-        private const val TALKBACK = "com.google.android.marvin.talkback"
-        private const val SERVICES = "$TALKBACK/$TALKBACK.TalkBackService:$DRIVER/$DRIVER.DriverService"
-        private const val STARTUP_TIMEOUT_MS = 30_000L
-        private val SETTINGS = listOf("enabled_accessibility_services", "accessibility_enabled", "tts_default_synth")
-        private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
-        private val saved = mutableMapOf<String, String>()
-        private var notificationsGranted = true
-
         @JvmStatic
         @BeforeClass
         fun enableTalkBackAndDriver() {
-            assertTrue("TalkBack is not installed", shell("pm list packages $TALKBACK").contains(TALKBACK))
-            SETTINGS.forEach { saved[it] = shell("settings get secure $it").trim() }
-            notificationsGranted = shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true")
-            shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
-            shell("settings put secure tts_default_synth $DRIVER")
-            shell("settings put secure enabled_accessibility_services $SERVICES")
-            shell("settings put secure accessibility_enabled 1")
-
-            val accessibility = InstrumentationRegistry.getInstrumentation().targetContext
-                .getSystemService(AccessibilityManager::class.java)
-            poll("TalkBack did not start", STARTUP_TIMEOUT_MS) { accessibility.takeIf { it.isTouchExplorationEnabled } }
-            // Why: the driver clears its allowlist when its service unbinds, so authorize after enabling it.
-            val authorize = driverBroadcast("AUTHORIZE")
-            assertTrue(authorize, authorize.contains("result=-1"))
-            poll("the driver service did not connect", STARTUP_TIMEOUT_MS) { control("focused").takeUnless { it.has("error") } }
-        }
-
-        @JvmStatic
-        @AfterClass
-        fun restoreSettings() {
-            saved.forEach { (key, value) ->
-                shell(if (value == "null" || value.isEmpty()) "settings delete secure $key" else "settings put secure $key $value")
-            }
-            driverBroadcast("REVOKE")
-            if (!notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
+            AudroidDevice.enable()
         }
     }
 }
