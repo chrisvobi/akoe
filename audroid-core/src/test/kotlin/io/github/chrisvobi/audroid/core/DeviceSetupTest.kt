@@ -142,4 +142,17 @@ class DeviceSetupTest {
 
         assertTrue(commands.none { it.startsWith("pm revoke") })
     }
+
+    @Test
+    fun talkBackUidSkipsPackagesThatOnlyStartWithTalkBacksName() {
+        responses["pm list packages -U $TALKBACK"] =
+            "package:${TALKBACK}overlay uid:10098\npackage:$TALKBACK uid:10183\n"
+
+        assertEquals(10183, setup.talkBackUid())
+    }
+
+    @Test
+    fun talkBackUidFailsAsEnvironmentErrorWhenTalkBackIsMissing() {
+        assertThrows(AudroidEnvironmentError::class.java) { setup.talkBackUid() }
+    }
 }
