@@ -7,9 +7,10 @@ private const val TALKBACK_SERVICE = "$TALKBACK/$TALKBACK.TalkBackService"
 private const val DRIVER_SERVICE = "$DRIVER/$DRIVER.DriverService"
 private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 private const val SERVICES = "enabled_accessibility_services"
+private const val TTS = "tts_default_synth"
 
 // Why: restore order: TalkBack reads its engine at start; Android rewrites accessibility_enabled on service changes.
-private val SETTINGS = listOf("tts_default_synth", SERVICES, "accessibility_enabled")
+private val SETTINGS = listOf(TTS, SERVICES, "accessibility_enabled")
 
 internal data class Snapshot(val settings: Map<String, String>, val notificationsGranted: Boolean)
 
@@ -32,14 +33,14 @@ internal class DeviceSetup(
     // Why: a killed run leaves the driver enabled; restoring that would keep TalkBack on a silent engine.
     private fun withoutLeftovers(key: String, value: String): String = when (key) {
         SERVICES -> value.split(':').filterNot { it.startsWith("$DRIVER/") }.joinToString(":").ifEmpty { "null" }
-        "tts_default_synth" -> if (value == DRIVER) "null" else value
+        TTS -> if (value == DRIVER) "null" else value
         else -> value
     }
 
     fun enable() {
         // Why: otherwise TalkBack's notification prompt can cover the app under test.
         shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
-        shell("settings put secure tts_default_synth $DRIVER")
+        shell("settings put secure $TTS $DRIVER")
         if (!stopTalkBack()) {
             throw AudroidEnvironmentError(
                 "TalkBack did not stop while restarting it to use the Audroid speech engine. (waited $timeoutMs ms)",
