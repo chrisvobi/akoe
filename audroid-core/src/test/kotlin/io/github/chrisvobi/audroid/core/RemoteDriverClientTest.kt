@@ -203,6 +203,22 @@ class RemoteDriverClientTest {
     }
 
     @Test
+    fun focusByTestTagThrowsOnAnErrorItDoesNotKnow() {
+        reply("focusByTestTag", "title", """{"error":"boom"}""")
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.focusByTestTag("title") }
+        assertEquals("The Audroid driver failed focusByTestTag: boom", error.message)
+    }
+
+    @Test
+    fun anErrorReplyIsAnEnvironmentErrorNamingTheMethod() {
+        reply("doubleTap", json = """{"error":"unknown method: doubleTap"}""")
+
+        val error = assertThrows(AudroidEnvironmentError::class.java) { client.doubleTap() }
+        assertEquals("The Audroid driver failed doubleTap: unknown method: doubleTap", error.message)
+    }
+
+    @Test
     fun aDisconnectedAccessibilityServiceIsAnEnvironmentError() {
         reply(
             "swipe",
