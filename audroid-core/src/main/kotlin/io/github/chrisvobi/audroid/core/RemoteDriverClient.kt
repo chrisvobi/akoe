@@ -9,8 +9,9 @@ private const val BOUNDS_EDGES = 4
 
 internal class RemoteDriverClient(
     private val transport: (method: String, arg: String?) -> String?,
-    private val talkBackUid: Int,
+    talkBackUid: () -> Int,
 ) : DriverClient {
+    private val talkBackUid by lazy(talkBackUid)
 
     fun requireProtocol() {
         val version = read("status") { it.getInt("protocolVersion") }
@@ -59,7 +60,6 @@ internal class RemoteDriverClient(
         return parse("focusByTestTag", reply) { parseNode(reply.getJSONObject("node")) }
     }
 
-    /** The raw reply, `{"error": ...}` included. Throws for transport failures and malformed JSON. */
     fun request(method: String, arg: String? = null): JSONObject {
         val json = try {
             transport(method, arg)
@@ -110,7 +110,16 @@ internal fun parseEvent(json: JSONObject, talkBackUid: Int): JournalEvent? {
     val time = json.getLong("time")
     val type = json.getString("type")
     if (json.has("error")) return JournalEvent.Unreadable(seq, time, type, json.getString("error"))
-    return when (type) {
+    // Why: one bad event must not fail every later read, since the cursor could never move past it.
+    return try {
+        parseFields(json, seq, time, type, talkBackUid)
+    } catch (e: JSONException) {
+        JournalEvent.Unreadable(seq, time, type, e.message.orEmpty())
+    }
+}
+
+private fun parseFields(json: JSONObject, seq: Long, time: Long, type: String, talkBackUid: Int): JournalEvent? =
+    when (type) {
         "a11y-focused" -> JournalEvent.Focused(seq, time, parseNode(json.getJSONObject("node")))
 
         "a11y-focus-cleared" -> JournalEvent.FocusCleared(seq, time)
@@ -137,7 +146,6 @@ internal fun parseEvent(json: JSONObject, talkBackUid: Int): JournalEvent? {
 
         else -> JournalEvent.Other(seq, time, type)
     }
-}
 
 // Why: a rectangle has four edges.
 @Suppress("DestructuringDeclarationWithTooManyEntries")

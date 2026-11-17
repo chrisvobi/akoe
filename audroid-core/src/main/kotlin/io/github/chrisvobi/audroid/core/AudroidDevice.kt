@@ -40,7 +40,7 @@ object AudroidDevice {
                     .call(Uri.parse("content://$DRIVER.control"), method, arg, null)
                     ?.getString("json")
             },
-            talkBackUid = setup.talkBackUid(),
+            talkBackUid = setup::talkBackUid,
         )
     }
 

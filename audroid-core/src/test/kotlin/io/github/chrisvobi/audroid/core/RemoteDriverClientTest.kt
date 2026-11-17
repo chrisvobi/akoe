@@ -17,7 +17,7 @@ class RemoteDriverClientTest {
             calls += method to arg
             replies[method to arg]?.invoke() ?: error("unexpected call $method($arg)")
         },
-        talkBackUid = TALKBACK_UID,
+        talkBackUid = { TALKBACK_UID },
     )
 
     private fun reply(method: String, arg: String? = null, json: String) {
@@ -106,6 +106,18 @@ class RemoteDriverClientTest {
             listOf(JournalEvent.Unreadable(1, 2, "a11y-focused", "fields cannot be serialized")),
             client.events(0).events,
         )
+    }
+
+    @Test
+    fun aFocusEventWithoutItsNodeIsUnreadableAndReadingMovesOn() {
+        reply("events", "0", page("""{"seq":1,"time":2,"type":"a11y-focused","windowId":3}""", event(2)))
+        reply("events", "2", page())
+
+        val result = client.events(0)
+
+        assertEquals("a11y-focused", (result.events.first() as JournalEvent.Unreadable).type)
+        assertEquals(listOf(1L, 2L), result.events.map { it.seq })
+        assertEquals(2, result.lastSeq)
     }
 
     @Test
