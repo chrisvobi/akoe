@@ -83,10 +83,15 @@ class ControlTest {
     }
 
     @Test
-    fun anEventThatCannotBeSerializedIsAnError() {
+    fun anEventThatCannotBeSerializedIsReturnedWithAnErrorAndTheNextOneStillArrives() {
         journal.record("bad", mapOf("value" to Double.NaN))
+        journal.record("good")
 
-        assertTrue(control.call(APP_UID, APP, "events", "0").has("error"))
+        val events = control.call(APP_UID, APP, "events", "0").getJSONArray("events")
+        val types = (0 until events.length()).map { events.getJSONObject(it).getString("type") }
+
+        assertEquals(listOf("bad", "good"), types)
+        assertTrue(events.getJSONObject(0).has("error"))
     }
 
     @Test
