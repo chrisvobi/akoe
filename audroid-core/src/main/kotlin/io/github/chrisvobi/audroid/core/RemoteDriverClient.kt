@@ -29,34 +29,33 @@ internal class RemoteDriverClient(
         var cursor = afterSeq
         // Why: the driver caps each page to stay under the Binder transaction limit.
         while (true) {
-            val page = read("events", cursor.toString()) { reply ->
-                val array = reply.getJSONArray("events")
-                (0 until array.length()).map(array::getJSONObject).map {
-                    it.getLong("seq") to parseEvent(it, talkBackUid)
+            val page = read("events", cursor.toString()) { it.getJSONArray("events") }
+            if (page.length() == 0) return Events(events, cursor)
+            parse("events", page) {
+                for (i in 0 until page.length()) {
+                    val json = page.getJSONObject(i)
+                    cursor = json.getLong("seq")
+                    parseEvent(json, talkBackUid)?.let(events::add)
                 }
             }
-            if (page.isEmpty()) return Events(events, cursor)
-            cursor = page.last().first
-            page.mapNotNullTo(events) { it.second }
         }
     }
 
     override fun swipe(direction: SwipeDirection, durationMs: Long): GestureResult {
         val arg = """{"direction":"${direction.name.lowercase()}","durationMs":$durationMs}"""
-        return read("swipe", arg, connected = true) { parseGesture(it) }
+        return read("swipe", arg) { parseGesture(it) }
     }
 
-    override fun doubleTap(): GestureResult = read("doubleTap", connected = true) { parseGesture(it) }
+    override fun doubleTap(): GestureResult = read("doubleTap") { parseGesture(it) }
 
-    override fun focused(): FocusedNode? =
-        read("focused", connected = true) { it.optJSONObject("node")?.let(::parseNode) }
+    override fun focused(): FocusedNode? = read("focused") { it.optJSONObject("node")?.let(::parseNode) }
 
     override fun focusByTestTag(tag: String): FocusedNode? {
         val reply = request("focusByTestTag", tag)
         val error = reply.optString("error")
         // Why: right after TalkBack starts, a node can refuse focus for a moment; callers retry.
         if (error.startsWith("no node with testTag") || error.startsWith("could not focus testTag")) return null
-        checked("focusByTestTag", reply, connected = true)
+        checked("focusByTestTag", reply)
         return parse("focusByTestTag", reply) { parseNode(reply.getJSONObject("node")) }
     }
 
@@ -65,22 +64,30 @@ internal class RemoteDriverClient(
         val json = try {
             transport(method, arg)
         } catch (e: SecurityException) {
-            throw transportFailure(e)
+            throw AudroidEnvironmentError(
+                "The Audroid driver refused the app under test: the AUTHORIZE handshake is missing, " +
+                    "or the driver restarted after it. ${e.message}",
+                e,
+            )
         } catch (e: IllegalArgumentException) {
-            throw transportFailure(e)
+            throw AudroidEnvironmentError(
+                "The app under test cannot see the Audroid driver. Its manifest needs " +
+                    "<queries><package android:name=\"$DRIVER\"/></queries>.",
+                e,
+            )
         }
         return parse(method, json) { JSONObject(json.orEmpty()) }
     }
 
-    private fun <T> read(method: String, arg: String? = null, connected: Boolean = false, read: (JSONObject) -> T): T {
-        val reply = checked(method, request(method, arg), connected)
+    private fun <T> read(method: String, arg: String? = null, read: (JSONObject) -> T): T {
+        val reply = checked(method, request(method, arg))
         return parse(method, reply) { read(reply) }
     }
 
-    private fun checked(method: String, reply: JSONObject, connected: Boolean): JSONObject {
+    private fun checked(method: String, reply: JSONObject): JSONObject {
         if (reply.isNull("error")) return reply
         val error = reply.getString("error")
-        if (connected && error == "accessibility service is not connected") {
+        if (error == "accessibility service is not connected") {
             throw AudroidEnvironmentError(
                 "The Audroid driver's accessibility service is not connected, so it cannot reach TalkBack.",
             )
@@ -93,20 +100,6 @@ internal class RemoteDriverClient(
     } catch (e: JSONException) {
         throw AudroidEnvironmentError("The Audroid driver sent a malformed reply to $method: $reply", e)
     }
-}
-
-private fun transportFailure(e: RuntimeException) = when (e) {
-    is SecurityException -> AudroidEnvironmentError(
-        "The Audroid driver refused the app under test: the AUTHORIZE handshake is missing, " +
-            "or the driver restarted after it. ${e.message}",
-        e,
-    )
-
-    else -> AudroidEnvironmentError(
-        "The app under test cannot see the Audroid driver. Its manifest needs " +
-            "<queries><package android:name=\"$DRIVER\"/></queries>.",
-        e,
-    )
 }
 
 private fun parseGesture(reply: JSONObject) =

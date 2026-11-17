@@ -2,13 +2,12 @@ package io.github.chrisvobi.audroid.core
 
 class FakeDriverClient : DriverClient {
     val journal = mutableListOf<JournalEvent>()
-    val gestures = mutableListOf<String>()
     var focused: FocusedNode? = null
     var nodesByTag = mapOf<String, FocusedNode>()
     var onGesture: (FakeDriverClient) -> Unit = {}
     var outcome = GestureOutcome.COMPLETED
 
-    fun nextSeq(): Long = lastSeq() + 1
+    private fun nextSeq(): Long = lastSeq() + 1
 
     override fun lastSeq(): Long = journal.lastOrNull()?.seq ?: 0
 
@@ -23,7 +22,6 @@ class FakeDriverClient : DriverClient {
     override fun focusByTestTag(tag: String) = nodesByTag[tag]?.also { focused = it }
 
     private fun gesture(name: String): GestureResult {
-        gestures += name
         val start = JournalEvent.GestureStarted(nextSeq(), 0, name).also(journal::add)
         onGesture(this)
         val end = JournalEvent.GestureEnded(nextSeq(), 0, name, outcome).also(journal::add)
