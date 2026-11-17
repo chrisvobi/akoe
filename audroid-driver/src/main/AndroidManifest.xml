@@ -32,7 +32,6 @@
         <service
             android:name=".DriverService"
             android:exported="true"
-            android:label="Audroid driver"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
