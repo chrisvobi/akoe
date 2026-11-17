@@ -54,6 +54,24 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun snapshotDropsDriverLeftoversOfAKilledRunButKeepsTalkBack() {
+        responses["settings get secure enabled_accessibility_services"] = "$bothServices\n"
+        responses["settings get secure tts_default_synth"] = "$DRIVER\n"
+
+        val settings = setup.snapshot().settings
+
+        assertEquals("$TALKBACK/$TALKBACK.TalkBackService", settings["enabled_accessibility_services"])
+        assertEquals("null", settings["tts_default_synth"])
+    }
+
+    @Test
+    fun snapshotTreatsADriverOnlyServiceListAsUnset() {
+        responses["settings get secure enabled_accessibility_services"] = "$DRIVER/.DriverService\n"
+
+        assertEquals("null", setup.snapshot().settings["enabled_accessibility_services"])
+    }
+
+    @Test
     fun enableSetsTheSpeechEngineAndRestartsTalkBackThenAuthorizes() {
         setup.enable()
 

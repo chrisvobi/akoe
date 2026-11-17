@@ -24,9 +24,16 @@ internal class DeviceSetup(
         requireInstalled(TALKBACK, "TalkBack", "Use an emulator image with Google Play, or install TalkBack.")
         requireInstalled(DRIVER, "The Audroid driver", "Install the driver APK before running the tests.")
         return Snapshot(
-            settings = SETTINGS.associateWith { shell("settings get secure $it").trim() },
+            settings = SETTINGS.associateWith { withoutLeftovers(it, shell("settings get secure $it").trim()) },
             notificationsGranted = shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true"),
         )
+    }
+
+    // Why: a killed run leaves the driver enabled; restoring that would keep TalkBack on a silent engine.
+    private fun withoutLeftovers(key: String, value: String): String = when (key) {
+        SERVICES -> value.split(':').filterNot { it.startsWith("$DRIVER/") }.joinToString(":").ifEmpty { "null" }
+        "tts_default_synth" -> if (value == DRIVER) "null" else value
+        else -> value
     }
 
     fun enable() {
