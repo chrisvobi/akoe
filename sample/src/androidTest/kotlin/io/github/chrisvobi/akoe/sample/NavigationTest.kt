@@ -27,7 +27,7 @@ class NavigationTest {
             val back = session.navigatePrevious()
             session.activate()
 
-            assertTrue(forward.all { it.moved } && back.moved)
+            assertEquals(listOf(true, true, true, true), (forward + back).map { it.moved })
             assertEquals(listOf("item-1", "item-2", "item-3"), forward.map { it.stop?.node?.viewId })
             assertTrue(forward[0].stop!!.speech.contains("Item 1"))
             assertEquals("item-2", back.stop?.node?.viewId)
