@@ -28,10 +28,11 @@ interface DriverClient {
 
 /**
  * The [events] after a cursor, and [lastSeq], the cursor to continue from. [lastSeq] also counts events
- * that were dropped, such as speech from other apps.
+ * that were dropped, such as speech from other apps. [lost] counts events the journal discarded before
+ * they were read (a gap in `seq`); then the record of what TalkBack did is incomplete.
  */
 @InternalAkoeApi
-data class Events(val events: List<JournalEvent>, val lastSeq: Long)
+data class Events(val events: List<JournalEvent>, val lastSeq: Long, val lost: Long = 0)
 
 // Why: the four directions explain themselves.
 @Suppress("UndocumentedPublicClass", "UndocumentedPublicProperty")

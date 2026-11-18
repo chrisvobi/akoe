@@ -31,14 +31,17 @@ internal class RemoteDriverClient(
     override fun events(afterSeq: Long): Events {
         val events = mutableListOf<JournalEvent>()
         var cursor = afterSeq
+        var lost = 0L
         // Why: the driver caps each page to stay under the Binder transaction limit.
         while (true) {
             val page = read("events", cursor.toString()) { it.getJSONArray("events") }
-            if (page.length() == 0) return Events(events, cursor)
+            if (page.length() == 0) return Events(events, cursor, lost)
             parse("events", page) {
                 for (i in 0 until page.length()) {
                     val json = page.getJSONObject(i)
-                    cursor = json.getLong("seq")
+                    val seq = json.getLong("seq")
+                    lost += seq - cursor - 1
+                    cursor = seq
                     parseEvent(json, talkBackUid)?.let(events::add)
                 }
             }
