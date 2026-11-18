@@ -31,7 +31,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
 
-    androidTestImplementation(project(":audroid-core"))
+    androidTestImplementation(project(":akoe-core"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
