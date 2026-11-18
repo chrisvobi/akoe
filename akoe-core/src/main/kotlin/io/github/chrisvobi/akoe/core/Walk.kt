@@ -3,13 +3,17 @@ package io.github.chrisvobi.akoe.core
 /** Why a walk stopped. */
 @InternalAkoeApi
 enum class WalkEnd {
-    /** TalkBack paused once at the end of the window, then came back to the start. The usual end. */
+    /**
+     * TalkBack paused at the end of the window, then wrapped to a stop the walk had visited: the start, or in
+     * a scrolled list the first row still on screen. The usual end. TalkBack's wrap does not scroll a list
+     * back, so rows above a mid-list start are missing.
+     */
     EDGE_THEN_WRAP,
 
     /** TalkBack came back to the start without pausing at an edge. */
     WRAP,
 
-    /** Focus came back to an earlier stop that is not the start: TalkBack's "next" never reaches the start. */
+    /** Without an edge pause, focus came back to an earlier stop that is not the start. */
     LOOP,
 
     /** Two gestures in a row left focus where it was. */
@@ -38,7 +42,7 @@ data class Walk(val stops: List<Stop>, val end: WalkEnd)
 internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
     val stops = mutableListOf(start)
-    var edgeAt = -1
+    var edgeAt = 0
     var paused = false
     var end: WalkEnd? = null
     var steps = 0
@@ -49,15 +53,14 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
             end = WalkEnd.FOCUS_LOST
         } else if (navigation.moved) {
             paused = false
-            end = stops.arrive(stop, edged = edgeAt >= 0)
+            end = stops.arrive(stop, edged = edgeAt > 0)
         } else {
             if (paused) end = WalkEnd.STUCK
             paused = true
             if (stop.speech.isEmpty()) edgeAt = stops.size
         }
     }
-    val ordered = if (edgeAt in 1 until stops.size) stops.drop(edgeAt) + stops.take(edgeAt) else stops
-    return Walk(ordered, end ?: WalkEnd.MAX_STEPS)
+    return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end ?: WalkEnd.MAX_STEPS)
 }
 
 private fun MutableList<Stop>.arrive(stop: Stop, edged: Boolean): WalkEnd? {
@@ -70,7 +73,7 @@ private fun MutableList<Stop>.arrive(stop: Stop, edged: Boolean): WalkEnd? {
             if (edged) WalkEnd.EDGE_THEN_WRAP else WalkEnd.WRAP
         }
 
-        any { it.node.identity == stop.node.identity } -> WalkEnd.LOOP
+        any { it.node.identity == stop.node.identity } -> if (edged) WalkEnd.EDGE_THEN_WRAP else WalkEnd.LOOP
 
         else -> {
             add(stop)

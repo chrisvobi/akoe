@@ -60,11 +60,19 @@ class WalkTest {
     }
 
     @Test
-    fun comingBackToAnotherEarlierStopIsALoop() {
-        val walk = walkOver(5, pause, to(1), to(2), to(1))
+    fun anEdgePauseThenWrapToTheFirstVisibleRowOfAScrolledListEndsTheWalk() {
+        val walk = walkOver(1, to(2), to(3), pause, to(2))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, 3), walk.ids())
+    }
+
+    @Test
+    fun comingBackToAnotherEarlierStopWithoutAnEdgeIsALoop() {
+        val walk = walkOver(5, to(1), to(2), to(1))
 
         assertEquals(WalkEnd.LOOP, walk.end)
-        assertEquals(listOf(1, 2, 5), walk.ids())
+        assertEquals(listOf(5, 1, 2), walk.ids())
     }
 
     @Test
