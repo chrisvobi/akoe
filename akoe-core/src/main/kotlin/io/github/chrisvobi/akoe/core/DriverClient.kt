@@ -14,7 +14,7 @@ interface DriverClient {
     fun events(afterSeq: Long): Events
 
     /** Swipes through the screen centre; TalkBack handles it as a user's navigation gesture. */
-    fun swipe(direction: SwipeDirection, durationMs: Long = 200): GestureResult
+    fun swipe(direction: SwipeDirection, durationMs: Long): GestureResult
 
     /** Double-taps the screen centre; TalkBack activates the focused node. */
     fun doubleTap(): GestureResult

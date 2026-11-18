@@ -230,7 +230,7 @@ class RemoteDriverClientTest {
             """{"error":"accessibility service is not connected"}""",
         )
 
-        val error = assertThrows(AkoeEnvironmentError::class.java) { client.swipe(SwipeDirection.RIGHT) }
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.swipe(SwipeDirection.RIGHT, 200) }
         assertTrue(error.message, error.message!!.contains("accessibility service is not connected"))
     }
 

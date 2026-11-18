@@ -8,16 +8,6 @@ import org.junit.Test
 
 class SettleTest {
 
-    private class FakeClock : Clock {
-        var now = 0L
-
-        override fun nowMs() = now
-
-        override fun sleep(ms: Long) {
-            now += ms
-        }
-    }
-
     private val clock = FakeClock()
     private val driver = FakeDriverClient()
     private val config = AkoeConfig()
@@ -32,17 +22,6 @@ class SettleTest {
         }
     }
 
-    private fun node(identity: Int) = FocusedNode(
-        identity,
-        "tag-$identity",
-        "app",
-        "View",
-        null,
-        null,
-        Bounds(0, 0, 1, 1),
-        1,
-    )
-
     private fun at(ms: Long, event: (Long) -> JournalEvent) {
         schedule += ms to event
     }
@@ -54,8 +33,9 @@ class SettleTest {
 
     private fun speechAt(ms: Long, text: String) = at(ms) { JournalEvent.Speech(it, ms, text, "talkback_1") }
 
-    private fun swipe(expectFocusChange: Boolean = true) =
-        driver.step(config, { pumps++ }, expectFocusChange, clock) { driver.swipe(SwipeDirection.RIGHT) }
+    private fun swipe(expectFocusChange: Boolean = true) = driver.step(config, { pumps++ }, expectFocusChange, clock) {
+        driver.swipe(SwipeDirection.RIGHT, config.swipeMs)
+    }
 
     @Test
     fun aFocusMoveSettlesAfterTheQuietWindow() {

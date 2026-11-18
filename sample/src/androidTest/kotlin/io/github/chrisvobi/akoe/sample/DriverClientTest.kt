@@ -2,6 +2,7 @@ package io.github.chrisvobi.akoe.sample
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.GestureOutcome
 import io.github.chrisvobi.akoe.core.JournalEvent
@@ -27,7 +28,7 @@ class DriverClientTest {
                 }
             }
 
-            val swipe = driver.swipe(SwipeDirection.RIGHT)
+            val swipe = driver.swipe(SwipeDirection.RIGHT, AkoeConfig().swipeMs)
 
             assertEquals(GestureOutcome.COMPLETED, swipe.outcome)
             val events = poll("no focus on item-1 and speech \"Item 1\" after the swipe") {

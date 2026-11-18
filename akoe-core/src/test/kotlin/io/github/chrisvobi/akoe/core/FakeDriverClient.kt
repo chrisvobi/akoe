@@ -1,11 +1,25 @@
 package io.github.chrisvobi.akoe.core
 
+class FakeClock : Clock {
+    var now = 0L
+
+    override fun nowMs() = now
+
+    override fun sleep(ms: Long) {
+        now += ms
+    }
+}
+
+fun node(identity: Int, packageName: String = "app") =
+    FocusedNode(identity, "tag-$identity", packageName, "View", null, null, Bounds(0, 0, 1, 1), 1)
+
 class FakeDriverClient : DriverClient {
     val journal = mutableListOf<JournalEvent>()
     var focused: FocusedNode? = null
     var nodesByTag = mapOf<String, FocusedNode>()
     var onGesture: (FakeDriverClient) -> Unit = {}
     var outcome = GestureOutcome.COMPLETED
+    var refusals = 0
 
     private fun nextSeq(): Long = lastSeq() + 1
 
@@ -31,8 +45,20 @@ class FakeDriverClient : DriverClient {
 
     override fun focused() = focused
 
-    override fun focusByTestTag(tag: String): TagFocus =
-        nodesByTag[tag]?.also { focused = it }?.let(TagFocus::Focused) ?: TagFocus.Missing
+    override fun focusByTestTag(tag: String): TagFocus {
+        val node = nodesByTag[tag]
+        return when {
+            node == null -> TagFocus.Missing
+
+            refusals-- > 0 -> TagFocus.Refused
+
+            else -> {
+                focused = node
+                record { JournalEvent.Focused(it, 0, node) }
+                TagFocus.Focused(node)
+            }
+        }
+    }
 
     private fun gesture(name: String): GestureResult {
         val start = JournalEvent.GestureStarted(nextSeq(), 0, name).also(journal::add)

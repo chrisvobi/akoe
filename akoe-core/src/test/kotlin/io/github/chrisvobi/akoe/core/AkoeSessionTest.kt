@@ -1,0 +1,141 @@
+package io.github.chrisvobi.akoe.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AkoeSessionTest {
+
+    private val clock = FakeClock()
+    private val driver = FakeDriverClient()
+    private val config = AkoeConfig()
+    private var pumps = 0
+    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock)
+
+    private fun focusOnGesture(node: FocusedNode, vararg speech: String) {
+        driver.onGesture = {
+            it.focused = node
+            it.record { seq -> JournalEvent.Focused(seq, 0, node) }
+            speech.forEach { text -> it.record { seq -> JournalEvent.Speech(seq, 0, text, "u") } }
+        }
+    }
+
+    private fun gestures() = driver.journal.filterIsInstance<JournalEvent.GestureStarted>().map { it.gesture }
+
+    @Test
+    fun navigateNextSwipesRightAndRecordsTheStop() {
+        driver.focused = node(1)
+        clock.now = 1_000
+        focusOnGesture(node(2), "Item 2", "Button")
+
+        val navigation = session.navigateNext()
+
+        assertEquals(Navigation(moved = true, Stop(node(2), listOf("Item 2", "Button"))), navigation)
+        assertEquals(listOf("swipe-right"), gestures())
+        val step = session.timeline.single()
+        assertEquals("swipe right", step.action)
+        assertEquals(1_000L, step.startMs)
+        assertEquals(1_000 + config.quietMs, step.endMs)
+        assertEquals(navigation.stop, step.stop)
+        assertFalse(step.timedOut)
+    }
+
+    @Test
+    fun navigatePreviousSwipesLeft() {
+        focusOnGesture(node(2))
+
+        session.navigatePrevious()
+
+        assertEquals(listOf("swipe-left"), gestures())
+    }
+
+    @Test
+    fun aSwipeThatDoesNotMoveFocusIsNotAnError() {
+        driver.focused = node(1)
+
+        val navigation = session.navigateNext()
+
+        assertEquals(Navigation(moved = false, Stop(node(1), emptyList())), navigation)
+        assertTrue(session.timeline.single().timedOut)
+    }
+
+    @Test
+    fun aGestureThatDidNotCompleteIsAnEnvironmentError() {
+        driver.outcome = GestureOutcome.REJECTED
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertEquals("The swipe right gesture ended REJECTED, so TalkBack did not get it.", error.message)
+        assertEquals(0L, clock.now)
+    }
+
+    @Test
+    fun focusLandingInAnotherPackageIsAnEnvironmentError() {
+        focusOnGesture(node(2, packageName = "com.android.systemui"))
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, error.message!!.contains("for a window of com.android.systemui"))
+    }
+
+    @Test
+    fun activateDoubleTapsAndSettlesOnTheClick() {
+        driver.focused = node(1)
+        driver.onGesture = { it.record { seq -> JournalEvent.Clicked(seq, 0, node(1)) } }
+
+        session.activate()
+
+        assertEquals(listOf("double-tap"), gestures())
+        assertEquals("double tap", session.timeline.single().action)
+        assertFalse(session.timeline.single().timedOut)
+    }
+
+    @Test
+    fun activateChecksTheGestureOutcome() {
+        driver.outcome = GestureOutcome.CANCELLED
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.activate() }
+    }
+
+    @Test
+    fun focusOnTagRetriesWhileTheNodeRefusesFocus() {
+        driver.nodesByTag = mapOf("tag-2" to node(2))
+        driver.refusals = 3
+
+        session.focusOnTag("tag-2")
+
+        assertEquals(node(2), session.currentFocus())
+        assertEquals("focus tag-2", session.timeline.single().action)
+        assertEquals(node(2), session.timeline.single().stop?.node)
+        assertTrue(pumps >= 3)
+    }
+
+    @Test
+    fun focusOnTagDoesNothingWhenTheNodeHasFocusAlready() {
+        driver.focused = node(2)
+
+        session.focusOnTag("tag-2")
+
+        assertTrue(session.timeline.isEmpty())
+    }
+
+    @Test
+    fun focusOnTagReportsAMissingTagAfterTheTimeout() {
+        val error = assertThrows(IllegalStateException::class.java) { session.focusOnTag("nope") }
+
+        assertTrue(error.message, error.message!!.startsWith("No node has testTag 'nope'."))
+        assertEquals(config.stepTimeoutMs, clock.now)
+    }
+
+    @Test
+    fun focusOnTagReportsANodeThatNeverTakesFocusAsRefusedNotMissing() {
+        driver.nodesByTag = mapOf("tag-2" to node(2))
+        driver.refusals = Int.MAX_VALUE
+
+        val error = assertThrows(IllegalStateException::class.java) { session.focusOnTag("tag-2") }
+
+        assertEquals("The node with testTag 'tag-2' did not take TalkBack focus within 3000 ms.", error.message)
+    }
+}
