@@ -1,6 +1,6 @@
 # Akoe
 
-**Test what TalkBack actually does — from Kotlin, JUnit and Jetpack Compose, for Android.**
+**Test what TalkBack actually does on Android — from Kotlin, JUnit and Jetpack Compose.**
 
 The name comes from ακοή, Greek for "hearing".
 
