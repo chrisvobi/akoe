@@ -23,11 +23,24 @@ interface DriverClient {
     fun focused(): FocusedNode?
 
     /**
-     * Moves accessibility focus straight to the node with this test tag. Returns null if there is no such
-     * node or it did not take focus, which can happen for a moment after TalkBack starts.
-     * It bypasses TalkBack's traversal: use it to set up a scenario, never as a reachability check.
+     * Moves accessibility focus straight to the node with this test tag. A node can refuse focus for a
+     * moment after TalkBack starts. It bypasses TalkBack's traversal: use it to set up a scenario, never
+     * as a reachability check.
      */
-    fun focusByTestTag(tag: String): FocusedNode?
+    fun focusByTestTag(tag: String): TagFocus
+}
+
+/** What [DriverClient.focusByTestTag] did. */
+@InternalAkoeApi
+sealed interface TagFocus {
+    /** [node] has accessibility focus now. */
+    data class Focused(val node: FocusedNode) : TagFocus
+
+    /** No node in any window has the tag. */
+    data object Missing : TagFocus
+
+    /** The node exists but did not take accessibility focus. */
+    data object Refused : TagFocus
 }
 
 /**

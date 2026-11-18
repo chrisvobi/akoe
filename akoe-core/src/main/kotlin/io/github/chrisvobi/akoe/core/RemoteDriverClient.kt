@@ -53,13 +53,18 @@ internal class RemoteDriverClient(
 
     override fun focused(): FocusedNode? = read("focused") { it.optJSONObject("node")?.let(::parseNode) }
 
-    override fun focusByTestTag(tag: String): FocusedNode? {
+    override fun focusByTestTag(tag: String): TagFocus {
         val reply = request("focusByTestTag", tag)
         val error = reply.optString("error")
-        // Why: right after TalkBack starts, a node can refuse focus for a moment; callers retry.
-        if (error.startsWith("no node with testTag") || error.startsWith("could not focus testTag")) return null
-        checked("focusByTestTag", reply)
-        return parse("focusByTestTag", reply) { parseNode(reply.getJSONObject("node")) }
+        return when {
+            error.startsWith("no node with testTag") -> TagFocus.Missing
+
+            error.startsWith("could not focus testTag") -> TagFocus.Refused
+
+            else -> parse("focusByTestTag", checked("focusByTestTag", reply)) {
+                TagFocus.Focused(parseNode(reply.getJSONObject("node")))
+            }
+        }
     }
 
     fun request(method: String, arg: String? = null): JSONObject {

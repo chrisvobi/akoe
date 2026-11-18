@@ -31,7 +31,8 @@ class FakeDriverClient : DriverClient {
 
     override fun focused() = focused
 
-    override fun focusByTestTag(tag: String) = nodesByTag[tag]?.also { focused = it }
+    override fun focusByTestTag(tag: String): TagFocus =
+        nodesByTag[tag]?.also { focused = it }?.let(TagFocus::Focused) ?: TagFocus.Missing
 
     private fun gesture(name: String): GestureResult {
         val start = JournalEvent.GestureStarted(nextSeq(), 0, name).also(journal::add)

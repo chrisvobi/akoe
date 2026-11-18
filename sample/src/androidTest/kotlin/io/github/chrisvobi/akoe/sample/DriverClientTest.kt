@@ -6,8 +6,8 @@ import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.GestureOutcome
 import io.github.chrisvobi.akoe.core.JournalEvent
 import io.github.chrisvobi.akoe.core.SwipeDirection
+import io.github.chrisvobi.akoe.core.TagFocus
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +37,7 @@ class DriverClientTest {
                 }
             }
             assertEquals(swipe.endSeq, events.filterIsInstance<JournalEvent.GestureEnded>().single().seq)
-            assertNull(driver.focusByTestTag("no-such-tag"))
+            assertEquals(TagFocus.Missing, driver.focusByTestTag("no-such-tag"))
         }
     }
 
