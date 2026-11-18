@@ -130,6 +130,19 @@ class SettleTest {
     }
 
     @Test
+    fun focusThatLeavesAndReturnsWithinOneStepIsNotAMove() {
+        driver.focused = node(1)
+        focusAt(0, 2)
+        at(100) { JournalEvent.Focused(it, 100, node(1)) }
+        driver.onGesture = { driver.focused = node(1) }
+
+        val result = swipe()
+
+        assertFalse(result.moved)
+        assertEquals(node(1), result.focused)
+    }
+
+    @Test
     fun withoutAnExpectedMoveAnyEffectSettles() {
         driver.focused = node(1)
         at(100) { JournalEvent.Clicked(it, 100, node(1)) }

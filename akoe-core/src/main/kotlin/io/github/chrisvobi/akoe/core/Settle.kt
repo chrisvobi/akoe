@@ -61,9 +61,11 @@ internal fun DriverClient.step(
         settle.add(page.events, now)
         settle.settled(now).also { if (!it) pump.pump() }
     }
+    val focused = focused()
     return StepResult(
-        moved = settle.moved,
-        focused = focused(),
+        // Why: focus can leave the start node and come back within one step.
+        moved = settle.moved && focused?.identity != from,
+        focused = focused,
         speech = settle.events.filterIsInstance<JournalEvent.Speech>().mapNotNull { it.text },
         events = settle.events,
         timedOut = !settled,
