@@ -104,11 +104,11 @@ internal class RemoteDriverClient(
     }
 }
 
-// Why: the driver keeps 10 000 events, so a gap means something flooded it between two reads.
+// Why: the driver keeps only the newest 10 000 events.
 internal fun journalGap(cursor: Long, seq: Long) = AkoeEnvironmentError(
     "The Akoe driver's journal discarded events ${cursor + 1} to ${seq - 1} before Akoe read them, so the " +
-        "record of TalkBack's focus and speech is incomplete. Something on the device is flooding " +
-        "accessibility events.",
+        "record of TalkBack's focus and speech is incomplete. More than the driver's 10 000-event journal " +
+        "happened since Akoe last read it.",
 )
 
 private fun parseGesture(reply: JSONObject) =
