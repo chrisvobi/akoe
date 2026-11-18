@@ -123,6 +123,14 @@ class SettleTest {
     }
 
     @Test
+    fun focusThatAppearsAndIsClearedAgainIsStillAMove() {
+        focusAt(0, 2)
+        driver.onGesture = { driver.focused = null }
+
+        assertTrue(swipe().moved)
+    }
+
+    @Test
     fun withoutAnExpectedMoveAnyEffectSettles() {
         driver.focused = node(1)
         at(100) { JournalEvent.Clicked(it, 100, node(1)) }

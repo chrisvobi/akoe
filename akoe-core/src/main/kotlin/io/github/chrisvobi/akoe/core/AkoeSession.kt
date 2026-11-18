@@ -45,7 +45,7 @@ class AkoeSession internal constructor(
     private val steps = mutableListOf<TimelineStep>()
 
     /** Every step of this session, oldest first. */
-    val timeline: List<TimelineStep> get() = steps
+    val timeline: List<TimelineStep> get() = steps.toList()
 
     /** The node that has TalkBack's focus now, in any window, or null. */
     fun currentFocus(): FocusedNode? = driver.focused()
