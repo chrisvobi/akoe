@@ -84,6 +84,13 @@ class WalkTest {
     }
 
     @Test
+    fun comingBackToAnEarlierStopAfterNewStopsPastTheEdgeIsALoop() {
+        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(4), to(2))
+
+        assertEquals(WalkEnd.LOOP, walk.end)
+    }
+
+    @Test
     fun twoNonMovesInARowAreStuck() {
         val walk = walkOver(1, to(2), pauseAt(2), pauseAt(2))
 
