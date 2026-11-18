@@ -14,7 +14,8 @@ import org.junit.runners.model.Statement
 /**
  * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
  * declare only this rule as `@get:Rule`. TalkBack is enabled once per run; register `AkoeRunListener` to
- * restore the device afterwards.
+ * restore the device afterwards. While Akoe waits for TalkBack it advances the Compose main clock, even with
+ * `autoAdvance` off.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
 
@@ -29,9 +30,7 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     }
 
     /** Runs [block] against TalkBack, after the screen has gone quiet. */
-    fun session(block: AkoeSession.() -> Unit) {
-        newSession().block()
-    }
+    fun session(block: AkoeSession.() -> Unit) = newSession().block()
 
     /**
      * Swipes TalkBack's "next" through the current window, from where focus is now, until it wraps. A walk that
