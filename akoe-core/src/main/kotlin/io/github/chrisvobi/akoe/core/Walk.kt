@@ -35,10 +35,11 @@ enum class WalkEnd {
 /**
  * The [stops] TalkBack's "next" visited in one window, each once, and why the walk [end]ed. After an edge
  * pause and wrap ([WalkEnd.EDGE_THEN_WRAP]) the stops start at the first one after the edge, so they are in the
- * window's reading order; otherwise they are in the order visited.
+ * window's reading order; otherwise they are in the order visited. With [WalkEnd.OTHER_WINDOW], [exit] is the
+ * stop in the other window, e.g. to tell the keyboard from a system dialog.
  */
 @InternalAkoeApi
-data class Walk(val stops: List<Stop>, val end: WalkEnd)
+data class Walk(val stops: List<Stop>, val end: WalkEnd, val exit: Stop? = null)
 
 internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
@@ -46,6 +47,7 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     var edgeAt = 0
     var paused = false
     var end: WalkEnd? = null
+    var exit: Stop? = null
     var steps = 0
     while (end == null && steps++ < maxSteps) {
         val navigation = next()
@@ -55,14 +57,15 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
         } else if (navigation.moved || stop.node.identity != stops.last().node.identity) {
             paused = false
             end = stops.arrive(stop, edgeAt)
+            if (end == WalkEnd.OTHER_WINDOW) exit = stop
         } else {
             if (paused) end = WalkEnd.STUCK
             paused = true
             if (stop.speech.isEmpty()) edgeAt = stops.size
         }
     }
-    if (end != WalkEnd.EDGE_THEN_WRAP) return Walk(stops, end ?: WalkEnd.MAX_STEPS)
-    return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
+    if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
+    return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
 }
 
 private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int): WalkEnd? {

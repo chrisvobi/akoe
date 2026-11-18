@@ -206,5 +206,6 @@ class AkoeSessionTest {
 
         assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
         assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
+        assertEquals("keyboard", walk.exit?.node?.packageName)
     }
 }

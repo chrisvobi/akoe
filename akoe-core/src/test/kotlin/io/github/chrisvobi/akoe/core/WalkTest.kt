@@ -103,17 +103,19 @@ class WalkTest {
         val walk = walkOver(1, to(2), to(3), to(4), maxSteps = 3)
 
         assertEquals(WalkEnd.MAX_STEPS, walk.end)
+        assertEquals(null, walk.exit)
         assertEquals(listOf(1, 2, 3, 4), walk.ids())
     }
 
     @Test
-    fun focusInAnotherWindowEndsTheWalkWithoutThatStop() {
+    fun focusInAnotherWindowEndsTheWalkWithThatStopAsTheExit() {
         val keyboard = Navigation(moved = true, stop(9, "Q", windowId = 2))
 
         val walk = walkOver(1, to(2), pauseAt(2), keyboard)
 
         assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
         assertEquals(listOf(1, 2), walk.ids())
+        assertEquals(keyboard.stop, walk.exit)
     }
 
     @Test
