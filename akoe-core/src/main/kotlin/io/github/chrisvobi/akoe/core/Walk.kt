@@ -24,7 +24,7 @@ enum class WalkEnd {
      */
     OTHER_WINDOW,
 
-    /** A gesture left nothing with focus. */
+    /** After a gesture nothing had focus. */
     FOCUS_LOST,
 }
 
@@ -36,6 +36,7 @@ enum class WalkEnd {
 data class Walk(val stops: List<Stop>, val end: WalkEnd)
 
 internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
+    require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
     val stops = mutableListOf(start)
     var edgeAt = -1
     var paused = false
@@ -43,24 +44,25 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     var steps = 0
     while (end == null && steps++ < maxSteps) {
         val navigation = next()
-        if (navigation.moved) {
+        val stop = navigation.stop
+        if (stop == null) {
+            end = WalkEnd.FOCUS_LOST
+        } else if (navigation.moved) {
             paused = false
-            end = stops.arrive(navigation.stop, edged = edgeAt >= 0)
+            end = stops.arrive(stop, edged = edgeAt >= 0)
         } else {
             if (paused) end = WalkEnd.STUCK
             paused = true
-            if (navigation.stop?.speech.isNullOrEmpty()) edgeAt = stops.size
+            if (stop.speech.isEmpty()) edgeAt = stops.size
         }
     }
     val ordered = if (edgeAt in 1 until stops.size) stops.drop(edgeAt) + stops.take(edgeAt) else stops
     return Walk(ordered, end ?: WalkEnd.MAX_STEPS)
 }
 
-private fun MutableList<Stop>.arrive(stop: Stop?, edged: Boolean): WalkEnd? {
+private fun MutableList<Stop>.arrive(stop: Stop, edged: Boolean): WalkEnd? {
     val start = first().node
     return when {
-        stop == null -> WalkEnd.FOCUS_LOST
-
         stop.node.windowId != start.windowId -> WalkEnd.OTHER_WINDOW
 
         stop.node.identity == start.identity -> {

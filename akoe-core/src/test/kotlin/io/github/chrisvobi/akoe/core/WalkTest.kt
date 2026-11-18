@@ -100,4 +100,11 @@ class WalkTest {
         assertEquals(WalkEnd.FOCUS_LOST, walk.end)
         assertEquals(listOf(1, 2), walk.ids())
     }
+
+    @Test
+    fun focusClearedWithoutAFocusEventIsFocusLostNotAnEdge() {
+        val walk = walkOver(1, to(2), Navigation(moved = false, stop = null), to(1))
+
+        assertEquals(WalkEnd.FOCUS_LOST, walk.end)
+    }
 }
