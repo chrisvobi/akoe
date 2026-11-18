@@ -26,18 +26,19 @@ internal class Settle(
     var moved = false
         private set
 
+    private var effect = false
+
     fun add(new: List<JournalEvent>, now: Long) {
         if (new.isEmpty()) return
         events += new
         changedAt = now
         // Why: a late focus event for the node focused before the action can land after the cursor.
-        moved = moved || new.any { it is JournalEvent.Focused && it.node.identity != from }
+        val fresh = new.filterNot { it.isGesture() || (it is JournalEvent.Focused && it.node.identity == from) }
+        moved = moved || fresh.any { it is JournalEvent.Focused }
+        effect = effect || fresh.isNotEmpty()
     }
 
-    fun settled(now: Long): Boolean {
-        val ready = if (expectFocusChange) moved else events.any { !it.isGesture() }
-        return ready && now - changedAt >= quietMs
-    }
+    fun settled(now: Long): Boolean = (if (expectFocusChange) moved else effect) && now - changedAt >= quietMs
 
     private fun JournalEvent.isGesture() = this is JournalEvent.GestureStarted || this is JournalEvent.GestureEnded
 }

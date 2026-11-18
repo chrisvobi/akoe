@@ -142,6 +142,16 @@ class SettleTest {
     }
 
     @Test
+    fun aLateFocusEventForThePreviousNodeIsNotAnEffect() {
+        driver.focused = node(1)
+        at(0) { JournalEvent.Focused(it, 0, node(1)) }
+
+        val result = driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+
+        assertTrue(result.timedOut)
+    }
+
+    @Test
     fun theGestureAloneIsNotAnEffect() {
         val result = swipe(expectFocusChange = false)
 
@@ -168,7 +178,11 @@ class SettleTest {
     }
 
     @Test
-    fun configRejectsATimeoutShorterThanTheQuietWindow() {
+    fun configRejectsTimingsTheDriverOrTheSettleLoopCannotUse() {
         assertThrows(IllegalArgumentException::class.java) { AkoeConfig(quietMs = 500, stepTimeoutMs = 400) }
+        assertThrows(IllegalArgumentException::class.java) { AkoeConfig(quietMs = 0) }
+        assertThrows(IllegalArgumentException::class.java) { AkoeConfig(swipeMs = 0) }
+        assertThrows(IllegalArgumentException::class.java) { AkoeConfig(swipeMs = 10_001) }
+        AkoeConfig(swipeMs = 10_000, stepTimeoutMs = 20_000)
     }
 }
