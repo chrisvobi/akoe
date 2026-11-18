@@ -113,6 +113,17 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun focusOnTagAcceptsTalkBackFocusingTheNodeFirst() {
+        driver.nodesByTag = mapOf("tag-2" to node(2))
+        driver.onFocusByTestTag = { it.focused = node(2) }
+
+        session.focusOnTag("tag-2")
+
+        assertEquals(node(2), session.currentFocus())
+        assertEquals(1, session.timeline.size)
+    }
+
+    @Test
     fun focusOnTagDoesNothingWhenTheNodeHasFocusAlready() {
         driver.focused = node(2)
 

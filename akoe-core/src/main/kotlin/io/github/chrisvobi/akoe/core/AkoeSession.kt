@@ -89,7 +89,9 @@ class AkoeSession internal constructor(
         var last: TagFocus = TagFocus.Missing
         val focused = waitUntil(config.stepTimeoutMs, clock) {
             last = driver.focusByTestTag(tag)
-            (last is TagFocus.Focused).also { if (!it) pump.pump() }
+            // Why: TalkBack can focus the node itself meanwhile, and a node that has focus refuses to take it again.
+            val done = last is TagFocus.Focused || (last == TagFocus.Refused && driver.focused()?.viewId == tag)
+            done.also { if (!it) pump.pump() }
         }
         if (focused) return
         error(

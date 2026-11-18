@@ -20,6 +20,7 @@ class FakeDriverClient : DriverClient {
     var onGesture: (FakeDriverClient) -> Unit = {}
     var outcome = GestureOutcome.COMPLETED
     var refusals = 0
+    var onFocusByTestTag: (FakeDriverClient) -> Unit = {}
 
     private fun nextSeq(): Long = lastSeq() + 1
 
@@ -46,11 +47,12 @@ class FakeDriverClient : DriverClient {
     override fun focused() = focused
 
     override fun focusByTestTag(tag: String): TagFocus {
+        onFocusByTestTag(this)
         val node = nodesByTag[tag]
         return when {
             node == null -> TagFocus.Missing
 
-            refusals-- > 0 -> TagFocus.Refused
+            node == focused || refusals-- > 0 -> TagFocus.Refused
 
             else -> {
                 focused = node
