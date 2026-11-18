@@ -22,6 +22,16 @@ class AkoeSessionTest {
         }
     }
 
+    private fun focusOnGestures(vararg nodes: FocusedNode?) {
+        val script = nodes.iterator()
+        driver.onGesture = { fake ->
+            script.next()?.let { node ->
+                fake.focused = node
+                fake.record { seq -> JournalEvent.Focused(seq, 0, node) }
+            }
+        }
+    }
+
     private fun gestures() = driver.journal.filterIsInstance<JournalEvent.GestureStarted>().map { it.gesture }
 
     @Test
@@ -158,5 +168,52 @@ class AkoeSessionTest {
         val error = assertThrows(IllegalStateException::class.java) { session.focusOnTag("tag-2") }
 
         assertEquals("The node with testTag 'tag-2' did not take TalkBack focus within 3000 ms.", error.message)
+    }
+
+    @Test
+    fun walkWindowWithNothingFocusedStartsAtTheFirstSwipeThatFocusesSomething() {
+        focusOnGestures(null, node(1), node(2), null, node(1))
+
+        val walk = session.walkWindow()
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
+        assertEquals(5, gestures().size)
+    }
+
+    @Test
+    fun walkWindowGivesUpAfterThreeSwipesThatFocusNothing() {
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+
+        assertTrue(error.message, error.message!!.startsWith("TalkBack focused nothing after 3 swipes right."))
+        assertEquals(3, gestures().size)
+    }
+
+    @Test
+    fun walkWindowWhoseWarmUpFocusesAnotherAppIsAnEnvironmentError() {
+        focusOnGestures(null, node(1, packageName = "com.android.systemui"))
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+        assertEquals(2, gestures().size)
+    }
+
+    @Test
+    fun walkWindowStartingOutsideTheAppIsAnEnvironmentError() {
+        driver.focused = node(1, packageName = "com.android.systemui")
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+        assertTrue(gestures().isEmpty())
+    }
+
+    @Test
+    fun walkWindowEndsWhenFocusMovesIntoAnotherAppsWindow() {
+        driver.focused = node(1)
+        focusOnGestures(node(2), null, node(9, packageName = "keyboard", windowId = 2))
+
+        val walk = session.walkWindow()
+
+        assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
+        assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
+        assertEquals("keyboard", walk.exit?.node?.packageName)
     }
 }
