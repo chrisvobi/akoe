@@ -177,4 +177,23 @@ class SettleTest {
         assertThrows(IllegalArgumentException::class.java) { AkoeConfig(swipeMs = 10_001) }
         AkoeConfig(swipeMs = 10_000, stepTimeoutMs = 20_000)
     }
+
+    @Test
+    fun waitForQuietReturnsOnceTheJournalHasBeenQuietForQuietMs() {
+        var busy = 0
+        val busyThreeTimes = FramePump {
+            if (++busy <= 3) driver.record { seq -> JournalEvent.Other(seq, 0, "window") }
+        }
+
+        driver.waitForQuiet(config, busyThreeTimes, clock)
+
+        assertEquals(3 * 100L + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun waitForQuietGivesUpAfterTheStepTimeoutOnABusyScreen() {
+        driver.waitForQuiet(config, { driver.record { seq -> JournalEvent.Other(seq, 0, "window") } }, clock)
+
+        assertEquals(config.stepTimeoutMs, clock.now)
+    }
 }

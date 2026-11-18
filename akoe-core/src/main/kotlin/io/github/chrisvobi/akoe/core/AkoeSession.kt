@@ -1,14 +1,12 @@
 package io.github.chrisvobi.akoe.core
 
 /** Where TalkBack's focus is after a step: the [node], and the [speech] TalkBack said during the step, in order. */
-@InternalAkoeApi
 data class Stop(val node: FocusedNode, val speech: List<String>)
 
 /**
  * One navigation gesture. [moved] is false when TalkBack kept focus where it was, e.g. its pause at the
  * end of a window. [stop] is where focus is afterwards, or null if nothing has focus.
  */
-@InternalAkoeApi
 data class Navigation(val moved: Boolean, val stop: Stop?)
 
 /**
@@ -31,11 +29,9 @@ private const val WARM_UP_SWIPES = 3
 private const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
- * Drives TalkBack one gesture at a time and waits for it to settle after each. Every step is kept in
- * [timeline]. Navigation that ends with focus in another package than [appPackage] is an environment error,
- * except inside [walkWindow].
+ * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
+ * focus in another app is an environment error. Get one from `AkoeRule.session`.
  */
-@InternalAkoeApi
 class AkoeSession internal constructor(
     private val driver: DriverClient,
     private val config: AkoeConfig,
@@ -43,12 +39,14 @@ class AkoeSession internal constructor(
     private val appPackage: String,
     private val clock: Clock,
 ) {
+    @InternalAkoeApi
     constructor(driver: DriverClient, config: AkoeConfig, pump: FramePump, appPackage: String) :
         this(driver, config, pump, appPackage, MonotonicClock)
 
     private val steps = mutableListOf<TimelineStep>()
 
     /** Every step of this session, oldest first. */
+    @InternalAkoeApi
     val timeline: List<TimelineStep> get() = steps.toList()
 
     /** The node that has TalkBack's focus now, in any window, or null. */
@@ -65,6 +63,7 @@ class AkoeSession internal constructor(
      * nothing focused, the first swipe that focuses something is the start. Leaving the start's window ends
      * the walk ([WalkEnd.OTHER_WINDOW]); only a start outside the app is an environment error.
      */
+    @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
         val start = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
         requireInApp(start.node)

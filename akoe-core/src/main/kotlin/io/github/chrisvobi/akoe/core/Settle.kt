@@ -71,3 +71,24 @@ internal fun DriverClient.step(
         timedOut = !settled,
     )
 }
+
+/**
+ * Waits until the journal has been quiet for [AkoeConfig.quietMs], at most [AkoeConfig.stepTimeoutMs]. A screen
+ * that never goes quiet is not an error: the steps have their own timeouts.
+ */
+@InternalAkoeApi
+fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump) = waitForQuiet(config, pump, MonotonicClock)
+
+internal fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump, clock: Clock) {
+    var seq = lastSeq()
+    var quietSince = clock.nowMs()
+    waitUntil(config.stepTimeoutMs, clock) {
+        val now = clock.nowMs()
+        val latest = lastSeq()
+        if (latest != seq) {
+            seq = latest
+            quietSince = now
+        }
+        (now - quietSince >= config.quietMs).also { if (!it) pump.pump() }
+    }
+}
