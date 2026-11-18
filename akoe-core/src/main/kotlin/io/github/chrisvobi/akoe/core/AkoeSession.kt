@@ -29,7 +29,7 @@ data class TimelineStep(
 
 /**
  * Drives TalkBack one gesture at a time and waits for it to settle after each. Every step is kept in
- * [timeline]. Navigation that lands focus in another package than [appPackage] is an environment error.
+ * [timeline]. Navigation that ends with focus in another package than [appPackage] is an environment error.
  */
 @InternalAkoeApi
 class AkoeSession internal constructor(
@@ -76,9 +76,9 @@ class AkoeSession internal constructor(
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }
         val node = step.stop?.node
-        if (step.moved && node?.packageName != null && node.packageName != appPackage) {
+        if (node?.packageName != null && node.packageName != appPackage) {
             throw AkoeEnvironmentError(
-                "TalkBack focus left the app under test ($appPackage) for a window of ${node.packageName}: " +
+                "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
                     "$node. A system dialog or another app is covering the screen.",
             )
         }

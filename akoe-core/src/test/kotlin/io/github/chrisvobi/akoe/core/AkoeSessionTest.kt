@@ -77,7 +77,17 @@ class AkoeSessionTest {
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
 
-        assertTrue(error.message, error.message!!.contains("for a window of com.android.systemui"))
+        assertTrue(error.message, error.message!!.contains("in a window of com.android.systemui"))
+    }
+
+    @Test
+    fun focusStayingInAnotherPackageIsAnEnvironmentErrorToo() {
+        driver.focused = node(1, packageName = "com.android.systemui")
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, error.message!!.contains("in a window of com.android.systemui"))
+        assertFalse(session.timeline.single().moved)
     }
 
     @Test
