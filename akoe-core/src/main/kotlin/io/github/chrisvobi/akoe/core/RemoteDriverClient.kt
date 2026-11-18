@@ -31,20 +31,17 @@ internal class RemoteDriverClient(
     override fun events(afterSeq: Long): Events {
         val events = mutableListOf<JournalEvent>()
         var cursor = afterSeq
-        // Why: the driver caps each page to stay under the Binder transaction limit.
-        while (true) {
-            val page = read("events", cursor.toString()) { it.getJSONArray("events") }
-            if (page.length() == 0) return Events(events, cursor)
-            parse("events", page) {
-                for (i in 0 until page.length()) {
-                    val json = page.getJSONObject(i)
-                    val seq = json.getLong("seq")
-                    if (seq > cursor + 1) throw journalGap(cursor, seq)
-                    cursor = seq
-                    parseEvent(json, talkBackUid)?.let(events::add)
-                }
+        val page = read("events", afterSeq.toString()) { it.getJSONArray("events") }
+        parse("events", page) {
+            for (i in 0 until page.length()) {
+                val json = page.getJSONObject(i)
+                val seq = json.getLong("seq")
+                if (seq > cursor + 1) throw journalGap(cursor, seq)
+                cursor = seq
+                parseEvent(json, talkBackUid)?.let(events::add)
             }
         }
+        return Events(events, cursor)
     }
 
     override fun swipe(direction: SwipeDirection, durationMs: Long): GestureResult {

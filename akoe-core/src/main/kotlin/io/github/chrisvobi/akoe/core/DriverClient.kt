@@ -7,8 +7,9 @@ interface DriverClient {
     fun lastSeq(): Long
 
     /**
-     * All journal events after [afterSeq], oldest first. Speech from apps other than TalkBack is dropped.
-     * Throws [AkoeEnvironmentError] if the journal discarded events after [afterSeq] before they were read.
+     * The next page of journal events after [afterSeq], oldest first; read again from [Events.lastSeq] for
+     * more. Speech from apps other than TalkBack is dropped. Throws [AkoeEnvironmentError] if the journal
+     * discarded events after [afterSeq] before they were read.
      */
     fun events(afterSeq: Long): Events
 
