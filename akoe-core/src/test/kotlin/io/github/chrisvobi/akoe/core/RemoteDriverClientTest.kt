@@ -31,7 +31,6 @@ class RemoteDriverClientTest {
     @Test
     fun eventsParsesARecordedJournal() {
         reply("events", "0", fixture("events.json"))
-        reply("events", "27", page())
 
         val result = client.events(0)
 
@@ -60,16 +59,15 @@ class RemoteDriverClientTest {
     }
 
     @Test
-    fun eventsReadsPagesUntilOneComesBackEmpty() {
+    fun eventsReadsOnePagePerCall() {
         reply("events", "0", page(event(1), event(2)))
         reply("events", "2", page(event(3)))
-        reply("events", "3", page())
 
         val result = client.events(0)
 
-        assertEquals(listOf(1L, 2L, 3L), result.events.map { it.seq })
-        assertEquals(3, result.lastSeq)
-        assertEquals(listOf("0", "2", "3"), calls.map { it.second })
+        assertEquals(listOf(1L, 2L), result.events.map { it.seq })
+        assertEquals(2, result.lastSeq)
+        assertEquals(listOf("0"), calls.map { it.second })
     }
 
     @Test
@@ -83,7 +81,6 @@ class RemoteDriverClientTest {
                 speech(8, """"text":"from another app","callerUid":10050"""),
             ),
         )
-        reply("events", "8", page())
 
         val result = client.events(5)
 
@@ -101,9 +98,17 @@ class RemoteDriverClientTest {
                 speech(2, """"text":"other app","callerUid":1010050"""),
             ),
         )
-        reply("events", "2", page())
 
         assertEquals(listOf(JournalEvent.Speech(1, 0, "talkback", "talkback_1")), client.events(0).events)
+    }
+
+    @Test
+    fun eventsAfterAGapInTheJournalAreAnEnvironmentError() {
+        reply("events", "5", page(event(6), event(7), event(10)))
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.events(5) }
+
+        assertTrue(error.message!!.contains("discarded events 8 to 9"))
     }
 
     @Test
@@ -116,7 +121,6 @@ class RemoteDriverClientTest {
     @Test
     fun eventsReportsAnEventTheDriverCouldNotSerialize() {
         reply("events", "0", page("""{"seq":1,"time":2,"type":"a11y-focused","error":"fields cannot be serialized"}"""))
-        reply("events", "1", page())
 
         assertEquals(
             listOf(JournalEvent.Unreadable(1, 2, "a11y-focused", "fields cannot be serialized")),
@@ -127,7 +131,6 @@ class RemoteDriverClientTest {
     @Test
     fun aFocusEventWithoutItsNodeIsUnreadableAndReadingMovesOn() {
         reply("events", "0", page("""{"seq":1,"time":2,"type":"a11y-focused","windowId":3}""", event(2)))
-        reply("events", "2", page())
 
         val result = client.events(0)
 

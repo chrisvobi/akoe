@@ -1,0 +1,71 @@
+package io.github.chrisvobi.akoe.core
+
+/** Lets the UI toolkit make progress while Akoe waits for TalkBack, e.g. by advancing a test clock. */
+@InternalAkoeApi
+fun interface FramePump {
+    /** Called on every poll while a step waits. */
+    fun pump()
+}
+
+internal class StepResult(
+    val moved: Boolean,
+    val focused: FocusedNode?,
+    val speech: List<String>,
+    val events: List<JournalEvent>,
+    val timedOut: Boolean,
+)
+
+internal class Settle(
+    private val from: Int?,
+    private val expectFocusChange: Boolean,
+    private val quietMs: Long,
+    private var changedAt: Long,
+) {
+    val events = mutableListOf<JournalEvent>()
+
+    var moved = false
+        private set
+
+    private var effect = false
+
+    fun add(new: List<JournalEvent>, now: Long) {
+        if (new.isEmpty()) return
+        events += new
+        changedAt = now
+        // Why: a late focus event for the node focused before the action can land after the cursor.
+        val fresh = new.filterNot { it.isGesture() || (it is JournalEvent.Focused && it.node.identity == from) }
+        moved = moved || fresh.any { it is JournalEvent.Focused }
+        effect = effect || fresh.isNotEmpty()
+    }
+
+    fun settled(now: Long): Boolean = (if (expectFocusChange) moved else effect) && now - changedAt >= quietMs
+
+    private fun JournalEvent.isGesture() = this is JournalEvent.GestureStarted || this is JournalEvent.GestureEnded
+}
+
+internal fun DriverClient.step(
+    config: AkoeConfig,
+    pump: FramePump,
+    expectFocusChange: Boolean,
+    clock: Clock = MonotonicClock,
+    action: () -> Unit,
+): StepResult {
+    val from = focused()?.identity
+    var cursor = lastSeq()
+    action()
+    val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs())
+    val settled = waitUntil(config.stepTimeoutMs, clock) {
+        val page = events(cursor)
+        cursor = page.lastSeq
+        val now = clock.nowMs()
+        settle.add(page.events, now)
+        settle.settled(now).also { if (!it) pump.pump() }
+    }
+    return StepResult(
+        moved = settle.moved,
+        focused = focused(),
+        speech = settle.events.filterIsInstance<JournalEvent.Speech>().mapNotNull { it.text },
+        events = settle.events,
+        timedOut = !settled,
+    )
+}

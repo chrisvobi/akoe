@@ -91,7 +91,7 @@ internal class DeviceSetup(
     }
 
     private fun await(failure: String, condition: () -> Boolean) {
-        if (!waitUntil(timeoutMs, condition)) throw AkoeEnvironmentError("$failure (waited $timeoutMs ms)")
+        if (!waitUntil(timeoutMs, condition = condition)) throw AkoeEnvironmentError("$failure (waited $timeoutMs ms)")
     }
 
     private fun driverBroadcast(action: String) = shell(

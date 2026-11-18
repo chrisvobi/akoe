@@ -1,0 +1,179 @@
+package io.github.chrisvobi.akoe.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettleTest {
+
+    private class FakeClock : Clock {
+        var now = 0L
+
+        override fun nowMs() = now
+
+        override fun sleep(ms: Long) {
+            now += ms
+        }
+    }
+
+    private val clock = FakeClock()
+    private val driver = FakeDriverClient()
+    private val config = AkoeConfig()
+    private var pumps = 0
+    private val schedule = mutableListOf<Pair<Long, (Long) -> JournalEvent>>()
+
+    init {
+        driver.onEvents = {
+            val due = schedule.filter { (at, _) -> at <= clock.now }
+            schedule -= due.toSet()
+            due.forEach { (_, event) -> driver.record(event) }
+        }
+    }
+
+    private fun node(identity: Int) = FocusedNode(
+        identity,
+        "tag-$identity",
+        "app",
+        "View",
+        null,
+        null,
+        Bounds(0, 0, 1, 1),
+        1,
+    )
+
+    private fun at(ms: Long, event: (Long) -> JournalEvent) {
+        schedule += ms to event
+    }
+
+    private fun focusAt(ms: Long, identity: Int) {
+        at(ms) { JournalEvent.Focused(it, ms, node(identity)) }
+        driver.onGesture = { driver.focused = node(identity) }
+    }
+
+    private fun speechAt(ms: Long, text: String) = at(ms) { JournalEvent.Speech(it, ms, text, "talkback_1") }
+
+    private fun swipe(expectFocusChange: Boolean = true) =
+        driver.step(config, { pumps++ }, expectFocusChange, clock) { driver.swipe(SwipeDirection.RIGHT) }
+
+    @Test
+    fun aFocusMoveSettlesAfterTheQuietWindow() {
+        driver.focused = node(1)
+        focusAt(0, 2)
+        speechAt(0, "Item 2")
+
+        val result = swipe()
+
+        assertTrue(result.moved)
+        assertFalse(result.timedOut)
+        assertEquals(node(2), result.focused)
+        assertEquals(listOf("Item 2"), result.speech)
+        assertEquals(config.quietMs, clock.now)
+    }
+
+    @Test
+    fun noFocusMoveWaitsUntilTheTimeout() {
+        driver.focused = node(1)
+
+        val result = swipe()
+
+        assertFalse(result.moved)
+        assertTrue(result.timedOut)
+        assertEquals(node(1), result.focused)
+        assertEquals(config.stepTimeoutMs, clock.now)
+    }
+
+    @Test
+    fun lateSpeechExtendsTheQuietWindowAndIsKept() {
+        focusAt(100, 2)
+        speechAt(100, "Item 2")
+        speechAt(500, "Double-tap to activate")
+
+        val result = swipe()
+
+        assertEquals(listOf("Item 2", "Double-tap to activate"), result.speech)
+        assertEquals(500 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun eventsDuringTheQuietWindowRestartIt() {
+        focusAt(0, 2)
+        at(300) { JournalEvent.Other(it, 300, "scrolled") }
+
+        val result = swipe()
+
+        assertFalse(result.timedOut)
+        assertEquals(300 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun aStreamThatNeverGoesQuietTimesOutWithWhatItSaw() {
+        focusAt(0, 2)
+        for (ms in 100L..config.stepTimeoutMs step 100) at(ms) { JournalEvent.Other(it, ms, "scrolled") }
+
+        val result = swipe()
+
+        assertTrue(result.moved)
+        assertTrue(result.timedOut)
+    }
+
+    @Test
+    fun aLateFocusEventForThePreviousNodeIsNotAMove() {
+        driver.focused = node(1)
+        at(0) { JournalEvent.Focused(it, 0, node(1)) }
+
+        val result = swipe()
+
+        assertFalse(result.moved)
+        assertTrue(result.timedOut)
+    }
+
+    @Test
+    fun withoutAnExpectedMoveAnyEffectSettles() {
+        driver.focused = node(1)
+        at(100) { JournalEvent.Clicked(it, 100, node(1)) }
+
+        val result = driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+
+        assertFalse(result.moved)
+        assertFalse(result.timedOut)
+        assertEquals(100 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun aLateFocusEventForThePreviousNodeIsNotAnEffect() {
+        driver.focused = node(1)
+        at(0) { JournalEvent.Focused(it, 0, node(1)) }
+
+        val result = driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+
+        assertTrue(result.timedOut)
+    }
+
+    @Test
+    fun theGestureAloneIsNotAnEffect() {
+        val result = swipe(expectFocusChange = false)
+
+        assertTrue(result.timedOut)
+    }
+
+    @Test
+    fun readsContinueFromTheLastCursorAndPumpWhileWaiting() {
+        focusAt(200, 2)
+
+        swipe()
+
+        assertEquals(listOf(0L, 2L, 2L, 3L), driver.reads.take(4))
+        assertEquals(driver.reads.size - 1, pumps)
+    }
+
+    @Test
+    fun configRejectsTimingsTheDriverOrTheSettleLoopCannotUse() {
+        assertThrows(IllegalArgumentException::class.java) { AkoeConfig(quietMs = 500, stepTimeoutMs = 400) }
+        assertThrows(IllegalArgumentException::class.java) { AkoeConfig(quietMs = 0) }
+        assertThrows(IllegalArgumentException::class.java) { AkoeConfig(swipeMs = 0) }
+        assertThrows(IllegalArgumentException::class.java) { AkoeConfig(swipeMs = 10_001) }
+        AkoeConfig(swipeMs = 10_000, stepTimeoutMs = 20_000)
+    }
+}

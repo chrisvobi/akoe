@@ -17,5 +17,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `AkoeEnvironmentError` reports device setup problems (TalkBack or the driver missing, a driver
   APK from another Akoe version, TalkBack not starting, the app not authorized) separately from
   accessibility failures.
+- `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
+  step counts as finished (500 ms) and the longest a step may take (3 s).
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main

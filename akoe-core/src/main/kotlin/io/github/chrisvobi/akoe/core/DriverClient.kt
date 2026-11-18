@@ -6,7 +6,11 @@ interface DriverClient {
     /** The `seq` of the newest journal event; pass it to [events] to read only what happens next. */
     fun lastSeq(): Long
 
-    /** All journal events after [afterSeq], oldest first. Speech from apps other than TalkBack is dropped. */
+    /**
+     * The next page of journal events after [afterSeq], oldest first; read again from [Events.lastSeq] for
+     * more. Speech from apps other than TalkBack is dropped. Throws [AkoeEnvironmentError] if the journal
+     * discarded events after [afterSeq] before they were read.
+     */
     fun events(afterSeq: Long): Events
 
     /** Swipes through the screen centre; TalkBack handles it as a user's navigation gesture. */

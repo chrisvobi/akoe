@@ -11,7 +11,19 @@ class FakeDriverClient : DriverClient {
 
     override fun lastSeq(): Long = journal.lastOrNull()?.seq ?: 0
 
-    override fun events(afterSeq: Long) = Events(journal.filter { it.seq > afterSeq }, maxOf(afterSeq, lastSeq()))
+    var onEvents: (FakeDriverClient) -> Unit = {}
+    val reads = mutableListOf<Long>()
+
+    fun record(event: (seq: Long) -> JournalEvent) {
+        journal += event(nextSeq())
+    }
+
+    override fun events(afterSeq: Long): Events {
+        reads += afterSeq
+        onEvents(this)
+        val events = journal.filter { it.seq > afterSeq }
+        return Events(events, maxOf(afterSeq, lastSeq()))
+    }
 
     override fun swipe(direction: SwipeDirection, durationMs: Long) = gesture("swipe-${direction.name.lowercase()}")
 
