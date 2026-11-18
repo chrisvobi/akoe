@@ -27,9 +27,13 @@ data class TimelineStep(
     val events: List<JournalEvent>,
 )
 
+private const val WARM_UP_SWIPES = 3
+private const val DEFAULT_MAX_WALK_STEPS = 100
+
 /**
  * Drives TalkBack one gesture at a time and waits for it to settle after each. Every step is kept in
- * [timeline]. Navigation that ends with focus in another package than [appPackage] is an environment error.
+ * [timeline]. Navigation that ends with focus in another package than [appPackage] is an environment error,
+ * except inside [walkWindow].
  */
 @InternalAkoeApi
 class AkoeSession internal constructor(
@@ -51,10 +55,21 @@ class AkoeSession internal constructor(
     fun currentFocus(): FocusedNode? = driver.focused()
 
     /** Swipes right: TalkBack's "next item". */
-    fun navigateNext(): Navigation = navigate(SwipeDirection.RIGHT)
+    fun navigateNext(): Navigation = swipe(SwipeDirection.RIGHT).also { requireInApp(it.stop?.node) }
 
     /** Swipes left: TalkBack's "previous item". */
-    fun navigatePrevious(): Navigation = navigate(SwipeDirection.LEFT)
+    fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).also { requireInApp(it.stop?.node) }
+
+    /**
+     * Swipes "next" from the current focus until TalkBack comes back to it, at most [maxSteps] times. With
+     * nothing focused, the first swipe that focuses something is the start. Leaving the start's window ends
+     * the walk ([WalkEnd.OTHER_WINDOW]); only a start outside the app is an environment error.
+     */
+    fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
+        val start = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
+        requireInApp(start.node)
+        return walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
+    }
 
     /** Double-taps: TalkBack activates the focused node. */
     fun activate() {
@@ -70,19 +85,29 @@ class AkoeSession internal constructor(
         record("focus $tag", expectFocusChange = true) { focus(tag) }
     }
 
-    private fun navigate(direction: SwipeDirection): Navigation {
+    private fun warmUp(): Stop {
+        repeat(WARM_UP_SWIPES) { navigateNext().stop?.let { return it } }
+        throw AkoeEnvironmentError(
+            "TalkBack focused nothing after $WARM_UP_SWIPES swipes right. It may not be ready, or the app " +
+                "window is not on screen.",
+        )
+    }
+
+    private fun swipe(direction: SwipeDirection): Navigation {
         val gesture = "swipe ${direction.name.lowercase()}"
         val step = record(gesture, expectFocusChange = true) {
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }
-        val node = step.stop?.node
+        return Navigation(step.moved, step.stop)
+    }
+
+    private fun requireInApp(node: FocusedNode?) {
         if (node?.packageName != null && node.packageName != appPackage) {
             throw AkoeEnvironmentError(
                 "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
                     "$node. A system dialog or another app is covering the screen.",
             )
         }
-        return Navigation(step.moved, step.stop)
     }
 
     private fun focus(tag: String) {
@@ -117,10 +142,10 @@ class AkoeSession internal constructor(
             events = result.events,
         ).also(steps::add)
     }
+}
 
-    private fun GestureResult.requireCompleted(gesture: String) {
-        if (outcome != GestureOutcome.COMPLETED) {
-            throw AkoeEnvironmentError("The $gesture gesture ended $outcome, so TalkBack did not get it.")
-        }
+private fun GestureResult.requireCompleted(gesture: String) {
+    if (outcome != GestureOutcome.COMPLETED) {
+        throw AkoeEnvironmentError("The $gesture gesture ended $outcome, so TalkBack did not get it.")
     }
 }

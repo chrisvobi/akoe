@@ -10,8 +10,8 @@ class FakeClock : Clock {
     }
 }
 
-fun node(identity: Int, packageName: String = "app") =
-    FocusedNode(identity, "tag-$identity", packageName, "View", null, null, Bounds(0, 0, 1, 1), 1)
+fun node(identity: Int, packageName: String = "app", windowId: Int = 1) =
+    FocusedNode(identity, "tag-$identity", packageName, "View", null, null, Bounds(0, 0, 1, 1), windowId)
 
 class FakeDriverClient : DriverClient {
     val journal = mutableListOf<JournalEvent>()

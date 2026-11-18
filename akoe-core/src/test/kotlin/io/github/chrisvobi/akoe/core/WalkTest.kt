@@ -1,0 +1,103 @@
+package io.github.chrisvobi.akoe.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class WalkTest {
+
+    private fun stop(identity: Int, vararg speech: String, windowId: Int = 1) =
+        Stop(node(identity, windowId = windowId), speech.toList())
+
+    private fun to(identity: Int, vararg speech: String) = Navigation(moved = true, stop(identity, *speech))
+
+    private val pause = Navigation(moved = false, stop(0))
+
+    private fun walkOver(start: Int, vararg script: Navigation, maxSteps: Int = 100): Walk {
+        val steps = script.iterator()
+        return walk(stop(start), maxSteps) { steps.next() }
+    }
+
+    private fun Walk.ids() = stops.map { it.node.identity }
+
+    @Test
+    fun anEdgePauseThenWrapEndsTheWalkInReadingOrder() {
+        val walk = walkOver(1, to(2), to(3), pause, to(1, "One"))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, 3), walk.ids())
+        assertEquals(listOf("One"), walk.stops[0].speech)
+    }
+
+    @Test
+    fun aWalkStartedMidListIsRotatedToStartAfterTheEdge() {
+        val walk = walkOver(3, to(4), pause, to(1), to(2), to(3))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, 3, 4), walk.ids())
+    }
+
+    @Test
+    fun aWalkStartedAtTheLastItemIsRotatedToo() {
+        val walk = walkOver(3, pause, to(1), to(2), to(3))
+
+        assertEquals(listOf(1, 2, 3), walk.ids())
+    }
+
+    @Test
+    fun aWrapWithoutEdgePauseKeepsTheOrderFromTheStart() {
+        val walk = walkOver(2, to(3), to(1), to(2))
+
+        assertEquals(WalkEnd.WRAP, walk.end)
+        assertEquals(listOf(2, 3, 1), walk.ids())
+    }
+
+    @Test
+    fun aNonMoveWithSpeechIsNotAnEdge() {
+        val walk = walkOver(2, to(3), Navigation(moved = false, stop(3, "End of list")), to(1), to(2))
+
+        assertEquals(WalkEnd.WRAP, walk.end)
+        assertEquals(listOf(2, 3, 1), walk.ids())
+    }
+
+    @Test
+    fun comingBackToAnotherEarlierStopIsALoop() {
+        val walk = walkOver(5, pause, to(1), to(2), to(1))
+
+        assertEquals(WalkEnd.LOOP, walk.end)
+        assertEquals(listOf(1, 2, 5), walk.ids())
+    }
+
+    @Test
+    fun twoNonMovesInARowAreStuck() {
+        val walk = walkOver(1, to(2), pause, pause)
+
+        assertEquals(WalkEnd.STUCK, walk.end)
+        assertEquals(listOf(1, 2), walk.ids())
+    }
+
+    @Test
+    fun aWalkThatNeverComesBackEndsAtMaxSteps() {
+        val walk = walkOver(1, to(2), to(3), to(4), maxSteps = 3)
+
+        assertEquals(WalkEnd.MAX_STEPS, walk.end)
+        assertEquals(listOf(1, 2, 3, 4), walk.ids())
+    }
+
+    @Test
+    fun focusInAnotherWindowEndsTheWalkWithoutThatStop() {
+        val keyboard = Navigation(moved = true, stop(9, "Q", windowId = 2))
+
+        val walk = walkOver(1, to(2), pause, keyboard)
+
+        assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
+        assertEquals(listOf(1, 2), walk.ids())
+    }
+
+    @Test
+    fun aMoveToNoFocusIsFocusLost() {
+        val walk = walkOver(1, to(2), Navigation(moved = true, stop = null))
+
+        assertEquals(WalkEnd.FOCUS_LOST, walk.end)
+        assertEquals(listOf(1, 2), walk.ids())
+    }
+}
