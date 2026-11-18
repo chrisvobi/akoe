@@ -61,7 +61,7 @@ class AkoeSession internal constructor(
     fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).also { requireInApp(it.stop?.node) }
 
     /**
-     * Swipes "next" from the current focus until TalkBack comes back to it, at most [maxSteps] times. With
+     * Swipes "next" from the current focus until TalkBack wraps, at most [maxSteps] times (about one per stop). With
      * nothing focused, the first swipe that focuses something is the start. Leaving the start's window ends
      * the walk ([WalkEnd.OTHER_WINDOW]); only a start outside the app is an environment error.
      */

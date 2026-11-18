@@ -51,7 +51,7 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
         val stop = navigation.stop
         if (stop == null) {
             end = WalkEnd.FOCUS_LOST
-        } else if (navigation.moved) {
+        } else if (navigation.moved || stop.node.identity != stops.last().node.identity) {
             paused = false
             end = stops.arrive(stop, edged = edgeAt > 0)
         } else {
