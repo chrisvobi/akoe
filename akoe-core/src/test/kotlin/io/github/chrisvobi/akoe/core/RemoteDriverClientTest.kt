@@ -185,17 +185,17 @@ class RemoteDriverClientTest {
     }
 
     @Test
-    fun focusByTestTagIsNullWhenNoNodeHasTheTag() {
+    fun focusByTestTagIsMissingWhenNoNodeHasTheTag() {
         reply("focusByTestTag", "nope", """{"error":"no node with testTag: nope"}""")
 
-        assertNull(client.focusByTestTag("nope"))
+        assertEquals(TagFocus.Missing, client.focusByTestTag("nope"))
     }
 
     @Test
-    fun focusByTestTagIsNullWhenTheNodeDidNotTakeFocus() {
+    fun focusByTestTagIsRefusedWhenTheNodeDidNotTakeFocus() {
         reply("focusByTestTag", "item-0", """{"error":"could not focus testTag: item-0"}""")
 
-        assertNull(client.focusByTestTag("item-0"))
+        assertEquals(TagFocus.Refused, client.focusByTestTag("item-0"))
     }
 
     @Test
@@ -203,7 +203,7 @@ class RemoteDriverClientTest {
         val node = fixture("focused.json").trim().removePrefix("{\"node\":").removeSuffix("}")
         reply("focusByTestTag", "title", """{"ok":true,"node":$node}""")
 
-        assertEquals(34742, client.focusByTestTag("title")!!.identity)
+        assertEquals(34742, (client.focusByTestTag("title") as TagFocus.Focused).node.identity)
     }
 
     @Test
@@ -230,7 +230,7 @@ class RemoteDriverClientTest {
             """{"error":"accessibility service is not connected"}""",
         )
 
-        val error = assertThrows(AkoeEnvironmentError::class.java) { client.swipe(SwipeDirection.RIGHT) }
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.swipe(SwipeDirection.RIGHT, 200) }
         assertTrue(error.message, error.message!!.contains("accessibility service is not connected"))
     }
 

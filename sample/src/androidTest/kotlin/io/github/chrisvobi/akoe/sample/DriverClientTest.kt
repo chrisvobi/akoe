@@ -2,12 +2,13 @@ package io.github.chrisvobi.akoe.sample
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.GestureOutcome
 import io.github.chrisvobi.akoe.core.JournalEvent
 import io.github.chrisvobi.akoe.core.SwipeDirection
+import io.github.chrisvobi.akoe.core.TagFocus
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +28,7 @@ class DriverClientTest {
                 }
             }
 
-            val swipe = driver.swipe(SwipeDirection.RIGHT)
+            val swipe = driver.swipe(SwipeDirection.RIGHT, AkoeConfig().swipeMs)
 
             assertEquals(GestureOutcome.COMPLETED, swipe.outcome)
             val events = poll("no focus on item-1 and speech \"Item 1\" after the swipe") {
@@ -37,7 +38,7 @@ class DriverClientTest {
                 }
             }
             assertEquals(swipe.endSeq, events.filterIsInstance<JournalEvent.GestureEnded>().single().seq)
-            assertNull(driver.focusByTestTag("no-such-tag"))
+            assertEquals(TagFocus.Missing, driver.focusByTestTag("no-such-tag"))
         }
     }
 
