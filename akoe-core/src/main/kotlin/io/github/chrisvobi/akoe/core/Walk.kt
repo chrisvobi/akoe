@@ -34,7 +34,8 @@ enum class WalkEnd {
 
 /**
  * The [stops] TalkBack's "next" visited in one window, each once, and why the walk [end]ed. After an edge
- * pause the stops start at the first one after the edge, so they are in the window's reading order.
+ * pause and wrap ([WalkEnd.EDGE_THEN_WRAP]) the stops start at the first one after the edge, so they are in the
+ * window's reading order; otherwise they are in the order visited.
  */
 @InternalAkoeApi
 data class Walk(val stops: List<Stop>, val end: WalkEnd)
@@ -60,7 +61,8 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
             if (stop.speech.isEmpty()) edgeAt = stops.size
         }
     }
-    return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end ?: WalkEnd.MAX_STEPS)
+    if (end != WalkEnd.EDGE_THEN_WRAP) return Walk(stops, end ?: WalkEnd.MAX_STEPS)
+    return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
 }
 
 private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int): WalkEnd? {

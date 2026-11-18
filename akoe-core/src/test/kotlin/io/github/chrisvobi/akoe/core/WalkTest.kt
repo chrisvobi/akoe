@@ -117,6 +117,16 @@ class WalkTest {
     }
 
     @Test
+    fun aWalkThatEndsWithoutAWrapKeepsTheVisitedOrderAfterAnEdge() {
+        val keyboard = Navigation(moved = true, stop(9, windowId = 2))
+
+        val walk = walkOver(3, to(4), pauseAt(4), to(1), keyboard)
+
+        assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
+        assertEquals(listOf(3, 4, 1), walk.ids())
+    }
+
+    @Test
     fun aMoveToNoFocusIsFocusLost() {
         val walk = walkOver(1, to(2), Navigation(moved = true, stop = null))
 
