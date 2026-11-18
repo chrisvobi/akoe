@@ -3,10 +3,10 @@ plugins {
 }
 
 android {
-    namespace = "io.github.chrisvobi.audroid.driver"
+    namespace = "io.github.chrisvobi.akoe.driver"
     compileSdk = 36
     defaultConfig {
-        applicationId = "io.github.chrisvobi.audroid.driver"
+        applicationId = "io.github.chrisvobi.akoe.driver"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

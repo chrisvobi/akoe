@@ -1,5 +1,5 @@
 name: Bug report
-description: Audroid behaves incorrectly, crashes, or reports a wrong result.
+description: Akoe behaves incorrectly, crashes, or reports a wrong result.
 labels: ["bug"]
 body:
   - type: markdown
@@ -11,7 +11,7 @@ body:
     id: what-happened
     attributes:
       label: What happened?
-      description: What you expected, and what Audroid did instead.
+      description: What you expected, and what Akoe did instead.
     validations:
       required: true
   - type: textarea
@@ -37,15 +37,15 @@ body:
       options:
         - Wrong accessibility result (assertion passed/failed incorrectly)
         - Environment / setup error (TalkBack not starting, device not ready, ...)
-        - Crash or exception inside Audroid
+        - Crash or exception inside Akoe
         - Flaky (different results across runs)
         - Other
     validations:
       required: true
   - type: input
-    id: audroid-version
+    id: akoe-version
     attributes:
-      label: Audroid version
+      label: Akoe version
       placeholder: "0.1.0"
     validations:
       required: true

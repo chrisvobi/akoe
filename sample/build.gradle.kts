@@ -4,16 +4,16 @@ plugins {
 }
 
 android {
-    namespace = "io.github.chrisvobi.audroid.sample"
+    namespace = "io.github.chrisvobi.akoe.sample"
     compileSdk = 36
     defaultConfig {
-        applicationId = "io.github.chrisvobi.audroid.sample"
+        applicationId = "io.github.chrisvobi.akoe.sample"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = version.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        testInstrumentationRunnerArguments["listener"] = "io.github.chrisvobi.audroid.core.AudroidRunListener"
+        testInstrumentationRunnerArguments["listener"] = "io.github.chrisvobi.akoe.core.AkoeRunListener"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -23,7 +23,7 @@ android {
 }
 
 kotlin {
-    compilerOptions { optIn.add("io.github.chrisvobi.audroid.core.InternalAudroidApi") }
+    compilerOptions { optIn.add("io.github.chrisvobi.akoe.core.InternalAkoeApi") }
 }
 
 dependencies {

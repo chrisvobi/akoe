@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "audroid"
+rootProject.name = "akoe"
 include(":akoe-driver", ":akoe-core", ":akoe-compose", ":sample")

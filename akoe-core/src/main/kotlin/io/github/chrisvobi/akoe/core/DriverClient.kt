@@ -1,0 +1,124 @@
+package io.github.chrisvobi.akoe.core
+
+/** Typed access to the Akoe driver: TalkBack gestures, accessibility focus and the event journal. */
+@InternalAkoeApi
+interface DriverClient {
+    /** The `seq` of the newest journal event; pass it to [events] to read only what happens next. */
+    fun lastSeq(): Long
+
+    /** All journal events after [afterSeq], oldest first. Speech from apps other than TalkBack is dropped. */
+    fun events(afterSeq: Long): Events
+
+    /** Swipes through the screen centre; TalkBack handles it as a user's navigation gesture. */
+    fun swipe(direction: SwipeDirection, durationMs: Long = 200): GestureResult
+
+    /** Double-taps the screen centre; TalkBack activates the focused node. */
+    fun doubleTap(): GestureResult
+
+    /** The node that has accessibility focus in any window, or null. */
+    fun focused(): FocusedNode?
+
+    /**
+     * Moves accessibility focus straight to the node with this test tag. Returns null if there is no such
+     * node or it did not take focus, which can happen for a moment after TalkBack starts.
+     * It bypasses TalkBack's traversal: use it to set up a scenario, never as a reachability check.
+     */
+    fun focusByTestTag(tag: String): FocusedNode?
+}
+
+/**
+ * The [events] after a cursor, and [lastSeq], the cursor to continue from. [lastSeq] also counts events
+ * that were dropped, such as speech from other apps.
+ */
+@InternalAkoeApi
+data class Events(val events: List<JournalEvent>, val lastSeq: Long)
+
+// Why: the four directions explain themselves.
+@Suppress("UndocumentedPublicClass", "UndocumentedPublicProperty")
+@InternalAkoeApi
+enum class SwipeDirection { RIGHT, LEFT, UP, DOWN }
+
+/** How the system finished a gesture the driver dispatched. */
+@InternalAkoeApi
+enum class GestureOutcome {
+    /** The whole gesture was performed. */
+    COMPLETED,
+
+    /** Something interrupted the gesture, e.g. another gesture started. */
+    CANCELLED,
+
+    /** The system refused to dispatch the gesture. */
+    REJECTED,
+
+    /** No result arrived within the gesture's duration plus 3 s. */
+    TIMEOUT,
+}
+
+/** The gesture's [outcome]; [startSeq] and [endSeq] are the journal events around it. TalkBack may react during it. */
+@InternalAkoeApi
+data class GestureResult(val outcome: GestureOutcome, val startSeq: Long, val endSeq: Long)
+
+/** A rectangle in screen pixels, like `android.graphics.Rect`. */
+// Why: the edges explain themselves.
+@Suppress("UndocumentedPublicProperty")
+@InternalAkoeApi
+data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+/** An accessibility node as the driver saw it. [identity] is stable for the node within a session. */
+// Why: the other fields mirror AccessibilityNodeInfo's getters of the same name.
+@Suppress("UndocumentedPublicProperty")
+@InternalAkoeApi
+data class FocusedNode(
+    val identity: Int,
+    val viewId: String?,
+    val packageName: String?,
+    val className: String?,
+    val text: String?,
+    val contentDescription: String?,
+    val bounds: Bounds,
+    val windowId: Int,
+)
+
+/**
+ * One entry of the driver's journal. [seq] increases by one per event and never resets; [time] is
+ * `SystemClock.elapsedRealtime()` on the device.
+ */
+@InternalAkoeApi
+sealed interface JournalEvent {
+    val seq: Long
+    val time: Long
+
+    /** Accessibility focus moved to [node]. */
+    data class Focused(override val seq: Long, override val time: Long, val node: FocusedNode) : JournalEvent
+
+    /** A node lost accessibility focus. */
+    data class FocusCleared(override val seq: Long, override val time: Long) : JournalEvent
+
+    /** [node] was clicked, e.g. by TalkBack after a double tap. */
+    data class Clicked(override val seq: Long, override val time: Long, val node: FocusedNode) : JournalEvent
+
+    /** One synthesis request from TalkBack to say [text]. One [utteranceId] can span several requests. */
+    data class Speech(override val seq: Long, override val time: Long, val text: String?, val utteranceId: String?) :
+        JournalEvent
+
+    /** The speech engine was told to stop mid-utterance. */
+    data class SpeechStopped(override val seq: Long, override val time: Long) : JournalEvent
+
+    /** The driver started [gesture], e.g. `swipe-right` or `double-tap`. */
+    data class GestureStarted(override val seq: Long, override val time: Long, val gesture: String) : JournalEvent
+
+    /** The driver's [gesture] finished with [outcome]. */
+    data class GestureEnded(
+        override val seq: Long,
+        override val time: Long,
+        val gesture: String,
+        val outcome: GestureOutcome,
+    ) : JournalEvent
+
+    /** An event the driver could not serialize; only its [type] and the [error] are known. */
+    data class Unreadable(override val seq: Long, override val time: Long, val type: String, val error: String) :
+        JournalEvent
+
+    /** Window, scroll and driver events: only their [type] is kept, as a sign of activity. */
+    data class Other(override val seq: Long, override val time: Long, val type: String) : JournalEvent
+}

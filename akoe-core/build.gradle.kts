@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.chrisvobi.audroid.core"
+    namespace = "io.github.chrisvobi.akoe.core"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {
@@ -20,7 +20,7 @@ kotlin {
     compilerOptions {
         apiVersion.set(KotlinVersion.KOTLIN_2_1)
         languageVersion.set(KotlinVersion.KOTLIN_2_1)
-        optIn.add("io.github.chrisvobi.audroid.core.InternalAudroidApi")
+        optIn.add("io.github.chrisvobi.akoe.core.InternalAkoeApi")
     }
 }
 

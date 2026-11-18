@@ -9,7 +9,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Audroid driver">
+        android:label="Akoe driver">
 
         <!-- Why: no permission on purpose: every call checks the caller's UID against the allowlist. -->
         <provider

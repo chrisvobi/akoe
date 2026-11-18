@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.chrisvobi.audroid.compose"
+    namespace = "io.github.chrisvobi.akoe.compose"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {

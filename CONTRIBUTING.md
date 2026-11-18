@@ -1,12 +1,12 @@
-# Contributing to Audroid
+# Contributing to Akoe
 
-Thanks for your interest! Audroid tests what **real TalkBack** does, so most changes need a real
+Thanks for your interest! Akoe tests what **real TalkBack** does, so most changes need a real
 device or emulator to verify. This guide covers setup, conventions and how changes land.
 
 ## Before you start
 
 - For anything bigger than a small fix, please open an issue first so we can agree on the approach.
-- Audroid supports **Jetpack Compose only** (no View system support is planned).
+- Akoe supports **Jetpack Compose only** (no View system support is planned).
 
 ## Development setup
 
@@ -60,7 +60,7 @@ Tests, CI and internal refactors do not need an entry.
 
 ## Versioning and releases
 
-Audroid follows [Semantic Versioning](https://semver.org/). While the version is `0.x`, minor
+Akoe follows [Semantic Versioning](https://semver.org/). While the version is `0.x`, minor
 releases may contain breaking changes (always documented in the changelog). All artifacts share
 one version, set in `gradle.properties`. Releases are tagged `vX.Y.Z` by the maintainer.
 
