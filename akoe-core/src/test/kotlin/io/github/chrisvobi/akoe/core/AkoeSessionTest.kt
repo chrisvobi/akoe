@@ -190,6 +190,14 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun walkWindowWhoseWarmUpFocusesAnotherAppIsAnEnvironmentError() {
+        focusOnGestures(null, node(1, packageName = "com.android.systemui"))
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+        assertEquals(2, gestures().size)
+    }
+
+    @Test
     fun walkWindowStartingOutsideTheAppIsAnEnvironmentError() {
         driver.focused = node(1, packageName = "com.android.systemui")
 
