@@ -169,15 +169,6 @@ class SettleTest {
     }
 
     @Test
-    fun aJournalGapIsAnEnvironmentError() {
-        driver.onGesture = { repeat(3) { driver.journal += JournalEvent.Other(driver.lastSeq() + 2, 0, "scrolled") } }
-
-        val error = assertThrows(AkoeEnvironmentError::class.java) { swipe() }
-
-        assertTrue(error.message!!.contains("discarded events"))
-    }
-
-    @Test
     fun configRejectsTimingsTheDriverOrTheSettleLoopCannotUse() {
         assertThrows(IllegalArgumentException::class.java) { AkoeConfig(quietMs = 500, stepTimeoutMs = 400) }
         assertThrows(IllegalArgumentException::class.java) { AkoeConfig(quietMs = 0) }

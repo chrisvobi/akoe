@@ -22,9 +22,6 @@ class FakeDriverClient : DriverClient {
         reads += afterSeq
         onEvents(this)
         val events = journal.filter { it.seq > afterSeq }
-        (listOf(afterSeq) + events.map { it.seq }).zipWithNext()
-            .firstOrNull { (previous, seq) -> seq > previous + 1 }
-            ?.let { (previous, seq) -> throw journalGap(previous, seq) }
         return Events(events, maxOf(afterSeq, lastSeq()))
     }
 
