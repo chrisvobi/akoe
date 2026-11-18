@@ -1,17 +1,19 @@
-# Audroid
+# Akoe
 
-**Test what TalkBack actually does — from Kotlin, JUnit and Jetpack Compose.**
+**Test what TalkBack actually does on Android — from Kotlin, JUnit and Jetpack Compose.**
 
-Audroid drives the real, unmodified TalkBack screen reader from Android instrumentation tests:
+The name comes from ακοή, Greek for "hearing".
+
+Akoe drives the real, unmodified TalkBack screen reader from Android instrumentation tests:
 it swipes and double-taps the way a TalkBack user does, records where TalkBack's focus lands and
 what it says, and lets you assert on it.
 
 ```kotlin
 val compose = createAndroidComposeRule<MainActivity>()
-@get:Rule val audroid = AudroidRule(compose)
+@get:Rule val akoe = AkoeRule(compose)
 
 @Test fun searchButton_isReachable() {
-    audroid.walkScreen()
+    akoe.walkScreen()
         .assertReaches(hasTestTag("search-button"))
         .assertSkips(hasTestTag("decorative-image"))
 }
@@ -25,7 +27,7 @@ val compose = createAndroidComposeRule<MainActivity>()
 
 ## Building
 
-Audroid builds with JDK 17 or newer; the JDK bundled with Android Studio (`jbr`) works.
+Akoe builds with JDK 17 or newer; the JDK bundled with Android Studio (`jbr`) works.
 
 ```bash
 ./gradlew build                    # compile, unit tests and detekt (the check every change must pass)
@@ -42,3 +44,5 @@ security issues as described in [SECURITY.md](SECURITY.md).
 ## License
 
 [Apache License 2.0](LICENSE)
+
+Android is a trademark of Google LLC.

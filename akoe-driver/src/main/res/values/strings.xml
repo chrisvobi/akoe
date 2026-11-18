@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driver_service_description">Lets Akoe tests perform TalkBack gestures and record where accessibility focus goes. Turn it on only on test devices.</string>
+</resources>

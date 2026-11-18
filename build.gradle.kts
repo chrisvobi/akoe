@@ -27,6 +27,6 @@ subprojects {
 }
 
 dependencies {
-    dokka(project(":audroid-core"))
-    dokka(project(":audroid-compose"))
+    dokka(project(":akoe-core"))
+    dokka(project(":akoe-compose"))
 }

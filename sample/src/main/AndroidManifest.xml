@@ -2,10 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <queries>
-        <package android:name="io.github.chrisvobi.audroid.driver" />
+        <package android:name="io.github.chrisvobi.akoe.driver" />
     </queries>
 
-    <application android:label="Audroid sample">
+    <application android:label="Akoe sample">
         <activity
             android:name=".ListActivity"
             android:exported="true"
