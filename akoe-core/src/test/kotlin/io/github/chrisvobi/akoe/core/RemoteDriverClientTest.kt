@@ -36,7 +36,6 @@ class RemoteDriverClientTest {
         val result = client.events(0)
 
         assertEquals(27, result.lastSeq)
-        assertEquals(0, result.lost)
         val events = result.events.associateBy { it.seq }
         assertEquals(JournalEvent.Other(1, 95497625, "driver-connected"), events[1])
         assertEquals(JournalEvent.Speech(2, 95498679, "TalkBack on", "talkback_0"), events[2])
@@ -108,15 +107,13 @@ class RemoteDriverClientTest {
     }
 
     @Test
-    fun eventsCountsEventsTheJournalDiscarded() {
-        reply("events", "5", page(event(9), event(10)))
-        reply("events", "10", page(event(12)))
-        reply("events", "12", page())
+    fun eventsAfterAGapInTheJournalAreAnEnvironmentError() {
+        reply("events", "5", page(event(6), event(7)))
+        reply("events", "7", page(event(10)))
 
-        val result = client.events(5)
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.events(5) }
 
-        assertEquals(4, result.lost)
-        assertEquals(12, result.lastSeq)
+        assertTrue(error.message!!.contains("discarded events 8 to 9"))
     }
 
     @Test

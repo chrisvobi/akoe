@@ -55,16 +55,10 @@ internal fun DriverClient.step(
     val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs())
     val settled = waitUntil(config.stepTimeoutMs, clock) {
         val page = events(cursor)
-        if (page.lost > 0) {
-            throw AkoeEnvironmentError(
-                "The Akoe driver's journal discarded ${page.lost} events before Akoe read them, so the record " +
-                    "of TalkBack's focus and speech for this step is incomplete. Something on the device is " +
-                    "flooding accessibility events.",
-            )
-        }
         cursor = page.lastSeq
-        settle.add(page.events, clock.nowMs())
-        settle.settled(clock.nowMs()).also { if (!it) pump.pump() }
+        val now = clock.nowMs()
+        settle.add(page.events, now)
+        settle.settled(now).also { if (!it) pump.pump() }
     }
     return StepResult(
         moved = settle.moved,

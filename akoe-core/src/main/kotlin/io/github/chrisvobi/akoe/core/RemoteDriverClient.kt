@@ -31,16 +31,15 @@ internal class RemoteDriverClient(
     override fun events(afterSeq: Long): Events {
         val events = mutableListOf<JournalEvent>()
         var cursor = afterSeq
-        var lost = 0L
         // Why: the driver caps each page to stay under the Binder transaction limit.
         while (true) {
             val page = read("events", cursor.toString()) { it.getJSONArray("events") }
-            if (page.length() == 0) return Events(events, cursor, lost)
+            if (page.length() == 0) return Events(events, cursor)
             parse("events", page) {
                 for (i in 0 until page.length()) {
                     val json = page.getJSONObject(i)
                     val seq = json.getLong("seq")
-                    lost += seq - cursor - 1
+                    if (seq > cursor + 1) throw journalGap(cursor, seq)
                     cursor = seq
                     parseEvent(json, talkBackUid)?.let(events::add)
                 }
@@ -107,6 +106,13 @@ internal class RemoteDriverClient(
         throw AkoeEnvironmentError("The Akoe driver sent a malformed reply to $method: $reply", e)
     }
 }
+
+// Why: the driver keeps 10 000 events, so a gap means something flooded it between two reads.
+internal fun journalGap(cursor: Long, seq: Long) = AkoeEnvironmentError(
+    "The Akoe driver's journal discarded events ${cursor + 1} to ${seq - 1} before Akoe read them, so the " +
+        "record of TalkBack's focus and speech is incomplete. Something on the device is flooding " +
+        "accessibility events.",
+)
 
 private fun parseGesture(reply: JSONObject) =
     GestureResult(parseOutcome(reply.getString("outcome")), reply.getLong("startSeq"), reply.getLong("endSeq"))

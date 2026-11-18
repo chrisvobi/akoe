@@ -164,7 +164,7 @@ class SettleTest {
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { swipe() }
 
-        assertTrue(error.message!!.contains("discarded 3 events"))
+        assertTrue(error.message!!.contains("discarded events"))
     }
 
     @Test

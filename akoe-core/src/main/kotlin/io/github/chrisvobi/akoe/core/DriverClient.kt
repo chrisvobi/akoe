@@ -6,7 +6,10 @@ interface DriverClient {
     /** The `seq` of the newest journal event; pass it to [events] to read only what happens next. */
     fun lastSeq(): Long
 
-    /** All journal events after [afterSeq], oldest first. Speech from apps other than TalkBack is dropped. */
+    /**
+     * All journal events after [afterSeq], oldest first. Speech from apps other than TalkBack is dropped.
+     * Throws [AkoeEnvironmentError] if the journal discarded events after [afterSeq] before they were read.
+     */
     fun events(afterSeq: Long): Events
 
     /** Swipes through the screen centre; TalkBack handles it as a user's navigation gesture. */
@@ -28,11 +31,10 @@ interface DriverClient {
 
 /**
  * The [events] after a cursor, and [lastSeq], the cursor to continue from. [lastSeq] also counts events
- * that were dropped, such as speech from other apps. [lost] counts events the journal discarded before
- * they were read (a gap in `seq`); then the record of what TalkBack did is incomplete.
+ * that were dropped, such as speech from other apps.
  */
 @InternalAkoeApi
-data class Events(val events: List<JournalEvent>, val lastSeq: Long, val lost: Long = 0)
+data class Events(val events: List<JournalEvent>, val lastSeq: Long)
 
 // Why: the four directions explain themselves.
 @Suppress("UndocumentedPublicClass", "UndocumentedPublicProperty")
