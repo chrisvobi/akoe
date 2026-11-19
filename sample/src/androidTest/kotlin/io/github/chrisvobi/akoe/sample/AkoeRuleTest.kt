@@ -3,6 +3,7 @@ package io.github.chrisvobi.akoe.sample
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.core.WalkEnd
@@ -16,8 +17,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AkoeRuleTest {
 
+    private val compose = createAndroidComposeRule<ListActivity>()
+
     @get:Rule
-    val akoe = AkoeRule(createAndroidComposeRule<ListActivity>())
+    val akoe = AkoeRule(compose)
 
     @Test
     fun walkScreenReachesEveryRowWhileTalkBackScrollsTheListUnderTheComposeClock() {
@@ -32,6 +35,7 @@ class AkoeRuleTest {
     fun matchesARowThatScrolledOffScreenDuringTheWalk() {
         val first = akoe.walkScreen().stops.first()
 
+        compose.onNodeWithTag("item-0").assertDoesNotExist()
         assertTrue(akoe.matches(first, hasText("Item 0")))
         assertTrue(akoe.matches(first, hasTestTag("item-0")))
         assertFalse(akoe.matches(first, hasText("Item 1")))
