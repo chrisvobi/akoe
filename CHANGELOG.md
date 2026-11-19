@@ -26,5 +26,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   and returns the `Walk`: every `Stop` (the focused node and what TalkBack said) and why the walk ended (`WalkEnd`).
 - `AkoeRule.session { }` drives TalkBack step by step with `navigateNext()`, `navigatePrevious()`,
   `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
+- `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a
+  `Stop`, or a child that node merges. It works in dialogs, on untagged nodes and on rows that scrolled off-screen.
+- `FocusedNode.composeId` is the Compose semantics node id of the focused node. The driver APK must come from the
+  same Akoe release.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main
