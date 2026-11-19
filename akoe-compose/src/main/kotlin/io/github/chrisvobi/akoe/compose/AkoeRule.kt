@@ -20,7 +20,8 @@ import org.junit.runners.model.Statement
  * `autoAdvance` off.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
-    private val stopNodes = StopNodes(compose)
+    private val appPackage = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+    private val stopNodes = StopNodes(compose, appPackage)
 
     override fun apply(base: Statement, description: Description): Statement {
         val inner = compose.apply(base, description)
@@ -42,16 +43,15 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     fun walkScreen(): Walk = newSession().walkWindow()
 
     /**
-     * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as they were
-     * when TalkBack got there; a row scrolled away since still matches. Once a row is disposed its merged children
-     * are checked one by one, so a matcher that combines a child's text with the row's click action no longer matches.
+     * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
+     * A node disposed since, like a row scrolled away, is checked as it was when TalkBack got there, each merged child
+     * on its own: a matcher that combines a child's text with the row's click action no longer matches it.
      */
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean = stopNodes.matches(stop, matcher)
 
     private fun newSession(): AkoeSession {
         val pump = ComposeFramePump(compose.mainClock)
         AkoeDevice.driver.waitForQuiet(config, pump)
-        val appPackage = InstrumentationRegistry.getInstrumentation().targetContext.packageName
         return AkoeSession(AkoeDevice.driver, config, pump, appPackage, stopNodes::capture)
     }
 }
