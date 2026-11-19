@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +39,7 @@ class MatchingActivity : ComponentActivity() {
                         .semantics { testTagsAsResourceId = true },
                 ) {
                     Button(onClick = {}, modifier = Modifier.testTag("save")) { Text("Save") }
+                    CircularProgressIndicator()
                     Row(Modifier.clickable {}) {
                         Text("Ada Lovelace")
                         Text("Mathematician", Modifier.testTag("card-subtitle"))
