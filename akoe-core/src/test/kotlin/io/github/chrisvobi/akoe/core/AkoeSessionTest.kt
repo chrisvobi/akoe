@@ -12,7 +12,8 @@ class AkoeSessionTest {
     private val driver = FakeDriverClient()
     private val config = AkoeConfig()
     private var pumps = 0
-    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock)
+    private val observed = mutableListOf<Stop>()
+    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add)
 
     private fun focusOnGesture(node: FocusedNode, vararg speech: String) {
         driver.onGesture = {
@@ -50,6 +51,7 @@ class AkoeSessionTest {
         assertEquals(1_000 + config.quietMs, step.endMs)
         assertEquals(navigation.stop, step.stop)
         assertFalse(step.timedOut)
+        assertEquals(listOfNotNull(navigation.stop), observed)
     }
 
     @Test
@@ -179,6 +181,16 @@ class AkoeSessionTest {
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
         assertEquals(5, gestures().size)
+    }
+
+    @Test
+    fun walkWindowReportsEveryStopIncludingAStartThatWasAlreadyFocused() {
+        driver.focused = node(1)
+        focusOnGestures(node(2), node(1))
+
+        session.walkWindow()
+
+        assertEquals(listOf(node(1), node(2), node(1)), observed.map { it.node })
     }
 
     @Test

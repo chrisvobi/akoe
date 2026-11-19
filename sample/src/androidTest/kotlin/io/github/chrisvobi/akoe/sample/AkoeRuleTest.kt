@@ -1,10 +1,15 @@
 package io.github.chrisvobi.akoe.sample
 
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.core.WalkEnd
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,8 +17,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AkoeRuleTest {
 
+    private val compose = createAndroidComposeRule<ListActivity>()
+
     @get:Rule
-    val akoe = AkoeRule(createAndroidComposeRule<ListActivity>())
+    val akoe = AkoeRule(compose)
 
     @Test
     fun walkScreenReachesEveryRowWhileTalkBackScrollsTheListUnderTheComposeClock() {
@@ -22,6 +29,16 @@ class AkoeRuleTest {
         val visited = walk.stops.map { it.node.viewId }
         assertEquals("$visited", WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals((0..39).map { "item-$it" }, visited)
+    }
+
+    @Test
+    fun matchesARowThatScrolledOffScreenDuringTheWalk() {
+        val first = akoe.walkScreen().stops.first()
+
+        compose.onNodeWithTag("item-0").assertDoesNotExist()
+        assertTrue(akoe.matches(first, hasText("Item 0")))
+        assertTrue(akoe.matches(first, hasTestTag("item-0")))
+        assertFalse(akoe.matches(first, hasText("Item 1")))
     }
 
     @Test

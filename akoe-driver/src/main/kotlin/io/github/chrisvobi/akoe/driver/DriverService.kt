@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.accessibility.AccessibilityEvent
@@ -14,6 +15,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 private const val CALLBACK_GRACE_MS = 3_000L
+
+// Why: Compose hands out its semantics node id as accessibility extra data under this key (Compose 1.7+).
+private const val COMPOSE_ID_KEY = "androidx.compose.ui.semantics.id"
 
 private val EVENT_TYPES = mapOf(
     AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED to "a11y-focused",
@@ -97,7 +101,8 @@ internal class DriverService :
         return outcome.get()
     }
 
-    override fun focused(): Map<String, Any?>? = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let(::snapshot)
+    override fun focused(): Map<String, Any?>? =
+        findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { snapshot(it) + ("composeId" to composeId(it)) }
 
     override fun focusByTestTag(tag: String): Map<String, Any?>? {
         val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } } ?: return null
@@ -126,5 +131,11 @@ internal class DriverService :
             "bounds" to listOf(bounds.left, bounds.top, bounds.right, bounds.bottom),
             "windowId" to node.windowId,
         )
+    }
+
+    private fun composeId(node: AccessibilityNodeInfo): Int? {
+        if (COMPOSE_ID_KEY !in node.availableExtraData) return null
+        node.refreshWithExtraData(COMPOSE_ID_KEY, Bundle())
+        return node.extras.takeIf { it.containsKey(COMPOSE_ID_KEY) }?.getInt(COMPOSE_ID_KEY)
     }
 }

@@ -3,7 +3,7 @@ package io.github.chrisvobi.akoe.core
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 1
+internal const val PROTOCOL_VERSION = 2
 
 private const val BOUNDS_EDGES = 4
 
@@ -175,6 +175,7 @@ internal fun parseNode(json: JSONObject): FocusedNode {
         contentDescription = json.stringOrNull("contentDescription"),
         bounds = Bounds(left, top, right, bottom),
         windowId = json.getInt("windowId"),
+        composeId = json.intOrNull("composeId"),
     )
 }
 
@@ -184,3 +185,5 @@ private fun parseOutcome(outcome: String): GestureOutcome =
 
 // Why: optString turns JSON null into the string "null".
 private fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else getString(key)
+
+private fun JSONObject.intOrNull(key: String): Int? = if (isNull(key)) null else getInt(key)
