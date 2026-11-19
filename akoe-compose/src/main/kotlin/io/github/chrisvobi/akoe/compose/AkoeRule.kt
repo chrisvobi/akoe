@@ -29,8 +29,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         }
     }
 
-    /** Runs [block] against TalkBack, after the screen has gone quiet. */
-    fun session(block: AkoeSession.() -> Unit) = newSession().block()
+    /** Runs [block] against TalkBack, after the screen has gone quiet, and returns its result. */
+    fun <T> session(block: AkoeSession.() -> T): T = newSession().block()
 
     /**
      * Swipes TalkBack's "next" through the current window, from where focus is now, until it wraps or 100 swipes

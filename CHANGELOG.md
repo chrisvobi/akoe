@@ -25,6 +25,6 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `AkoeRule.walkScreen()` swipes TalkBack's "next" through the screen until it wraps (at most 100 swipes)
   and returns the `Walk`: every `Stop` (the focused node and what TalkBack said) and why the walk ended (`WalkEnd`).
 - `AkoeRule.session { }` drives TalkBack step by step with `navigateNext()`, `navigatePrevious()`,
-  `activate()`, `focusOnTag(tag)` and `currentFocus()`.
+  `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main
