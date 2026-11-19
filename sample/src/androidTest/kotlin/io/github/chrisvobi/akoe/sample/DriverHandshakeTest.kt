@@ -40,7 +40,7 @@ class DriverHandshakeTest {
         assertThrows(SecurityException::class.java) { status() }
 
         assertTrue(driverBroadcast("AUTHORIZE").contains("result=${Activity.RESULT_OK}"))
-        assertEquals(1, status().getInt("protocolVersion"))
+        assertEquals(2, status().getInt("protocolVersion"))
 
         driverBroadcast("REVOKE")
         assertThrows(SecurityException::class.java) { status() }

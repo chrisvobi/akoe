@@ -149,6 +149,15 @@ class RemoteDriverClientTest {
         assertNull(node.text)
         assertEquals(Bounds(21, 85, 251, 211), node.bounds)
         assertEquals(34742, node.identity)
+        assertNull(node.composeId)
+    }
+
+    @Test
+    fun focusedParsesTheComposeId() {
+        val node = fixture("focused.json").replace(""""windowId":983""", """"windowId":983,"composeId":57""")
+        reply("focused", json = node)
+
+        assertEquals(57, client.focused()!!.composeId)
     }
 
     @Test
@@ -267,10 +276,10 @@ class RemoteDriverClientTest {
 
     @Test
     fun requireProtocolRejectsAnotherVersion() {
-        reply("status", json = """{"protocolVersion":2,"lastSeq":0}""")
+        reply("status", json = """{"protocolVersion":1,"lastSeq":0}""")
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { client.requireProtocol() }
-        assertTrue(error.message, error.message!!.contains("protocol 2"))
+        assertTrue(error.message, error.message!!.contains("protocol 1"))
     }
 
     private fun event(seq: Int) = """{"seq":$seq,"time":0,"type":"windows-changed","packageName":null,"windowId":1}"""

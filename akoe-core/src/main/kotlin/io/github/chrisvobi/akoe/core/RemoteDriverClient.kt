@@ -3,7 +3,7 @@ package io.github.chrisvobi.akoe.core
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 1
+internal const val PROTOCOL_VERSION = 2
 
 private const val BOUNDS_EDGES = 4
 
@@ -175,6 +175,7 @@ internal fun parseNode(json: JSONObject): FocusedNode {
         contentDescription = json.stringOrNull("contentDescription"),
         bounds = Bounds(left, top, right, bottom),
         windowId = json.getInt("windowId"),
+        composeId = if (json.isNull("composeId")) null else json.getInt("composeId"),
     )
 }
 
