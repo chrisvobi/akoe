@@ -3,6 +3,8 @@ package io.github.chrisvobi.akoe.compose
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.junit4.android.ComposeNotIdleException
+import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.Stop
 
 internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider, private val appPackage: String) {
@@ -11,7 +13,11 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
     // Why: a row scrolled off-screen is disposed, so its nodes must be kept while TalkBack is on it.
     fun capture(stop: Stop) {
         val id = stop.composeIdInApp() ?: return
-        captured[stop] = unmergedNodes(id)
+        captured[stop] = try {
+            unmergedNodes(id)
+        } catch (e: ComposeNotIdleException) {
+            throw AkoeEnvironmentError("Compose did not go idle while Akoe recorded the TalkBack stop.", e)
+        }
     }
 
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean {
