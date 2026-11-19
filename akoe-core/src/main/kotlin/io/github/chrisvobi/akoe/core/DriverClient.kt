@@ -82,7 +82,8 @@ data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /**
  * An accessibility node as the driver saw it. [identity] is stable for the node within a session. [composeId] is
- * the Compose semantics node id, unique within the app process, or null for a node that Compose did not create.
+ * the Compose semantics node id, unique within the app process. It is read only for the focused node (a [Stop],
+ * `currentFocus`); it is null elsewhere, and for a node that Compose did not create.
  */
 // Why: the other fields mirror AccessibilityNodeInfo's getters of the same name.
 @Suppress("UndocumentedPublicProperty")
