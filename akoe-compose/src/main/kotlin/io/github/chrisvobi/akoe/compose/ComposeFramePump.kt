@@ -15,7 +15,7 @@ internal class ComposeFramePump(
 
     override fun pump() {
         val now = nowMs()
-        clock.advanceTimeBy((now - last).coerceIn(1, MAX_ADVANCE_MS))
+        clock.advanceTimeBy((now - last).coerceIn(1, MAX_ADVANCE_MS), ignoreFrameDuration = true)
         last = now
     }
 }

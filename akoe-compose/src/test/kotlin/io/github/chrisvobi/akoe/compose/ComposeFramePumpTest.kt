@@ -2,6 +2,7 @@ package io.github.chrisvobi.akoe.compose
 
 import androidx.compose.ui.test.MainTestClock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComposeFramePumpTest {
@@ -16,6 +17,7 @@ class ComposeFramePumpTest {
         override fun advanceTimeByFrame() = Unit
 
         override fun advanceTimeBy(milliseconds: Long, ignoreFrameDuration: Boolean) {
+            assertTrue(ignoreFrameDuration)
             advanced += milliseconds
         }
 
