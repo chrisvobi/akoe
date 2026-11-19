@@ -11,31 +11,30 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
     // Why: a row scrolled off-screen is disposed, so its nodes must be kept while TalkBack is on it.
     fun capture(stop: Stop) {
         val id = stop.composeIdInApp() ?: return
-        captured[stop] = nodesOf(id)
+        captured[stop] = unmergedNodes(id)
     }
 
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean {
         val id = stop.composeIdInApp() ?: return false
-        val nodes = nodesOf(id).ifEmpty { captured[stop].orEmpty() }
+        val live = compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false)
+        val nodes = if (live.isEmpty()) captured[stop].orEmpty() else live + unmergedNodes(id)
         return nodes.any(matcher::matches)
     }
 
     // Why: compose ids are unique per process only, so another app's node can share an id with one of ours.
     private fun Stop.composeIdInApp(): Int? = node.composeId?.takeIf { node.packageName == appPackage }
 
-    private fun nodesOf(id: Int): List<SemanticsNode> {
-        val merged = compose.onAllNodes(SemanticsMatcher("compose id $id") { it.id == id })
-        val children = compose.onAllNodes(
-            SemanticsMatcher("merged into compose id $id") { it.id != id && it.mergingAncestor()?.id == id },
-            useUnmergedTree = true,
-        )
-        return merged.fetchSemanticsNodes(atLeastOneRootRequired = false) +
-            children.fetchSemanticsNodes(atLeastOneRootRequired = false)
+    private fun unmergedNodes(id: Int): List<SemanticsNode> {
+        val query = compose.onAllNodes(hasId(id), useUnmergedTree = true)
+        val nodes = query.fetchSemanticsNodes(atLeastOneRootRequired = false)
+        return nodes + nodes.filter { it.config.isMergingSemanticsOfDescendants }.flatMap { it.mergedChildren() }
     }
 }
 
-private fun SemanticsNode.mergingAncestor(): SemanticsNode? = if (config.isMergingSemanticsOfDescendants) {
-    this
+private fun hasId(id: Int) = SemanticsMatcher("compose id $id") { it.id == id }
+
+private fun SemanticsNode.mergedChildren(): List<SemanticsNode> = if (config.isClearingSemantics) {
+    emptyList()
 } else {
-    parent?.takeUnless { it.config.isClearingSemantics }?.mergingAncestor()
+    children.filterNot { it.config.isMergingSemanticsOfDescendants }.flatMap { listOf(it) + it.mergedChildren() }
 }

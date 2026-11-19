@@ -101,7 +101,8 @@ internal class DriverService :
         return outcome.get()
     }
 
-    override fun focused(): Map<String, Any?>? = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let(::snapshot)
+    override fun focused(): Map<String, Any?>? =
+        findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { snapshot(it) + ("composeId" to composeId(it)) }
 
     override fun focusByTestTag(tag: String): Map<String, Any?>? {
         val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } } ?: return null
@@ -129,7 +130,6 @@ internal class DriverService :
             "contentDescription" to node.contentDescription?.toString(),
             "bounds" to listOf(bounds.left, bounds.top, bounds.right, bounds.bottom),
             "windowId" to node.windowId,
-            "composeId" to composeId(node),
         )
     }
 
