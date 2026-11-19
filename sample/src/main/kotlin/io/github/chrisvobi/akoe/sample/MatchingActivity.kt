@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 
@@ -41,6 +43,9 @@ class MatchingActivity : ComponentActivity() {
                         Text("Mathematician", Modifier.testTag("card-subtitle"))
                     }
                     Text("Plain text")
+                    Row(Modifier.clickable {}.clearAndSetSemantics { contentDescription = "Cleared card" }) {
+                        Text("Hidden")
+                    }
                     Button(onClick = { dialogOpen = true }, modifier = Modifier.testTag("open-dialog")) {
                         Text("Open dialog")
                     }

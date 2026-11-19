@@ -2,6 +2,7 @@ package io.github.chrisvobi.akoe.sample
 
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -43,6 +44,14 @@ class NodeMatchingTest {
 
         assertEquals(card, walk.onlyStop(hasTestTag("card-subtitle")))
         assertTrue(card.speech.toString(), card.speech.any { "Ada Lovelace" in it })
+    }
+
+    @Test
+    fun doesNotMatchAChildWhoseSemanticsTheParentClears() {
+        val walk = akoe.walkScreen()
+
+        walk.onlyStop(hasContentDescription("Cleared card"))
+        assertTrue(walk.stops.none { akoe.matches(it, hasText("Hidden")) })
     }
 
     @Test
