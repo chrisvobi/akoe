@@ -20,6 +20,7 @@ kotlin {
     compilerOptions {
         apiVersion.set(KotlinVersion.KOTLIN_2_1)
         languageVersion.set(KotlinVersion.KOTLIN_2_1)
+        optIn.add("io.github.chrisvobi.akoe.core.InternalAkoeApi")
     }
 }
 
@@ -28,6 +29,7 @@ detekt {
 }
 
 dependencies {
+    api(project(":akoe-core"))
     api(libs.compose.ui.test.junit4)
     implementation(libs.espresso.core)
     testImplementation(libs.junit)

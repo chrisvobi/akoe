@@ -78,13 +78,11 @@ data class GestureResult(val outcome: GestureOutcome, val startSeq: Long, val en
 /** A rectangle in screen pixels, like `android.graphics.Rect`. */
 // Why: the edges explain themselves.
 @Suppress("UndocumentedPublicProperty")
-@InternalAkoeApi
 data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /** An accessibility node as the driver saw it. [identity] is stable for the node within a session. */
 // Why: the other fields mirror AccessibilityNodeInfo's getters of the same name.
 @Suppress("UndocumentedPublicProperty")
-@InternalAkoeApi
 data class FocusedNode(
     val identity: Int,
     val viewId: String?,

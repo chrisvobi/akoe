@@ -1,7 +1,6 @@
 package io.github.chrisvobi.akoe.core
 
 /** Why a walk stopped. */
-@InternalAkoeApi
 enum class WalkEnd {
     /**
      * TalkBack paused at the end of the window, then wrapped to the start or, as its first move after the
@@ -38,7 +37,6 @@ enum class WalkEnd {
  * window's reading order; otherwise they are in the order visited. With [WalkEnd.OTHER_WINDOW], [exit] is the
  * stop in the other window, e.g. to tell the keyboard from a system dialog.
  */
-@InternalAkoeApi
 data class Walk(val stops: List<Stop>, val end: WalkEnd, val exit: Stop? = null)
 
 internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
