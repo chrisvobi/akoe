@@ -38,10 +38,17 @@ class AkoeSession internal constructor(
     private val pump: FramePump,
     private val appPackage: String,
     private val clock: Clock,
+    private val onStop: (Stop) -> Unit,
 ) {
+    /** [onStop] sees every step's stop as soon as TalkBack has settled on it. */
     @InternalAkoeApi
-    constructor(driver: DriverClient, config: AkoeConfig, pump: FramePump, appPackage: String) :
-        this(driver, config, pump, appPackage, MonotonicClock)
+    constructor(
+        driver: DriverClient,
+        config: AkoeConfig,
+        pump: FramePump,
+        appPackage: String,
+        onStop: (Stop) -> Unit = {},
+    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop)
 
     private val steps = mutableListOf<TimelineStep>()
 
@@ -65,7 +72,7 @@ class AkoeSession internal constructor(
      */
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
-        val start = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
+        val start = driver.focused()?.let { Stop(it, emptyList()).also(onStop) } ?: warmUp()
         requireInApp(start.node)
         return walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
     }
@@ -139,7 +146,10 @@ class AkoeSession internal constructor(
             stop = result.focused?.let { Stop(it, result.speech) },
             timedOut = result.timedOut,
             events = result.events,
-        ).also(steps::add)
+        ).also { step ->
+            steps.add(step)
+            step.stop?.let(onStop)
+        }
     }
 }
 
