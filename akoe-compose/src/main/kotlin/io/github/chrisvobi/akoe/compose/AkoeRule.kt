@@ -33,8 +33,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     fun session(block: AkoeSession.() -> Unit) = newSession().block()
 
     /**
-     * Swipes TalkBack's "next" through the current window, from where focus is now, until it wraps. A walk that
-     * starts mid-list misses the rows above its start.
+     * Swipes TalkBack's "next" through the current window, from where focus is now, until it wraps or 100 swipes
+     * have been made; check [Walk.end] for why it stopped. A walk that starts mid-list misses the rows above its start.
      */
     fun walkScreen(): Walk = newSession().walkWindow()
 

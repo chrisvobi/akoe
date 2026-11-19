@@ -22,8 +22,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule with it and declare only
   `AkoeRule` as the `@get:Rule`. While Akoe waits for TalkBack it advances the Compose test clock, so
   lists TalkBack scrolls keep animating.
-- `AkoeRule.walkScreen()` swipes TalkBack's "next" through the screen until it wraps and returns the
-  `Walk`: every `Stop` (the focused node and what TalkBack said) and why the walk ended (`WalkEnd`).
+- `AkoeRule.walkScreen()` swipes TalkBack's "next" through the screen until it wraps (at most 100 swipes)
+  and returns the `Walk`: every `Stop` (the focused node and what TalkBack said) and why the walk ended (`WalkEnd`).
 - `AkoeRule.session { }` drives TalkBack step by step with `navigateNext()`, `navigatePrevious()`,
   `activate()`, `focusOnTag(tag)` and `currentFocus()`.
 
