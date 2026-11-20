@@ -16,7 +16,7 @@ class ScreenWalk internal constructor(
     private val matches: (Stop, SemanticsMatcher) -> Boolean,
     private val exists: (SemanticsMatcher) -> Boolean,
 ) {
-    /** Every stop TalkBack visited, from the top of the window; see [Walk.stops]. */
+    /** Every stop TalkBack visited, from the top of the window when the walk is complete; see [Walk.stops]. */
     val stops: List<Stop> get() = walk.stops
 
     /** Why the walk stopped. */
@@ -41,6 +41,7 @@ class ScreenWalk internal constructor(
 
     /** Fails unless TalkBack reached nodes matching [matchers] in this order; other stops may come between them. */
     fun assertOrder(vararg matchers: SemanticsMatcher): ScreenWalk = apply {
+        require(matchers.size >= 2) { "assertOrder needs at least two matchers, got ${matchers.size}" }
         requireComplete("assertOrder")
         val at = matchers.map { matcher -> stops.indexOf(stopFor(matcher)) }
         if (at.zipWithNext().any { (before, after) -> before >= after }) {
@@ -52,7 +53,7 @@ class ScreenWalk internal constructor(
     /** Fails unless the walk has exactly one stop per text, each saying its text as one utterance. */
     fun assertStopsSpeak(vararg texts: String): ScreenWalk = apply {
         if (stops.size != texts.size || stops.zip(texts).any { (stop, text) -> text !in stop.speech }) {
-            fail("Expected the walk to have ${texts.size} stops saying ${texts.toList()}.")
+            fail("Expected the walk's stops to say ${texts.toList()}, one text per stop.")
         }
     }
 
@@ -76,6 +77,7 @@ class ScreenWalk internal constructor(
 
 /** Fails unless TalkBack said [utterances] at this stop, in this order; it may have said more around them. */
 fun Stop.assertSpeech(vararg utterances: String): Stop = apply {
+    require(utterances.isNotEmpty()) { "assertSpeech needs at least one utterance" }
     val said = speech.iterator()
     if (!utterances.all { expected -> said.asSequence().any { it == expected } }) {
         throw AkoeAssertionError("Expected TalkBack to say ${utterances.toList()} in this order, it said $speech.")

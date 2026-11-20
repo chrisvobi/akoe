@@ -92,7 +92,9 @@ class ScreenWalkTest {
             assertFailure("assertSkips needs a walk of the whole window, but this one ended $end.") {
                 walk.assertSkips(tag("icon"))
             }
-            assertFailure("assertOrder needs a walk of the whole window") { walk.assertOrder(tag("back")) }
+            assertFailure("assertOrder needs a walk of the whole window") {
+                walk.assertOrder(tag("back"), tag("title"))
+            }
         }
     }
 
@@ -119,8 +121,8 @@ class ScreenWalkTest {
     fun assertStopsSpeakFailsOnAnExtraStopOrADifferentText() {
         val walk = walkOf(back, title)
 
-        assertFailure("Expected the walk to have 1 stops saying [Back].") { walk.assertStopsSpeak("Back") }
-        assertFailure("Expected the walk to have 2 stops saying") { walk.assertStopsSpeak("Back", "Basket") }
+        assertFailure("Expected the walk's stops to say [Back], one text per stop.") { walk.assertStopsSpeak("Back") }
+        assertFailure("Expected the walk's stops to say [Back, Basket]") { walk.assertStopsSpeak("Back", "Basket") }
     }
 
     @Test
