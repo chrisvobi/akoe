@@ -172,10 +172,10 @@ class WalkTest {
     }
 
     @Test
-    fun rewindThatStopsButKeepsSpeakingMissedTheTop() {
-        val stuck = Navigation(moved = false, stop(2, "Out of list"))
+    fun rewindTakesAPauseWithALateHintAsTheTop() {
+        val pause = Navigation(moved = false, stop(1, "Double-tap to activate"))
 
-        assertEquals(stop(2, "Two") to WalkEnd.STUCK, rewindFrom(3, to(2, "Two"), stuck))
+        assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), pause))
     }
 
     @Test

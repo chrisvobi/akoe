@@ -17,7 +17,7 @@ enum class WalkEnd {
      */
     LOOP,
 
-    /** Two gestures in a row left focus where it was, or TalkBack stopped short of the top but kept speaking. */
+    /** Two gestures in a row left focus where it was. */
     STUCK,
 
     /** The walk used all its steps before reaching the top or coming back to the start. */
@@ -79,8 +79,8 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewi
         result = when {
             stop == null -> Rewind(null, null)
 
-            !back.moved && stop.node.identity == top.node.identity ->
-                Rewind(top, if (stop.speech.isEmpty()) null else WalkEnd.STUCK)
+            // Why: a late hint from the previous stop can land in the edge pause, so its speech is no signal.
+            !back.moved && stop.node.identity == top.node.identity -> Rewind(top, null)
 
             !seen.add(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
 
