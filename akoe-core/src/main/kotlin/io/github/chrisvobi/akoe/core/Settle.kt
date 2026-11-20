@@ -112,10 +112,8 @@ internal fun DriverClient.settledFocus(
     waitUntil(config.stepTimeoutMs, clock) {
         val now = clock.nowMs()
         val latest = focused()
-        if (latest?.identity != node?.identity) {
-            node = latest
-            since = now
-        }
+        if (latest?.identity != node?.identity) since = now
+        node = latest
         (node != null && now - since >= config.quietMs).also { if (!it) pump.pump() }
     }
     return node.also { requireInApp(it, appPackage) }
