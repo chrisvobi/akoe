@@ -203,7 +203,7 @@ class AkoeSessionTest {
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(node(1), node(2), node(3), node(4)), walk.stops.map { it.node })
         assertEquals(listOf("Item 1"), walk.stops.first().speech)
-        assertEquals(listOf("swipe-right") + List(4) { "swipe-left" } + List(5) { "swipe-right" }, gestures())
+        assertEquals(List(3) { "swipe-left" } + List(5) { "swipe-right" }, gestures())
     }
 
     @Test
@@ -225,9 +225,32 @@ class AkoeSessionTest {
         session.walkWindow()
 
         assertEquals(
-            listOf(node(2), node(1), node(1), node(2), node(2), node(1)),
+            listOf(node(1), node(2), node(1), node(2), node(2), node(1)),
             observed.map { it.node },
         )
+    }
+
+    @Test
+    fun walkWindowAtTheTopStepsOffAndBackToHearTheFirstStop() {
+        screen(node(1), node(2), node(3))
+        driver.focused = node(1)
+
+        val walk = session.walkWindow()
+
+        assertEquals(listOf("Item 1"), walk.stops.first().speech)
+        assertEquals(listOf("swipe-left", "swipe-right", "swipe-left"), gestures().take(3))
+    }
+
+    @Test
+    fun walkWindowAfterAnEdgePauseAtTheBottomStillStartsAtTheTop() {
+        screen(node(1), node(2), node(3))
+        driver.focused = node(3)
+        session.navigateNext()
+
+        val walk = session.walkWindow()
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(node(1), node(2), node(3)), walk.stops.map { it.node })
     }
 
     @Test
