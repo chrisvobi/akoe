@@ -177,6 +177,20 @@ class WalkTest {
     }
 
     @Test
+    fun rewindThatLeavesTheWindowReportsTheExit() {
+        val behind = stop(9, "Delete", windowId = 2)
+        val rewound = rewind(
+            stop(3, "Start"),
+            100,
+            listOf(to(2, "Two"), Navigation(moved = true, behind)).iterator()::next,
+        )
+
+        assertEquals(stop(2, "Two"), rewound.top)
+        assertEquals(WalkEnd.OTHER_WINDOW, rewound.missed)
+        assertEquals(behind, rewound.exit)
+    }
+
+    @Test
     fun rewindTakesAPauseWithALateHintAsTheTop() {
         val pause = Navigation(moved = false, stop(1, "Double-tap to activate"))
 

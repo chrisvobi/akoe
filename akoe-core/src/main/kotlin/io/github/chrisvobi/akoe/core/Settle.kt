@@ -116,7 +116,8 @@ internal fun DriverClient.settledFocus(
         if (latest?.identity != node?.identity) since = now
         node = latest
         // Why: right after a window closes, a Compose node can be focused before its id is readable.
-        val readable = latest != null && !(latest.isCompose && latest.composeId == null)
+        val readable = latest != null &&
+            (latest.packageName != appPackage || !latest.isCompose || latest.composeId != null)
         (readable && now - since >= config.quietMs).also { if (!it) pump.pump() }
     }
     return node.also { requireInApp(it, appPackage) }

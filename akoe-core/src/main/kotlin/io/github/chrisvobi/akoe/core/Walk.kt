@@ -65,7 +65,7 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
 }
 
-internal class Rewind(val top: Stop?, val missed: WalkEnd?)
+internal class Rewind(val top: Stop?, val missed: WalkEnd?, val exit: Stop? = null)
 
 // Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
 internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewind {
@@ -79,6 +79,8 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewi
         val stop = back.stop
         result = when {
             stop == null -> Rewind(null, WalkEnd.FOCUS_LOST)
+
+            stop.node.windowId != from.node.windowId -> Rewind(top, WalkEnd.OTHER_WINDOW, stop)
 
             // Why: a late hint from the previous stop can land in the edge pause, so its speech is no signal.
             !back.moved && stop.node.identity == top.node.identity -> Rewind(top, null)

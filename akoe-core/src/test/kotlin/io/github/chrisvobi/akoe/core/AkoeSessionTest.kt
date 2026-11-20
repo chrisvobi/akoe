@@ -354,6 +354,18 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun walkWindowThatRewindsOutOfTheWindowEndsThere() {
+        driver.focused = node(1)
+        focusOnGestures(node(9, windowId = 2))
+
+        val walk = session.walkWindow()
+
+        assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
+        assertEquals(node(9, windowId = 2), walk.exit?.node)
+        assertEquals(listOf("swipe-left"), gestures())
+    }
+
+    @Test
     fun navigateToSwipesUntilThePredicateHolds() {
         driver.focused = node(1)
         screen(node(1), node(2), node(3))

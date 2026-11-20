@@ -71,15 +71,22 @@ class AkoeSession internal constructor(
      * Swipes "previous" back to the top of the focused window, then "next" until TalkBack wraps, at most [maxSteps]
      * swipes each way plus a few to find and hear the first stop. If it cannot get back to the top, the walk ends
      * [WalkEnd.MAX_STEPS], [WalkEnd.LOOP] or [WalkEnd.FOCUS_LOST] even if it wrapped. With nothing focused, the first
-     * swipe that focuses something starts it. Moving into the keyboard or another window of the app ends the walk
-     * ([WalkEnd.OTHER_WINDOW]); a start or an exit in system UI or another app is an environment error.
+     * swipe that focuses something starts it. Moving into the keyboard or another window of the app, either way, ends
+     * the walk ([WalkEnd.OTHER_WINDOW]); a start or an exit in system UI or another app is an environment error.
      */
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
         val from = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
         requireInApp(from.node, appPackage)
+        val requireExitInApp = { exit: Stop ->
+            if (exit.node.packageName !in keyboards()) requireInApp(exit.node, appPackage)
+        }
         val rewound = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) }
+        rewound.exit?.let { exit ->
+            requireExitInApp(exit)
+            return Walk(listOf(rewound.top ?: from), WalkEnd.OTHER_WINDOW, exit)
+        }
         val top = rewound.top ?: warmUp()
         // Why: a top that was focused before the walk has not been spoken; step off it and back to hear it.
         val start = top.takeIf { it.speech.isNotEmpty() }
@@ -89,8 +96,7 @@ class AkoeSession internal constructor(
             } ?: warmUp()
         requireInApp(start.node, appPackage)
         val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
-        val exit = walk.exit?.node
-        if (exit != null && exit.packageName !in keyboards()) requireInApp(exit, appPackage)
+        walk.exit?.let(requireExitInApp)
         val complete = walk.end == WalkEnd.EDGE_THEN_WRAP || walk.end == WalkEnd.WRAP
         return rewound.missed?.takeIf { complete }?.let { walk.copy(end = it) } ?: walk
     }
