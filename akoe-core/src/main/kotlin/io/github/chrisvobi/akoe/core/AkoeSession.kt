@@ -71,7 +71,8 @@ class AkoeSession internal constructor(
 
     /**
      * Swipes "previous" back to the top of the focused window, then "next" until TalkBack wraps, at most [maxSteps]
-     * swipes each way. With nothing focused, the first swipe that focuses something starts it. Moving into the
+     * swipes each way plus a few to find and hear the first stop. With nothing focused, the first swipe that
+     * focuses something starts it. Moving into the
      * keyboard or another window of the app ends the walk ([WalkEnd.OTHER_WINDOW]); a start or an exit in system
      * UI or another app is an environment error.
      */
@@ -125,7 +126,7 @@ class AkoeSession internal constructor(
     }
 
     private fun requireInApp(node: FocusedNode?) {
-        if (node?.packageName != null && node.packageName != appPackage) {
+        if (node != null && node.packageName != appPackage) {
             throw AkoeEnvironmentError(
                 "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
                     "$node. A system dialog or another app is covering the screen.",

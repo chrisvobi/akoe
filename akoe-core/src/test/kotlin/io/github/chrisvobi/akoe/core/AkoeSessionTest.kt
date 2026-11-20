@@ -254,6 +254,30 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun walkWindowStartsOverWhenTheRewindLosesFocus() {
+        screen(node(1), node(2))
+        val onScreen = driver.onGesture
+        driver.onGesture = { fake ->
+            fake.focused = null
+            fake.onGesture = onScreen
+        }
+        driver.focused = node(2)
+
+        val walk = session.walkWindow()
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
+    }
+
+    @Test
+    fun walkWindowLeavingForAWindowWithNoPackageIsAnEnvironmentError() {
+        screen(node(1), node(2), FocusedNode(9, null, null, null, null, null, Bounds(0, 0, 1, 1), windowId = 2))
+        driver.focused = node(1)
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+    }
+
+    @Test
     fun walkWindowGivesUpAfterThreeSwipesThatFocusNothing() {
         val error = assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
 
