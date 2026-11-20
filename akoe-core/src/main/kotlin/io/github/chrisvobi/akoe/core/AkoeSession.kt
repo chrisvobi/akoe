@@ -72,9 +72,8 @@ class AkoeSession internal constructor(
     /**
      * Swipes "previous" back to the top of the focused window, then "next" until TalkBack wraps, at most [maxSteps]
      * swipes each way plus a few to find and hear the first stop. With nothing focused, the first swipe that
-     * focuses something starts it. Moving into the
-     * keyboard or another window of the app ends the walk ([WalkEnd.OTHER_WINDOW]); a start or an exit in system
-     * UI or another app is an environment error.
+     * focuses something starts it. Moving into the keyboard or another window of the app ends the walk
+     * ([WalkEnd.OTHER_WINDOW]); a start or an exit in system UI or another app is an environment error.
      */
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {

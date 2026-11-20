@@ -38,8 +38,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
 
     /**
      * Swipes TalkBack's "previous" back to the top of the focused window, then "next" through it until TalkBack
-     * wraps, at most [maxSteps] swipes each way; check [ScreenWalk.end] for why it stopped. Focus that moves into
-     * system UI or another app is an `AkoeEnvironmentError`.
+     * wraps, at most [maxSteps] swipes each way plus a few to find and hear the first stop; check [ScreenWalk.end]
+     * for why it stopped. Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
      */
     fun walkScreen(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): ScreenWalk =
         ScreenWalk(newSession().walkWindow(maxSteps), stopNodes::matches, stopNodes::exists)
