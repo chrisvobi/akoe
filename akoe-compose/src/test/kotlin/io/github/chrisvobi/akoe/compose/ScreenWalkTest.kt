@@ -25,12 +25,16 @@ class ScreenWalkTest {
 
     private fun tag(tag: String) = SemanticsMatcher(tag) { false }
 
-    private fun walkOf(vararg stops: Stop, end: WalkEnd = WalkEnd.EDGE_THEN_WRAP, onScreen: Set<String> = setOf()) =
-        ScreenWalk(
-            Walk(stops.toList(), end),
-            matches = { stop, matcher -> stop.node.viewId == matcher.description },
-            exists = { it.description in onScreen + stops.map { stop -> stop.node.viewId } },
-        )
+    private fun walkOf(
+        vararg stops: Stop,
+        end: WalkEnd = WalkEnd.EDGE_THEN_WRAP,
+        onScreen: Set<String> = setOf(),
+        exit: Stop? = null,
+    ) = ScreenWalk(
+        Walk(stops.toList(), end, exit),
+        matches = { stop, matcher -> stop.node.viewId == matcher.description },
+        exists = { it.description in onScreen + stops.map { stop -> stop.node.viewId } },
+    )
 
     private fun failure(assertion: () -> Unit): String =
         assertThrows(AkoeAssertionError::class.java, assertion).message!!
@@ -48,6 +52,7 @@ class ScreenWalkTest {
             .assertSkips(tag("icon"))
             .assertOrder(tag("back"), tag("search"))
             .assertStopsSpeak("Back", "Cart", "Search")
+            .assertStaysInWindow()
     }
 
     @Test
@@ -99,6 +104,7 @@ class ScreenWalkTest {
             assertFailure("assertStopsSpeak needs a walk of the whole window") {
                 walk.assertStopsSpeak("Back", "Cart")
             }
+            assertFailure("assertStaysInWindow needs a walk of the whole window") { walk.assertStaysInWindow() }
         }
     }
 
@@ -110,10 +116,23 @@ class ScreenWalkTest {
             { walk.assertSkips(tag("icon")) },
             { walk.assertOrder(tag("back"), tag("title")) },
             { walk.assertStopsSpeak("Back", "Cart") },
+            { walk.assertStaysInWindow() },
         ).forEach { assertion ->
             val message = assertThrows(AkoeEnvironmentError::class.java) { assertion() }.message!!
             assertTrue(message, message.contains("raise walkScreen's maxSteps."))
         }
+    }
+
+    @Test
+    fun assertStaysInWindowNamesTheStopInTheOtherWindow() {
+        val behind = Stop(
+            FocusedNode(7, null, "app", "android.view.View", "Delete", null, Bounds(0, 0, 1, 1), 1),
+            listOf("Delete"),
+        )
+
+        assertFailure(
+            "Expected TalkBack to stay in the window, it moved to another window: text \"Delete\", saying [Delete].",
+        ) { walkOf(back, title, end = WalkEnd.OTHER_WINDOW, exit = behind).assertStaysInWindow() }
     }
 
     @Test

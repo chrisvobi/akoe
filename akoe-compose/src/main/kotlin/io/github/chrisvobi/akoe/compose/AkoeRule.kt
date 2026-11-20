@@ -7,6 +7,7 @@ import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Stop
+import io.github.chrisvobi.akoe.core.settledFocus
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -33,15 +34,14 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     }
 
     /** Runs [block] against TalkBack, after the screen has gone quiet, and returns its result. */
-    fun <T> session(block: AkoeSession.() -> T): T = newSession().block()
+    fun <T> session(block: ScreenSession.() -> T): T = newSession().block()
 
     /**
      * Swipes TalkBack's "previous" back to the top of the focused window, then "next" through it until TalkBack
      * wraps, at most [maxSteps] (100 by default) swipes each way plus a few to find and hear the first stop; check
      * [ScreenWalk.end] for why it stopped. Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
      */
-    fun walkScreen(maxSteps: Int = 100): ScreenWalk =
-        ScreenWalk(newSession().walkWindow(maxSteps), stopNodes::matches, stopNodes::exists)
+    fun walkScreen(maxSteps: Int = 100): ScreenWalk = newSession().walkWindow(maxSteps)
 
     /**
      * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
@@ -51,9 +51,13 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
      */
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean = stopNodes.matches(stop, matcher)
 
-    private fun newSession(): AkoeSession {
+    private fun newSession(): ScreenSession {
+        val driver = AkoeDevice.driver
         val pump = ComposeFramePump(compose.mainClock)
-        AkoeDevice.driver.waitForQuiet(config, pump)
-        return AkoeSession(AkoeDevice.driver, config, pump, appPackage, stopNodes::capture)
+        driver.waitForQuiet(config, pump)
+        val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture)
+        return ScreenSession(session, stopNodes::matches, stopNodes::exists) {
+            driver.settledFocus(config, pump, appPackage)
+        }
     }
 }
