@@ -168,7 +168,12 @@ class WalkTest {
 
     @Test
     fun rewindThatRevisitsAStopMissedTheTop() {
-        assertEquals(stop(2, "Two") to WalkEnd.LOOP, rewindFrom(2, to(1), to(5), to(2, "Two")))
+        assertEquals(stop(1, "One") to WalkEnd.LOOP, rewindFrom(2, to(1), to(5), to(2), to(1, "One")))
+    }
+
+    @Test
+    fun rewindThatWrapsFromAPausedTopClimbsBackToIt() {
+        assertEquals(stop(1, "One") to null, rewindFrom(1, to(3), to(2), to(1, "One"), pauseAt(1)))
     }
 
     @Test

@@ -254,6 +254,18 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun walkWindowAfterAnEdgePauseAtTheTopStillCoversTheWindow() {
+        screen(node(1), node(2), node(3))
+        driver.focused = node(1)
+        session.navigatePrevious()
+
+        val walk = session.walkWindow()
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(node(1), node(2), node(3)), walk.stops.map { it.node })
+    }
+
+    @Test
     fun walkWindowStartsOverWhenTheRewindLosesFocus() {
         screen(node(1), node(2))
         val onScreen = driver.onGesture

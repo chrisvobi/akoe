@@ -69,7 +69,8 @@ internal class Rewind(val top: Stop?, val missed: WalkEnd?)
 
 // Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
 internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewind {
-    val seen = mutableSetOf(from.node.identity)
+    // Why: a leftover edge pause at the top makes the first "previous" wrap, so the rewind climbs back to its start.
+    val seen = mutableSetOf<Int>()
     var top = from
     var result: Rewind? = null
     var steps = 0
