@@ -27,9 +27,7 @@ data class TimelineStep(
 
 private const val WARM_UP_SWIPES = 3
 
-/** How many swipes a walk makes at most, unless told otherwise. */
-@InternalAkoeApi
-const val DEFAULT_MAX_WALK_STEPS = 100
+private const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with

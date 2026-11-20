@@ -6,7 +6,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.AkoeSession
-import io.github.chrisvobi.akoe.core.DEFAULT_MAX_WALK_STEPS
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
@@ -38,10 +37,10 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
 
     /**
      * Swipes TalkBack's "previous" back to the top of the focused window, then "next" through it until TalkBack
-     * wraps, at most [maxSteps] swipes each way plus a few to find and hear the first stop; check [ScreenWalk.end]
-     * for why it stopped. Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
+     * wraps, at most [maxSteps] (100 by default) swipes each way plus a few to find and hear the first stop; check
+     * [ScreenWalk.end] for why it stopped. Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
      */
-    fun walkScreen(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): ScreenWalk =
+    fun walkScreen(maxSteps: Int = 100): ScreenWalk =
         ScreenWalk(newSession().walkWindow(maxSteps), stopNodes::matches, stopNodes::exists)
 
     /**
