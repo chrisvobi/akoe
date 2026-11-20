@@ -22,8 +22,12 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule with it and declare only
   `AkoeRule` as the `@get:Rule`. While Akoe waits for TalkBack it advances the Compose test clock, so
   lists TalkBack scrolls keep animating.
-- `AkoeRule.walkScreen()` swipes TalkBack's "next" through the screen until it wraps (at most 100 swipes)
-  and returns the `Walk`: every `Stop` (the focused node and what TalkBack said) and why the walk ended (`WalkEnd`).
+- `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
+  through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
+  why the walk ended (`WalkEnd`). Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
+- `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
+  `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
+  `assertSkips` and `assertOrder` fail on a walk that did not cover the whole screen.
 - `AkoeRule.session { }` drives TalkBack step by step with `navigateNext()`, `navigatePrevious()`,
   `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
 - `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a

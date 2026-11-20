@@ -1,0 +1,139 @@
+package io.github.chrisvobi.akoe.compose
+
+import androidx.compose.ui.test.SemanticsMatcher
+import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import io.github.chrisvobi.akoe.core.Bounds
+import io.github.chrisvobi.akoe.core.FocusedNode
+import io.github.chrisvobi.akoe.core.Stop
+import io.github.chrisvobi.akoe.core.Walk
+import io.github.chrisvobi.akoe.core.WalkEnd
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScreenWalkTest {
+
+    private fun stop(tag: String, vararg speech: String) =
+        Stop(FocusedNode(tag.hashCode(), tag, "app", null, null, null, Bounds(0, 0, 1, 1), 0), speech.toList())
+
+    private val back = stop("back", "Back", "Button")
+    private val title = stop("title", "Cart")
+    private val search = stop("search", "Search", "Button", "Double-tap to activate")
+
+    private fun tag(tag: String) = SemanticsMatcher(tag) { false }
+
+    private fun walkOf(vararg stops: Stop, end: WalkEnd = WalkEnd.EDGE_THEN_WRAP, onScreen: Set<String> = setOf()) =
+        ScreenWalk(
+            Walk(stops.toList(), end),
+            matches = { stop, matcher -> stop.node.viewId == matcher.description },
+            exists = { it.description in onScreen + stops.map { stop -> stop.node.viewId } },
+        )
+
+    private fun failure(assertion: () -> Unit): String =
+        assertThrows(AkoeAssertionError::class.java, assertion).message!!
+
+    private fun assertFailure(prefix: String, assertion: () -> Unit) {
+        val message = failure(assertion)
+        assertTrue(message, message.startsWith(prefix))
+    }
+
+    @Test
+    fun assertionsChainOnAWalkThatPasses() {
+        val walk = walkOf(back, title, search, onScreen = setOf("icon"))
+
+        walk.assertReaches(tag("search"))
+            .assertSkips(tag("icon"))
+            .assertOrder(tag("back"), tag("search"))
+            .assertStopsSpeak("Back", "Cart", "Search")
+    }
+
+    @Test
+    fun assertReachesFailsWithTheWalkInTheMessage() {
+        val message = failure { walkOf(back, title).assertReaches(tag("search")) }
+
+        assertEquals(
+            "TalkBack never stopped at search.\nThe walk ended EDGE_THEN_WRAP after 2 stops:\n" +
+                "  1. [Back, Button]\n  2. [Cart]",
+            message,
+        )
+    }
+
+    @Test
+    fun assertReachesOnAnIncompleteWalkSaysSo() {
+        assertFailure("TalkBack never stopped at search. The walk did not cover the whole window.") {
+            walkOf(back, end = WalkEnd.LOOP).assertReaches(tag("search"))
+        }
+    }
+
+    @Test
+    fun assertReachesPassesOnAnIncompleteWalkThatReachedTheNode() {
+        walkOf(back, title, end = WalkEnd.STUCK).assertReaches(tag("title"))
+    }
+
+    @Test
+    fun assertSkipsFailsWhenTalkBackStoppedThere() {
+        assertFailure("TalkBack stopped at title (stop 2), expected it to skip it.") {
+            walkOf(back, title).assertSkips(tag("title"))
+        }
+    }
+
+    @Test
+    fun assertSkipsFailsWhenNoNodeMatches() {
+        assertFailure("No node matches icon now") { walkOf(back).assertSkips(tag("icon")) }
+    }
+
+    @Test
+    fun assertSkipsAndAssertOrderFailOnEveryIncompleteEnd() {
+        (WalkEnd.entries - WalkEnd.EDGE_THEN_WRAP - WalkEnd.WRAP).forEach { end ->
+            val walk = walkOf(back, title, end = end, onScreen = setOf("icon"))
+
+            assertFailure("assertSkips needs a walk of the whole window, but this one ended $end.") {
+                walk.assertSkips(tag("icon"))
+            }
+            assertFailure("assertOrder needs a walk of the whole window") { walk.assertOrder(tag("back")) }
+        }
+    }
+
+    @Test
+    fun assertSkipsPassesOnAWrapWithoutAnEdgePause() {
+        walkOf(back, end = WalkEnd.WRAP, onScreen = setOf("icon")).assertSkips(tag("icon"))
+    }
+
+    @Test
+    fun assertOrderFailsWhenTheNodesComeInAnotherOrder() {
+        assertFailure("Expected TalkBack to reach search, back in this order, it reached them at stops [3, 1].") {
+            walkOf(back, title, search).assertOrder(tag("search"), tag("back"))
+        }
+    }
+
+    @Test
+    fun assertOrderFailsWhenANodeWasNotReached() {
+        assertFailure("TalkBack never stopped at search.") {
+            walkOf(back, title).assertOrder(tag("back"), tag("search"))
+        }
+    }
+
+    @Test
+    fun assertStopsSpeakFailsOnAnExtraStopOrADifferentText() {
+        assertFailure("Expected 1 stops saying [Back].") { walkOf(back, title).assertStopsSpeak("Back") }
+        assertFailure("Expected 2 stops saying") { walkOf(back, title).assertStopsSpeak("Back", "Basket") }
+    }
+
+    @Test
+    fun stopForReturnsTheStopForSpeechAssertions() {
+        val walk = walkOf(back, title, search)
+
+        assertSame(search, walk.stopFor(tag("search")).assertSpeech("Search", "Double-tap to activate"))
+    }
+
+    @Test
+    fun assertSpeechNeedsTheUtterancesInOrder() {
+        assertEquals(
+            "Expected TalkBack to say [Button, Search] in this order, " +
+                "it said [Search, Button, Double-tap to activate].",
+            failure { search.assertSpeech("Button", "Search") },
+        )
+    }
+}

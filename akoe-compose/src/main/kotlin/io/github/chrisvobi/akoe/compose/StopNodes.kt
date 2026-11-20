@@ -33,6 +33,10 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
         return nodes.any(matcher::matches)
     }
 
+    fun exists(matcher: SemanticsMatcher): Boolean = listOf(false, true).any { unmerged ->
+        compose.onAllNodes(matcher, unmerged).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    }
+
     // Why: compose ids are unique per process only, so another app's node can share an id with one of ours.
     private fun Stop.composeIdInApp(): Int? = node.composeId?.takeIf { node.packageName == appPackage }
 

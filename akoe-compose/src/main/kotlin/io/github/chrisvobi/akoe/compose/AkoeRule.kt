@@ -7,11 +7,12 @@ import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Stop
-import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+
+private const val DEFAULT_MAX_STEPS = 100
 
 /**
  * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
@@ -37,10 +38,12 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     fun <T> session(block: AkoeSession.() -> T): T = newSession().block()
 
     /**
-     * Swipes TalkBack's "next" through the current window, from where focus is now, until it wraps or 100 swipes
-     * have been made; check [Walk.end] for why it stopped. A walk that starts mid-list misses the rows above its start.
+     * Swipes TalkBack's "previous" back to the top of the focused window, then "next" through it until TalkBack
+     * wraps, at most [maxSteps] swipes each way; check [ScreenWalk.end] for why it stopped. Focus that moves into
+     * system UI or another app is an `AkoeEnvironmentError`.
      */
-    fun walkScreen(): Walk = newSession().walkWindow()
+    fun walkScreen(maxSteps: Int = DEFAULT_MAX_STEPS): ScreenWalk =
+        ScreenWalk(newSession().walkWindow(maxSteps), stopNodes::matches, stopNodes::exists)
 
     /**
      * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
