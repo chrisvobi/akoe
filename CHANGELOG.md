@@ -27,7 +27,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
   why the walk ended (`WalkEnd`). Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
 - `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
   `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
-  `assertSkips` and `assertOrder` fail on a walk that did not cover the whole screen.
+  `assertSkips`, `assertOrder` and `assertStopsSpeak` fail on a walk that did not cover the whole screen.
 - `AkoeRule.session { }` drives TalkBack step by step with `navigateNext()`, `navigatePrevious()`,
   `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
 - `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a

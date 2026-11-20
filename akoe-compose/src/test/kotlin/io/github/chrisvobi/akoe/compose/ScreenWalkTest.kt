@@ -85,7 +85,7 @@ class ScreenWalkTest {
     }
 
     @Test
-    fun assertSkipsAndAssertOrderFailOnEveryIncompleteEnd() {
+    fun wholeWindowAssertionsFailOnEveryIncompleteEnd() {
         (WalkEnd.entries - WalkEnd.EDGE_THEN_WRAP - WalkEnd.WRAP).forEach { end ->
             val walk = walkOf(back, title, end = end, onScreen = setOf("icon"))
 
@@ -94,6 +94,9 @@ class ScreenWalkTest {
             }
             assertFailure("assertOrder needs a walk of the whole window") {
                 walk.assertOrder(tag("back"), tag("title"))
+            }
+            assertFailure("assertStopsSpeak needs a walk of the whole window") {
+                walk.assertStopsSpeak("Back", "Cart")
             }
         }
     }

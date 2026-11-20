@@ -8,8 +8,8 @@ import io.github.chrisvobi.akoe.core.WalkEnd
 
 /**
  * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again. Each assertion
- * returns the walk, so they chain. [assertSkips] and [assertOrder] need the whole window and fail unless the walk
- * [end]ed with [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP].
+ * returns the walk, so they chain. [assertSkips], [assertOrder] and [assertStopsSpeak] need the whole window and fail
+ * unless the walk [end]ed with [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP].
  */
 class ScreenWalk internal constructor(
     private val walk: Walk,
@@ -52,6 +52,7 @@ class ScreenWalk internal constructor(
 
     /** Fails unless the walk has exactly one stop per text, each saying its text as one utterance. */
     fun assertStopsSpeak(vararg texts: String): ScreenWalk = apply {
+        requireComplete("assertStopsSpeak")
         if (stops.size != texts.size || stops.zip(texts).any { (stop, text) -> text !in stop.speech }) {
             fail("Expected the walk's stops to say ${texts.toList()}, one text per stop.")
         }
