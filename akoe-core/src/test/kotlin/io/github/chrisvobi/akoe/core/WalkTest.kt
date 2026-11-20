@@ -185,7 +185,7 @@ class WalkTest {
 
     @Test
     fun rewindReportsLostFocus() {
-        assertEquals(null to null, rewindFrom(2, Navigation(moved = true, stop = null)))
+        assertEquals(null to WalkEnd.FOCUS_LOST, rewindFrom(2, Navigation(moved = true, stop = null)))
     }
 
     @Test

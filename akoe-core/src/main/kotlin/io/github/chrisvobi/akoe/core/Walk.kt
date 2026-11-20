@@ -78,7 +78,7 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewi
         val back = previous()
         val stop = back.stop
         result = when {
-            stop == null -> Rewind(null, null)
+            stop == null -> Rewind(null, WalkEnd.FOCUS_LOST)
 
             // Why: a late hint from the previous stop can land in the edge pause, so its speech is no signal.
             !back.moved && stop.node.identity == top.node.identity -> Rewind(top, null)

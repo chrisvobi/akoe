@@ -266,7 +266,7 @@ class AkoeSessionTest {
     }
 
     @Test
-    fun walkWindowStartsOverWhenTheRewindLosesFocus() {
+    fun aWalkWhoseRewindLostFocusStartsOverButIsNotComplete() {
         screen(node(1), node(2))
         val onScreen = driver.onGesture
         driver.onGesture = { fake ->
@@ -277,7 +277,7 @@ class AkoeSessionTest {
 
         val walk = session.walkWindow()
 
-        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(WalkEnd.FOCUS_LOST, walk.end)
         assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
     }
 
