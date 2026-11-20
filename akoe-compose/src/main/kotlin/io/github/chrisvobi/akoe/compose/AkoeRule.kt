@@ -49,6 +49,7 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
      * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
      * A node disposed since, like a row scrolled away, is checked as it was when TalkBack got there, each merged child
      * on its own: a matcher that combines a child's text with the row's click action no longer matches it.
+     * Throws `AkoeEnvironmentError` if the driver could not read the Compose id of the node TalkBack focused.
      */
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean = stopNodes.matches(stop, matcher)
 

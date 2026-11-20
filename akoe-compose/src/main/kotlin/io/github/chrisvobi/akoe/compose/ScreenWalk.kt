@@ -52,7 +52,7 @@ class ScreenWalk internal constructor(
     /** Fails unless the walk has exactly one stop per text, each saying its text as one utterance. */
     fun assertStopsSpeak(vararg texts: String): ScreenWalk = apply {
         if (stops.size != texts.size || stops.zip(texts).any { (stop, text) -> text !in stop.speech }) {
-            fail("Expected ${texts.size} stops saying ${texts.toList()}.")
+            fail("Expected the walk to have ${texts.size} stops saying ${texts.toList()}.")
         }
     }
 

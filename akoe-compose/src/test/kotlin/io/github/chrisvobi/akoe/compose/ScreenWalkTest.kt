@@ -117,8 +117,10 @@ class ScreenWalkTest {
 
     @Test
     fun assertStopsSpeakFailsOnAnExtraStopOrADifferentText() {
-        assertFailure("Expected 1 stops saying [Back].") { walkOf(back, title).assertStopsSpeak("Back") }
-        assertFailure("Expected 2 stops saying") { walkOf(back, title).assertStopsSpeak("Back", "Basket") }
+        val walk = walkOf(back, title)
+
+        assertFailure("Expected the walk to have 1 stops saying [Back].") { walk.assertStopsSpeak("Back") }
+        assertFailure("Expected the walk to have 2 stops saying") { walk.assertStopsSpeak("Back", "Basket") }
     }
 
     @Test
