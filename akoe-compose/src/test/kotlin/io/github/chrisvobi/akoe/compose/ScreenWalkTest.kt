@@ -2,6 +2,7 @@ package io.github.chrisvobi.akoe.compose
 
 import androidx.compose.ui.test.SemanticsMatcher
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.Bounds
 import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Stop
@@ -86,7 +87,7 @@ class ScreenWalkTest {
 
     @Test
     fun wholeWindowAssertionsFailOnEveryIncompleteEnd() {
-        (WalkEnd.entries - WalkEnd.EDGE_THEN_WRAP - WalkEnd.WRAP).forEach { end ->
+        (WalkEnd.entries - WalkEnd.EDGE_THEN_WRAP - WalkEnd.WRAP - WalkEnd.MAX_STEPS).forEach { end ->
             val walk = walkOf(back, title, end = end, onScreen = setOf("icon"))
 
             assertFailure("assertSkips needs a walk of the whole window, but this one ended $end.") {
@@ -98,6 +99,20 @@ class ScreenWalkTest {
             assertFailure("assertStopsSpeak needs a walk of the whole window") {
                 walk.assertStopsSpeak("Back", "Cart")
             }
+        }
+    }
+
+    @Test
+    fun wholeWindowAssertionsOnAWalkOutOfStepsAreAnEnvironmentError() {
+        val walk = walkOf(back, title, end = WalkEnd.MAX_STEPS, onScreen = setOf("icon"))
+
+        listOf(
+            { walk.assertSkips(tag("icon")) },
+            { walk.assertOrder(tag("back"), tag("title")) },
+            { walk.assertStopsSpeak("Back", "Cart") },
+        ).forEach { assertion ->
+            val message = assertThrows(AkoeEnvironmentError::class.java) { assertion() }.message!!
+            assertTrue(message, message.contains("raise walkScreen's maxSteps."))
         }
     }
 

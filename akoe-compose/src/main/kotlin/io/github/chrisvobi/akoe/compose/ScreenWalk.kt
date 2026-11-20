@@ -2,6 +2,7 @@ package io.github.chrisvobi.akoe.compose
 
 import androidx.compose.ui.test.SemanticsMatcher
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.WalkEnd
@@ -9,7 +10,8 @@ import io.github.chrisvobi.akoe.core.WalkEnd
 /**
  * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again. Each assertion
  * returns the walk, so they chain. [assertSkips], [assertOrder] and [assertStopsSpeak] need the whole window and fail
- * unless the walk [end]ed with [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP].
+ * unless the walk [end]ed with [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP]. On a [WalkEnd.MAX_STEPS] walk they throw
+ * `AkoeEnvironmentError` instead, because the step cap is a test setting, not an accessibility failure.
  */
 class ScreenWalk internal constructor(
     private val walk: Walk,
@@ -67,13 +69,15 @@ class ScreenWalk internal constructor(
     private fun complete() = end == WalkEnd.EDGE_THEN_WRAP || end == WalkEnd.WRAP
 
     private fun requireComplete(assertion: String) {
-        if (!complete()) fail("$assertion needs a walk of the whole window, but this one ended $end.")
+        val needs = "$assertion needs a walk of the whole window"
+        if (end == WalkEnd.MAX_STEPS) throw AkoeEnvironmentError(withStops("$needs; raise walkScreen's maxSteps."))
+        if (!complete()) fail("$needs, but this one ended $end.")
     }
 
-    private fun fail(message: String): Nothing = throw AkoeAssertionError(
-        "$message\nThe walk ended $end after ${stops.size} stops:\n" +
-            stops.withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.speech}" },
-    )
+    private fun fail(message: String): Nothing = throw AkoeAssertionError(withStops(message))
+
+    private fun withStops(message: String) = "$message\nThe walk ended $end after ${stops.size} stops:\n" +
+        stops.withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.speech}" }
 }
 
 /** Fails unless TalkBack said [utterances] at this stop, in this order; it may have said more around them. */
