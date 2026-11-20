@@ -196,4 +196,30 @@ class SettleTest {
 
         assertEquals(config.stepTimeoutMs, clock.now)
     }
+
+    @Test
+    fun settledFocusWaitsUntilFocusStaysOnOneNode() {
+        val focusOverTime = mutableListOf(null, null, node(1), node(2))
+        var pumps = 0
+        val polls = object : DriverClient by driver {
+            override fun focused() = focusOverTime.removeFirstOrNull() ?: node(2)
+        }
+
+        assertEquals(node(2), polls.settledFocus(AkoeConfig(), { pumps++ }, "app", clock))
+        assertTrue(clock.now >= AkoeConfig().quietMs)
+        assertTrue(pumps > 0)
+    }
+
+    @Test
+    fun settledFocusIsNullWhenNothingGetsFocusInTime() {
+        assertEquals(null, driver.settledFocus(AkoeConfig(), {}, "app", clock))
+        assertTrue(clock.now >= AkoeConfig().stepTimeoutMs)
+    }
+
+    @Test
+    fun settledFocusInAnotherAppIsAnEnvironmentError() {
+        driver.focused = node(1, packageName = "other")
+
+        assertThrows(AkoeEnvironmentError::class.java) { driver.settledFocus(AkoeConfig(), {}, "app", clock) }
+    }
 }

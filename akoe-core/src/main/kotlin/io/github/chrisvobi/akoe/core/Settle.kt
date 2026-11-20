@@ -92,3 +92,31 @@ internal fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump, cloc
         (now - quietSince >= config.quietMs).also { if (!it) pump.pump() }
     }
 }
+
+/**
+ * Waits until TalkBack focus has stayed on one node for [AkoeConfig.quietMs], at most [AkoeConfig.stepTimeoutMs],
+ * and returns it, or null if nothing has focus. Focus outside [appPackage] is an environment error.
+ */
+@InternalAkoeApi
+fun DriverClient.settledFocus(config: AkoeConfig, pump: FramePump, appPackage: String): FocusedNode? =
+    settledFocus(config, pump, appPackage, MonotonicClock)
+
+internal fun DriverClient.settledFocus(
+    config: AkoeConfig,
+    pump: FramePump,
+    appPackage: String,
+    clock: Clock,
+): FocusedNode? {
+    var node = focused()
+    var since = clock.nowMs()
+    waitUntil(config.stepTimeoutMs, clock) {
+        val now = clock.nowMs()
+        val latest = focused()
+        if (latest?.identity != node?.identity) {
+            node = latest
+            since = now
+        }
+        (node != null && now - since >= config.quietMs).also { if (!it) pump.pump() }
+    }
+    return node.also { requireInApp(it, appPackage) }
+}

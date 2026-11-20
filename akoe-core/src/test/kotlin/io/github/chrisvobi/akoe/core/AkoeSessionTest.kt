@@ -352,4 +352,46 @@ class AkoeSessionTest {
 
         assertTrue(error.message, "com.android.systemui" in error.message!!)
     }
+
+    @Test
+    fun navigateToSwipesUntilThePredicateHolds() {
+        driver.focused = node(1)
+        screen(node(1), node(2), node(3))
+
+        val stop = session.navigateTo { "Item 3" in it.speech }
+
+        assertEquals(node(3), stop.node)
+        assertEquals(listOf("swipe-right", "swipe-right"), gestures())
+    }
+
+    @Test
+    fun navigateToFailsOnceTalkBackGoesRoundTheWindow() {
+        driver.focused = node(1)
+        screen(node(1), node(2), node(3))
+
+        val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
+
+        assertTrue(error.message, error.message!!.contains("went round the window. It visited 2 stops"))
+        assertEquals(4, gestures().size)
+    }
+
+    @Test
+    fun navigateToFailsWhenFocusStaysPutTwice() {
+        driver.focused = node(1)
+
+        val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
+
+        assertTrue(error.message, error.message!!.contains("Two swipes in a row"))
+        assertEquals(2, gestures().size)
+    }
+
+    @Test
+    fun navigateToFailsAfterMaxSteps() {
+        driver.focused = node(1)
+        screen(*(1..10).map { node(it) }.toTypedArray())
+
+        val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo(maxSteps = 3) { false } }
+
+        assertTrue(error.message, error.message!!.contains("No match within 3 swipes"))
+    }
 }
