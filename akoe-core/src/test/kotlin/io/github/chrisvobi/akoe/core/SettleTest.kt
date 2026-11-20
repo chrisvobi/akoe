@@ -199,11 +199,8 @@ class SettleTest {
 
     @Test
     fun settledFocusWaitsUntilFocusStaysOnOneNode() {
-        val focusOverTime = mutableListOf(null, null, node(1), node(2))
         var pumps = 0
-        val polls = object : DriverClient by driver {
-            override fun focused() = focusOverTime.removeFirstOrNull() ?: node(2)
-        }
+        val polls = focusSequence(null, null, node(1), node(2))
 
         assertEquals(node(2), polls.settledFocus(AkoeConfig(), { pumps++ }, "app", clock))
         assertTrue(clock.now >= AkoeConfig().quietMs)
@@ -214,12 +211,18 @@ class SettleTest {
     fun settledFocusReturnsTheLatestSnapshotOfTheSettledNode() {
         val unreadable = node(1).copy(isCompose = true)
         val readable = unreadable.copy(composeId = 7)
-        val focusOverTime = mutableListOf(unreadable, unreadable)
-        val polls = object : DriverClient by driver {
-            override fun focused() = focusOverTime.removeFirstOrNull() ?: readable
-        }
+        val polls = focusSequence(*Array(8) { unreadable }, readable)
 
         assertEquals(readable, polls.settledFocus(AkoeConfig(), {}, "app", clock))
+        assertEquals(800L, clock.now)
+    }
+
+    private fun focusSequence(vararg nodes: FocusedNode?): DriverClient {
+        val left = nodes.toMutableList()
+        val last = nodes.last()
+        return object : DriverClient by driver {
+            override fun focused() = if (left.isEmpty()) last else left.removeAt(0)
+        }
     }
 
     @Test

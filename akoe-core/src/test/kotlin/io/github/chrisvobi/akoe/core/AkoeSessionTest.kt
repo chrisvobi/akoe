@@ -396,6 +396,17 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun navigateToCountsFocusOnAnotherNodeAsAMoveWithoutAFocusEvent() {
+        driver.focused = node(1)
+        val late = mutableListOf(node(2), node(3), node(2)).iterator()
+        driver.onGesture = { it.focused = late.next() }
+
+        val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
+
+        assertTrue(error.message, error.message!!.contains("went round the window. It visited 2 stops"))
+    }
+
+    @Test
     fun navigateToFailsAfterMaxSteps() {
         driver.focused = node(1)
         screen(*(1..10).map { node(it) }.toTypedArray())

@@ -101,20 +101,23 @@ class AkoeSession internal constructor(
      */
     fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
-        val seen = mutableSetOf<Int>().apply { driver.focused()?.let { add(it.identity) } }
+        var last = driver.focused()?.identity
+        val seen = mutableSetOf<Int>().apply { last?.let(::add) }
         val visited = mutableListOf<Stop>()
         var paused = false
         repeat(maxSteps) {
             val navigation = navigateNext()
             val stop = navigation.stop ?: fail("TalkBack focused nothing after a swipe.", visited)
             if (predicate(stop)) return stop
-            if (navigation.moved) {
+            val moved = navigation.moved || stop.node.identity != last
+            if (moved) {
                 if (!seen.add(stop.node.identity)) fail("TalkBack went round the window.", visited)
                 visited += stop
             } else if (paused) {
                 fail("Two swipes in a row left TalkBack focus where it was.", visited)
             }
-            paused = !navigation.moved
+            paused = !moved
+            last = stop.node.identity
         }
         fail("No match within $maxSteps swipes.", visited)
     }
