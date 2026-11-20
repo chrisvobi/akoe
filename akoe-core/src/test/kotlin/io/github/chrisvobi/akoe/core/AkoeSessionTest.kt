@@ -386,6 +386,16 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun navigateToFailsWhenASwipeLeavesNothingFocused() {
+        driver.focused = node(1)
+        driver.onGesture = { it.focused = null }
+
+        val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { true } }
+
+        assertTrue(error.message, error.message!!.contains("TalkBack focused nothing after a swipe."))
+    }
+
+    @Test
     fun navigateToFailsAfterMaxSteps() {
         driver.focused = node(1)
         screen(*(1..10).map { node(it) }.toTypedArray())
