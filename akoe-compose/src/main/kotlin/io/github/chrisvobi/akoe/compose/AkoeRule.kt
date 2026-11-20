@@ -33,7 +33,10 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         }
     }
 
-    /** Runs [block] against TalkBack, after the screen has gone quiet, and returns its result. */
+    /**
+     * Runs [block] against TalkBack, after the screen has gone quiet, and returns its result. As a test's expression
+     * body (`fun test() = akoe.session { }`), the block must end in `Unit`: JUnit rejects a test that returns a value.
+     */
     fun <T> session(block: ScreenSession.() -> T): T = newSession().block()
 
     /**
