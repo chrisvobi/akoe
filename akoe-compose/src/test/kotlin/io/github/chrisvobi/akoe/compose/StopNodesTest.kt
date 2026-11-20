@@ -38,4 +38,13 @@ class StopNodesTest {
 
         assertSame(notIdle, error.cause)
     }
+
+    @Test
+    fun aComposeNodeWhoseIdTheDriverCouldNotReadIsAnEnvironmentError() {
+        val node = FocusedNode(1, null, "app", null, null, null, Bounds(0, 0, 1, 1), 0, isCompose = true)
+
+        assertThrows(AkoeEnvironmentError::class.java) {
+            StopNodes(compose, "app").matches(Stop(node, emptyList()), SemanticsMatcher("any") { true })
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package io.github.chrisvobi.akoe.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -150,14 +151,18 @@ class RemoteDriverClientTest {
         assertEquals(Bounds(21, 85, 251, 211), node.bounds)
         assertEquals(34742, node.identity)
         assertNull(node.composeId)
+        assertFalse(node.isCompose)
     }
 
     @Test
     fun focusedParsesTheComposeId() {
-        val node = fixture("focused.json").replace(""""windowId":983""", """"windowId":983,"composeId":57""")
-        reply("focused", json = node)
+        val compose = """"windowId":983,"isCompose":true,"composeId":57"""
+        reply("focused", json = fixture("focused.json").replace(""""windowId":983""", compose))
 
-        assertEquals(57, client.focused()!!.composeId)
+        val node = client.focused()!!
+
+        assertEquals(57, node.composeId)
+        assertTrue(node.isCompose)
     }
 
     @Test

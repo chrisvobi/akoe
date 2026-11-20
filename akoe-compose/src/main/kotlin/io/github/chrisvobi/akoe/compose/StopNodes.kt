@@ -21,6 +21,12 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
     }
 
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean {
+        if (stop.node.isCompose && stop.node.composeId == null && stop.node.packageName == appPackage) {
+            throw AkoeEnvironmentError(
+                "The driver could not read the Compose semantics id of the node TalkBack focused, so Akoe cannot " +
+                    "match it: ${stop.node}",
+            )
+        }
         val id = stop.composeIdInApp() ?: return false
         val live = compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false)
         val nodes = if (live.isEmpty()) captured[stop].orEmpty() else live + unmergedNodes(id)

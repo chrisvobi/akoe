@@ -30,5 +30,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
   `Stop`, or a child that node merges. It works in dialogs, on untagged nodes and on rows that scrolled off-screen.
 - `FocusedNode.composeId` is the Compose semantics node id of the focused node. The driver APK must come from the
   same Akoe release.
+- `FocusedNode.isCompose` tells whether Compose created the focused node. When the driver cannot read such a node's
+  Compose id, `AkoeRule.matches` throws `AkoeEnvironmentError` instead of reporting no match.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main
