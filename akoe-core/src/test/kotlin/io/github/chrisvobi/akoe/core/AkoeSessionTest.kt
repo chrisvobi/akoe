@@ -37,7 +37,7 @@ class AkoeSessionTest {
     private fun screen(vararg nodes: FocusedNode) {
         var paused = false
         driver.onGesture = { fake ->
-            val forward = fake.journal.filterIsInstance<JournalEvent.GestureStarted>().last().gesture == "swipe-right"
+            val forward = gestures().last() == "swipe-right"
             val at = nodes.indexOf(fake.focused)
             val edge = if (forward) nodes.lastIndex else 0
             val target = when {

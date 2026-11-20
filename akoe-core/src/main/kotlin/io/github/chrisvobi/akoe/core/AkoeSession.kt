@@ -26,7 +26,10 @@ data class TimelineStep(
 )
 
 private const val WARM_UP_SWIPES = 3
-private const val DEFAULT_MAX_WALK_STEPS = 100
+
+/** How many swipes a walk makes at most, unless told otherwise. */
+@InternalAkoeApi
+const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
@@ -75,15 +78,19 @@ class AkoeSession internal constructor(
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
-        val from = driver.focused().also(::requireInApp)?.let { Stop(it, emptyList()) } ?: warmUp()
+        val from = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
         requireInApp(from.node)
         val top = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) } ?: warmUp()
         // Why: a top that was focused before the walk has not been spoken; step off it and back to hear it.
         val start = top.takeIf { it.speech.isNotEmpty() }
-            ?: swipe(SwipeDirection.RIGHT).let { swipe(SwipeDirection.LEFT).stop } ?: warmUp()
+            ?: run {
+                swipe(SwipeDirection.RIGHT)
+                swipe(SwipeDirection.LEFT).stop
+            } ?: warmUp()
         requireInApp(start.node)
         val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
-        walk.exit?.node?.takeUnless { it.packageName in keyboards() }?.let(::requireInApp)
+        val exit = walk.exit?.node
+        if (exit != null && exit.packageName !in keyboards()) requireInApp(exit)
         return walk
     }
 
