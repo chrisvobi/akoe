@@ -39,6 +39,7 @@ class AkoeSession internal constructor(
     private val appPackage: String,
     private val clock: Clock,
     private val onStop: (Stop) -> Unit,
+    private val keyboards: () -> Set<String>,
 ) {
     /** [onStop] sees every step's stop as soon as TalkBack has settled on it. */
     @InternalAkoeApi
@@ -48,7 +49,7 @@ class AkoeSession internal constructor(
         pump: FramePump,
         appPackage: String,
         onStop: (Stop) -> Unit = {},
-    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop)
+    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop, AkoeDevice::keyboardPackages)
 
     private val steps = mutableListOf<TimelineStep>()
 
@@ -66,15 +67,22 @@ class AkoeSession internal constructor(
     fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).also { requireInApp(it.stop?.node) }
 
     /**
-     * Swipes "next" from the current focus until TalkBack wraps, at most [maxSteps] times (about one per stop). With
-     * nothing focused, the first swipe that focuses something is the start. Leaving the start's window ends
-     * the walk ([WalkEnd.OTHER_WINDOW]); only a start outside the app is an environment error.
+     * Swipes "previous" back to the top of the focused window, then "next" until TalkBack wraps, at most [maxSteps]
+     * swipes each way. With nothing focused, the first swipe that focuses something starts it. Moving into the
+     * keyboard or another window of the app ends the walk ([WalkEnd.OTHER_WINDOW]); a start or an exit in system
+     * UI or another app is an environment error.
      */
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
-        val start = driver.focused()?.let { Stop(it, emptyList()).also(onStop) } ?: warmUp()
+        require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
+        val focused = driver.focused().also(::requireInApp)
+        val from = (if (focused != null) swipe(SwipeDirection.RIGHT).stop else null) ?: warmUp()
+        requireInApp(from.node)
+        val start = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) } ?: warmUp()
         requireInApp(start.node)
-        return walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
+        val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
+        walk.exit?.node?.takeUnless { it.packageName in keyboards() }?.let(::requireInApp)
+        return walk
     }
 
     /** Double-taps: TalkBack activates the focused node. */

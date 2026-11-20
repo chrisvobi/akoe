@@ -13,7 +13,7 @@ class AkoeSessionTest {
     private val config = AkoeConfig()
     private var pumps = 0
     private val observed = mutableListOf<Stop>()
-    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add)
+    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add) { setOf("keyboard") }
 
     private fun focusOnGesture(node: FocusedNode, vararg speech: String) {
         driver.onGesture = {
@@ -29,6 +29,27 @@ class AkoeSessionTest {
             script.next()?.let { node ->
                 fake.focused = node
                 fake.record { seq -> JournalEvent.Focused(seq, 0, node) }
+            }
+        }
+    }
+
+    // Why: TalkBack pauses once at either edge of the window and wraps on the next swipe in that direction.
+    private fun screen(vararg nodes: FocusedNode) {
+        var paused = false
+        driver.onGesture = { fake ->
+            val forward = fake.journal.filterIsInstance<JournalEvent.GestureStarted>().last().gesture == "swipe-right"
+            val at = nodes.indexOf(fake.focused)
+            val edge = if (forward) nodes.lastIndex else 0
+            val target = when {
+                at == -1 || (at == edge && paused) -> nodes.lastIndex - edge
+                at != edge -> at + if (forward) 1 else -1
+                else -> null
+            }
+            paused = target == null
+            target?.let { nodes[it] }?.let { node ->
+                fake.focused = node
+                fake.record { seq -> JournalEvent.Focused(seq, 0, node) }
+                fake.record { seq -> JournalEvent.Speech(seq, 0, "Item ${node.identity}", "u") }
             }
         }
     }
@@ -173,24 +194,40 @@ class AkoeSessionTest {
     }
 
     @Test
-    fun walkWindowWithNothingFocusedStartsAtTheFirstSwipeThatFocusesSomething() {
-        focusOnGestures(null, node(1), node(2), null, node(1))
+    fun walkWindowRewindsToTheTopOfTheWindowBeforeWalking() {
+        screen(node(1), node(2), node(3), node(4))
+        driver.focused = node(3)
 
         val walk = session.walkWindow()
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
-        assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
-        assertEquals(5, gestures().size)
+        assertEquals(listOf(node(1), node(2), node(3), node(4)), walk.stops.map { it.node })
+        assertEquals(listOf("Item 1"), walk.stops.first().speech)
+        assertEquals(listOf("swipe-right") + List(4) { "swipe-left" } + List(5) { "swipe-right" }, gestures())
     }
 
     @Test
-    fun walkWindowReportsEveryStopIncludingAStartThatWasAlreadyFocused() {
+    fun walkWindowWithNothingFocusedStartsAtTheFirstSwipeThatFocusesSomething() {
+        screen(node(1), node(2), node(3))
+
+        val walk = session.walkWindow()
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(node(1), node(2), node(3)), walk.stops.map { it.node })
+        assertEquals(listOf("swipe-right", "swipe-left") + List(4) { "swipe-right" }, gestures())
+    }
+
+    @Test
+    fun walkWindowReportsEveryStopItSettlesOn() {
+        screen(node(1), node(2))
         driver.focused = node(1)
-        focusOnGestures(node(2), node(1))
 
         session.walkWindow()
 
-        assertEquals(listOf(node(1), node(2), node(1)), observed.map { it.node })
+        assertEquals(
+            listOf(node(2), node(1), node(1), node(2), node(2), node(1)),
+            observed.map { it.node },
+        )
     }
 
     @Test
@@ -218,14 +255,32 @@ class AkoeSessionTest {
     }
 
     @Test
-    fun walkWindowEndsWhenFocusMovesIntoAnotherAppsWindow() {
+    fun walkWindowEndsWhenFocusMovesIntoTheKeyboard() {
+        screen(node(1), node(2), node(9, packageName = "keyboard", windowId = 2))
         driver.focused = node(1)
-        focusOnGestures(node(2), null, node(9, packageName = "keyboard", windowId = 2))
 
         val walk = session.walkWindow()
 
         assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
         assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
         assertEquals("keyboard", walk.exit?.node?.packageName)
+    }
+
+    @Test
+    fun walkWindowEndsWhenFocusMovesIntoAnotherWindowOfTheApp() {
+        screen(node(1), node(2, windowId = 2))
+        driver.focused = node(1)
+
+        assertEquals(WalkEnd.OTHER_WINDOW, session.walkWindow().end)
+    }
+
+    @Test
+    fun walkWindowLeavingForSystemUiIsAnEnvironmentError() {
+        screen(node(1), node(2), node(9, packageName = "com.android.systemui", windowId = 2))
+        driver.focused = node(1)
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+
+        assertTrue(error.message, "com.android.systemui" in error.message!!)
     }
 }

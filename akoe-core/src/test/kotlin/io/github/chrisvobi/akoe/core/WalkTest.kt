@@ -142,4 +142,34 @@ class WalkTest {
 
         assertEquals(WalkEnd.FOCUS_LOST, walk.end)
     }
+
+    private fun rewindFrom(start: Int, vararg script: Navigation, maxSteps: Int = 100): Stop? {
+        val steps = script.iterator()
+        return rewind(stop(start, "Start"), maxSteps) { steps.next() }
+    }
+
+    @Test
+    fun rewindStopsAtTheEdgePauseAndKeepsTheTopsSpeech() {
+        assertEquals(stop(1, "One"), rewindFrom(3, to(2), to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindAtTheTopKeepsTheStartAsItWas() {
+        assertEquals(stop(1, "Start"), rewindFrom(1, pauseAt(1)))
+    }
+
+    @Test
+    fun rewindStopsWhereTalkBackWrapsWithoutAPause() {
+        assertEquals(stop(2, "Two"), rewindFrom(2, to(1), to(5), to(2, "Two")))
+    }
+
+    @Test
+    fun rewindReportsLostFocus() {
+        assertEquals(null, rewindFrom(2, Navigation(moved = true, stop = null)))
+    }
+
+    @Test
+    fun rewindGivesUpAfterMaxSteps() {
+        assertEquals(stop(2), rewindFrom(4, to(3), to(2), to(1), maxSteps = 2))
+    }
 }

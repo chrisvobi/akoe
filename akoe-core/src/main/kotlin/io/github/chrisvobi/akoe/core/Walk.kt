@@ -5,7 +5,6 @@ enum class WalkEnd {
     /**
      * TalkBack paused at the end of the window, then wrapped to the start or, as its first move after the
      * edge, to another visited stop (in a scrolled list the first row still on screen). The usual end.
-     * TalkBack's wrap does not scroll a list back, so rows above a mid-list start are missing.
      */
     EDGE_THEN_WRAP,
 
@@ -21,10 +20,7 @@ enum class WalkEnd {
     /** The walk used all its steps before coming back to the start. */
     MAX_STEPS,
 
-    /**
-     * Focus moved into another window, e.g. the keyboard or a system dialog. Stops before the start are
-     * missing when the walk did not start at the top of the window.
-     */
+    /** Focus moved into another window: the keyboard, or another window of the app such as a dialog. */
     OTHER_WINDOW,
 
     /** After a gesture nothing had focus. */
@@ -35,7 +31,7 @@ enum class WalkEnd {
  * The [stops] TalkBack's "next" visited in one window, each once, and why the walk [end]ed. After an edge
  * pause and wrap ([WalkEnd.EDGE_THEN_WRAP]) the stops start at the first one after the edge, so they are in the
  * window's reading order; otherwise they are in the order visited. With [WalkEnd.OTHER_WINDOW], [exit] is the
- * stop in the other window, e.g. to tell the keyboard from a system dialog.
+ * stop in the other window, e.g. to tell the keyboard from a dialog.
  */
 data class Walk(val stops: List<Stop>, val end: WalkEnd, val exit: Stop? = null)
 
@@ -64,6 +60,25 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     }
     if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
     return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
+}
+
+// Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
+internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Stop? {
+    val seen = mutableSetOf(from.node.identity)
+    var top = from
+    repeat(maxSteps) {
+        val back = previous()
+        val stop = back.stop
+        if (stop == null || !back.moved || !seen.add(stop.node.identity)) {
+            return when {
+                stop == null -> null
+                stop.node.identity == top.node.identity -> top
+                else -> stop
+            }
+        }
+        top = stop
+    }
+    return top
 }
 
 private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int): WalkEnd? {

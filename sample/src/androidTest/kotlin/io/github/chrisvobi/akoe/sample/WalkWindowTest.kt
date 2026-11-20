@@ -23,18 +23,17 @@ class WalkWindowTest {
         session.walkWindow()
     }
 
-    private fun assertWalk(walk: Walk, firstItem: Int) {
+    private fun assertWalksEveryRow(walk: Walk) {
         val visited = walk.stops.map { it.node.viewId }
         assertEquals("$visited", WalkEnd.EDGE_THEN_WRAP, walk.end)
-        assertEquals((firstItem..39).map { "item-$it" }, visited)
+        assertEquals((0..39).map { "item-$it" }, visited)
     }
 
     @Test
-    fun walksEveryRowOfTheListAndWrapsAfterTheEdge() = assertWalk(walkFrom("item-0"), firstItem = 0)
+    fun walksEveryRowOfTheListAndWrapsAfterTheEdge() = assertWalksEveryRow(walkFrom("item-0"))
 
     @Test
-    fun aWalkStartedMidListMissesTheRowsAboveBecauseTalkBackWrapsToTheVisibleRows() =
-        assertWalk(walkFrom("item-5"), firstItem = 5)
+    fun aWalkStartedMidListRewindsToTheTopFirst() = assertWalksEveryRow(walkFrom("item-5"))
 
     companion object {
         @JvmStatic
