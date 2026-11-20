@@ -30,12 +30,12 @@ class WalkAssertionsTest {
     }
 
     @Test
-    fun anUnlabeledIconButtonIsAnnouncedOnlyAsButton() {
-        val icon = akoe.walkScreen().stopFor(hasTestTag("unlabeled-icon"))
+    fun anUnlabeledIconButtonIsNotReachable() {
+        val walk = akoe.walkScreen()
 
-        val error = assertThrows(AkoeAssertionError::class.java) { icon.assertSpeech("Delete", "Button") }
+        val error = assertThrows(AkoeAssertionError::class.java) { walk.assertReaches(hasTestTag("unlabeled-icon")) }
 
-        assertTrue(error.message, error.message!!.endsWith("it said [Button, Double-tap to activate]."))
+        assertTrue(error.message, error.message!!.startsWith("TalkBack never stopped at TestTag = 'unlabeled-icon'."))
     }
 
     @Test
