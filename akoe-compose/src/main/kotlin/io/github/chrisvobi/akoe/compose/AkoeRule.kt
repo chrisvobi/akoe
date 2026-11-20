@@ -7,7 +7,6 @@ import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Stop
-import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -37,15 +36,18 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     fun <T> session(block: AkoeSession.() -> T): T = newSession().block()
 
     /**
-     * Swipes TalkBack's "next" through the current window, from where focus is now, until it wraps or 100 swipes
-     * have been made; check [Walk.end] for why it stopped. A walk that starts mid-list misses the rows above its start.
+     * Swipes TalkBack's "previous" back to the top of the focused window, then "next" through it until TalkBack
+     * wraps, at most [maxSteps] (100 by default) swipes each way plus a few to find and hear the first stop; check
+     * [ScreenWalk.end] for why it stopped. Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
      */
-    fun walkScreen(): Walk = newSession().walkWindow()
+    fun walkScreen(maxSteps: Int = 100): ScreenWalk =
+        ScreenWalk(newSession().walkWindow(maxSteps), stopNodes::matches, stopNodes::exists)
 
     /**
      * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
      * A node disposed since, like a row scrolled away, is checked as it was when TalkBack got there, each merged child
      * on its own: a matcher that combines a child's text with the row's click action no longer matches it.
+     * Throws `AkoeEnvironmentError` if the driver could not read the Compose id of the node TalkBack focused.
      */
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean = stopNodes.matches(stop, matcher)
 

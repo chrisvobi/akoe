@@ -170,4 +170,12 @@ class DeviceSetupTest {
     fun talkBackUidFailsAsEnvironmentErrorWhenTalkBackIsMissing() {
         assertThrows(AkoeEnvironmentError::class.java) { setup.talkBackUid() }
     }
+
+    @Test
+    fun keyboardPackagesAreTheEnabledInputMethodsPackages() {
+        val enabled = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME;-1:com.x.ime/.Ime\n"
+
+        assertEquals(setOf("com.google.android.inputmethod.latin", "com.x.ime"), parseKeyboardPackages(enabled))
+        assertEquals(emptySet<String>(), parseKeyboardPackages("null\n"))
+    }
 }

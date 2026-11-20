@@ -5,26 +5,25 @@ enum class WalkEnd {
     /**
      * TalkBack paused at the end of the window, then wrapped to the start or, as its first move after the
      * edge, to another visited stop (in a scrolled list the first row still on screen). The usual end.
-     * TalkBack's wrap does not scroll a list back, so rows above a mid-list start are missing.
      */
     EDGE_THEN_WRAP,
 
     /** TalkBack came back to the start without pausing at an edge. */
     WRAP,
 
-    /** Focus came back to an earlier stop that is not the start, other than right after an edge pause. */
+    /**
+     * Focus came back to an earlier stop that is not the start, other than right after an edge pause, or came back
+     * to a stop on the way to the top.
+     */
     LOOP,
 
     /** Two gestures in a row left focus where it was. */
     STUCK,
 
-    /** The walk used all its steps before coming back to the start. */
+    /** The walk used all its steps before reaching the top or coming back to the start. */
     MAX_STEPS,
 
-    /**
-     * Focus moved into another window, e.g. the keyboard or a system dialog. Stops before the start are
-     * missing when the walk did not start at the top of the window.
-     */
+    /** Focus moved into another window: the keyboard, or another window of the app such as a dialog. */
     OTHER_WINDOW,
 
     /** After a gesture nothing had focus. */
@@ -35,7 +34,7 @@ enum class WalkEnd {
  * The [stops] TalkBack's "next" visited in one window, each once, and why the walk [end]ed. After an edge
  * pause and wrap ([WalkEnd.EDGE_THEN_WRAP]) the stops start at the first one after the edge, so they are in the
  * window's reading order; otherwise they are in the order visited. With [WalkEnd.OTHER_WINDOW], [exit] is the
- * stop in the other window, e.g. to tell the keyboard from a system dialog.
+ * stop in the other window, e.g. to tell the keyboard from a dialog.
  */
 data class Walk(val stops: List<Stop>, val end: WalkEnd, val exit: Stop? = null)
 
@@ -64,6 +63,32 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     }
     if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
     return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
+}
+
+internal class Rewind(val top: Stop?, val missed: WalkEnd?)
+
+// Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
+internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewind {
+    // Why: a leftover edge pause at the top makes the first "previous" wrap, so the rewind climbs back to its start.
+    val seen = mutableSetOf<Int>()
+    var top = from
+    var result: Rewind? = null
+    var steps = 0
+    while (result == null && steps++ < maxSteps) {
+        val back = previous()
+        val stop = back.stop
+        result = when {
+            stop == null -> Rewind(null, WalkEnd.FOCUS_LOST)
+
+            // Why: a late hint from the previous stop can land in the edge pause, so its speech is no signal.
+            !back.moved && stop.node.identity == top.node.identity -> Rewind(top, null)
+
+            !seen.add(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
+
+            else -> null.also { top = stop }
+        }
+    }
+    return result ?: Rewind(top, WalkEnd.MAX_STEPS)
 }
 
 private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int): WalkEnd? {

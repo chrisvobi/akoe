@@ -22,13 +22,20 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule with it and declare only
   `AkoeRule` as the `@get:Rule`. While Akoe waits for TalkBack it advances the Compose test clock, so
   lists TalkBack scrolls keep animating.
-- `AkoeRule.walkScreen()` swipes TalkBack's "next" through the screen until it wraps (at most 100 swipes)
-  and returns the `Walk`: every `Stop` (the focused node and what TalkBack said) and why the walk ended (`WalkEnd`).
+- `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
+  through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
+  why the walk ended (`WalkEnd`). Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
+- `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
+  `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
+  `assertSkips`, `assertOrder` and `assertStopsSpeak` fail on a walk that did not cover the whole screen; if it ran
+  out of steps, they throw `AkoeEnvironmentError` and ask you to raise `maxSteps`.
 - `AkoeRule.session { }` drives TalkBack step by step with `navigateNext()`, `navigatePrevious()`,
   `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
 - `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a
   `Stop`, or a child that node merges. It works in dialogs, on untagged nodes and on rows that scrolled off-screen.
 - `FocusedNode.composeId` is the Compose semantics node id of the focused node. The driver APK must come from the
   same Akoe release.
+- `FocusedNode.isCompose` tells whether Compose created the focused node. When the driver cannot read such a node's
+  Compose id, `AkoeRule.matches` throws `AkoeEnvironmentError` instead of reporting no match.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main

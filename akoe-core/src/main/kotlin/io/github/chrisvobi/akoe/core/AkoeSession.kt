@@ -26,6 +26,7 @@ data class TimelineStep(
 )
 
 private const val WARM_UP_SWIPES = 3
+
 private const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
@@ -39,6 +40,7 @@ class AkoeSession internal constructor(
     private val appPackage: String,
     private val clock: Clock,
     private val onStop: (Stop) -> Unit,
+    private val keyboards: () -> Set<String>,
 ) {
     /** [onStop] sees every step's stop as soon as TalkBack has settled on it. */
     @InternalAkoeApi
@@ -48,7 +50,7 @@ class AkoeSession internal constructor(
         pump: FramePump,
         appPackage: String,
         onStop: (Stop) -> Unit = {},
-    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop)
+    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop, AkoeDevice::keyboardPackages)
 
     private val steps = mutableListOf<TimelineStep>()
 
@@ -66,15 +68,31 @@ class AkoeSession internal constructor(
     fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).also { requireInApp(it.stop?.node) }
 
     /**
-     * Swipes "next" from the current focus until TalkBack wraps, at most [maxSteps] times (about one per stop). With
-     * nothing focused, the first swipe that focuses something is the start. Leaving the start's window ends
-     * the walk ([WalkEnd.OTHER_WINDOW]); only a start outside the app is an environment error.
+     * Swipes "previous" back to the top of the focused window, then "next" until TalkBack wraps, at most [maxSteps]
+     * swipes each way plus a few to find and hear the first stop. If it cannot get back to the top, the walk ends
+     * [WalkEnd.MAX_STEPS], [WalkEnd.LOOP] or [WalkEnd.FOCUS_LOST] even if it wrapped. With nothing focused, the first
+     * swipe that focuses something starts it. Moving into the keyboard or another window of the app ends the walk
+     * ([WalkEnd.OTHER_WINDOW]); a start or an exit in system UI or another app is an environment error.
      */
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
-        val start = driver.focused()?.let { Stop(it, emptyList()).also(onStop) } ?: warmUp()
+        require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
+        val from = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
+        requireInApp(from.node)
+        val rewound = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) }
+        val top = rewound.top ?: warmUp()
+        // Why: a top that was focused before the walk has not been spoken; step off it and back to hear it.
+        val start = top.takeIf { it.speech.isNotEmpty() }
+            ?: run {
+                swipe(SwipeDirection.RIGHT)
+                swipe(SwipeDirection.LEFT).stop
+            } ?: warmUp()
         requireInApp(start.node)
-        return walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
+        val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
+        val exit = walk.exit?.node
+        if (exit != null && exit.packageName !in keyboards()) requireInApp(exit)
+        val complete = walk.end == WalkEnd.EDGE_THEN_WRAP || walk.end == WalkEnd.WRAP
+        return rewound.missed?.takeIf { complete }?.let { walk.copy(end = it) } ?: walk
     }
 
     /** Double-taps: TalkBack activates the focused node. */
@@ -108,7 +126,7 @@ class AkoeSession internal constructor(
     }
 
     private fun requireInApp(node: FocusedNode?) {
-        if (node?.packageName != null && node.packageName != appPackage) {
+        if (node != null && node.packageName != appPackage) {
             throw AkoeEnvironmentError(
                 "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
                     "$node. A system dialog or another app is covering the screen.",

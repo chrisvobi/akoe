@@ -8,8 +8,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.chrisvobi.akoe.compose.AkoeRule
+import io.github.chrisvobi.akoe.compose.ScreenWalk
 import io.github.chrisvobi.akoe.core.Stop
-import io.github.chrisvobi.akoe.core.Walk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -23,7 +23,7 @@ class NodeMatchingTest {
     @get:Rule
     val akoe = AkoeRule(createAndroidComposeRule<MatchingActivity>())
 
-    private fun Walk.onlyStop(matcher: SemanticsMatcher): Stop {
+    private fun ScreenWalk.onlyStop(matcher: SemanticsMatcher): Stop {
         val matching = stops.filter { akoe.matches(it, matcher) }
         assertEquals("${matcher.description} in ${stops.map { it.speech }}", 1, matching.size)
         return matching.single()

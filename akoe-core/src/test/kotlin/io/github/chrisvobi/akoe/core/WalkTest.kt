@@ -142,4 +142,54 @@ class WalkTest {
 
         assertEquals(WalkEnd.FOCUS_LOST, walk.end)
     }
+
+    private fun rewindFrom(start: Int, vararg script: Navigation, maxSteps: Int = 100): Pair<Stop?, WalkEnd?> {
+        val steps = script.iterator()
+        val rewound = rewind(stop(start, "Start"), maxSteps) { steps.next() }
+        return rewound.top to rewound.missed
+    }
+
+    @Test
+    fun rewindStopsAtTheEdgePauseAndKeepsTheTopsSpeech() {
+        assertEquals(stop(1, "One") to null, rewindFrom(3, to(2), to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindAtTheTopKeepsTheStartAsItWas() {
+        assertEquals(stop(1, "Start") to null, rewindFrom(1, pauseAt(1)))
+    }
+
+    @Test
+    fun rewindKeepsGoingAfterALateFocus() {
+        val late = Navigation(moved = false, stop(2, "Two"))
+
+        assertEquals(stop(1, "One") to null, rewindFrom(3, late, to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindThatRevisitsAStopMissedTheTop() {
+        assertEquals(stop(1, "One") to WalkEnd.LOOP, rewindFrom(2, to(1), to(5), to(2), to(1, "One")))
+    }
+
+    @Test
+    fun rewindThatWrapsFromAPausedTopClimbsBackToIt() {
+        assertEquals(stop(1, "One") to null, rewindFrom(1, to(3), to(2), to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindTakesAPauseWithALateHintAsTheTop() {
+        val pause = Navigation(moved = false, stop(1, "Double-tap to activate"))
+
+        assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), pause))
+    }
+
+    @Test
+    fun rewindReportsLostFocus() {
+        assertEquals(null to WalkEnd.FOCUS_LOST, rewindFrom(2, Navigation(moved = true, stop = null)))
+    }
+
+    @Test
+    fun rewindThatRunsOutOfStepsMissedTheTop() {
+        assertEquals(stop(2) to WalkEnd.MAX_STEPS, rewindFrom(4, to(3), to(2), to(1), maxSteps = 2))
+    }
 }

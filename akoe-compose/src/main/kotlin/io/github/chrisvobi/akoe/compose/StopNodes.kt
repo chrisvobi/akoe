@@ -21,10 +21,20 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
     }
 
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean {
+        if (stop.node.isCompose && stop.node.composeId == null && stop.node.packageName == appPackage) {
+            throw AkoeEnvironmentError(
+                "The driver could not read the Compose semantics id of the node TalkBack focused, so Akoe cannot " +
+                    "match it: ${stop.node}",
+            )
+        }
         val id = stop.composeIdInApp() ?: return false
         val live = compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false)
         val nodes = if (live.isEmpty()) captured[stop].orEmpty() else live + unmergedNodes(id)
         return nodes.any(matcher::matches)
+    }
+
+    fun exists(matcher: SemanticsMatcher): Boolean = listOf(false, true).any { unmerged ->
+        compose.onAllNodes(matcher, unmerged).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
 
     // Why: compose ids are unique per process only, so another app's node can share an id with one of ours.
