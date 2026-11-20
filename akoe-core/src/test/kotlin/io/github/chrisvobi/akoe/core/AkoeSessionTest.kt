@@ -270,6 +270,16 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun aWalkWhoseRewindRanOutOfStepsIsNotComplete() {
+        screen(node(1), node(2), node(3), node(4))
+        driver.focused = node(4)
+
+        val walk = session.walkWindow(maxSteps = 2)
+
+        assertEquals(WalkEnd.MAX_STEPS, walk.end)
+    }
+
+    @Test
     fun walkWindowLeavingForAWindowWithNoPackageIsAnEnvironmentError() {
         screen(node(1), node(2), FocusedNode(9, null, null, null, null, null, Bounds(0, 0, 1, 1), windowId = 2))
         driver.focused = node(1)

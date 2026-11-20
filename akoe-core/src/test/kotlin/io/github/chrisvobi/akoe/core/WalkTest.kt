@@ -143,33 +143,48 @@ class WalkTest {
         assertEquals(WalkEnd.FOCUS_LOST, walk.end)
     }
 
-    private fun rewindFrom(start: Int, vararg script: Navigation, maxSteps: Int = 100): Stop? {
+    private fun rewindFrom(start: Int, vararg script: Navigation, maxSteps: Int = 100): Pair<Stop?, WalkEnd?> {
         val steps = script.iterator()
-        return rewind(stop(start, "Start"), maxSteps) { steps.next() }
+        val rewound = rewind(stop(start, "Start"), maxSteps) { steps.next() }
+        return rewound.top to rewound.missed
     }
 
     @Test
     fun rewindStopsAtTheEdgePauseAndKeepsTheTopsSpeech() {
-        assertEquals(stop(1, "One"), rewindFrom(3, to(2), to(1, "One"), pauseAt(1)))
+        assertEquals(stop(1, "One") to null, rewindFrom(3, to(2), to(1, "One"), pauseAt(1)))
     }
 
     @Test
     fun rewindAtTheTopKeepsTheStartAsItWas() {
-        assertEquals(stop(1, "Start"), rewindFrom(1, pauseAt(1)))
+        assertEquals(stop(1, "Start") to null, rewindFrom(1, pauseAt(1)))
     }
 
     @Test
-    fun rewindStopsWhereTalkBackWrapsWithoutAPause() {
-        assertEquals(stop(2, "Two"), rewindFrom(2, to(1), to(5), to(2, "Two")))
+    fun rewindKeepsGoingAfterALateFocus() {
+        val late = Navigation(moved = false, stop(2, "Two"))
+
+        assertEquals(stop(1, "One") to null, rewindFrom(3, late, to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindThatRevisitsAStopMissedTheTop() {
+        assertEquals(stop(2, "Two") to WalkEnd.LOOP, rewindFrom(2, to(1), to(5), to(2, "Two")))
+    }
+
+    @Test
+    fun rewindThatStopsButKeepsSpeakingMissedTheTop() {
+        val stuck = Navigation(moved = false, stop(2, "Out of list"))
+
+        assertEquals(stop(2, "Two") to WalkEnd.STUCK, rewindFrom(3, to(2, "Two"), stuck))
     }
 
     @Test
     fun rewindReportsLostFocus() {
-        assertEquals(null, rewindFrom(2, Navigation(moved = true, stop = null)))
+        assertEquals(null to null, rewindFrom(2, Navigation(moved = true, stop = null)))
     }
 
     @Test
-    fun rewindGivesUpAfterMaxSteps() {
-        assertEquals(stop(2), rewindFrom(4, to(3), to(2), to(1), maxSteps = 2))
+    fun rewindThatRunsOutOfStepsMissedTheTop() {
+        assertEquals(stop(2) to WalkEnd.MAX_STEPS, rewindFrom(4, to(3), to(2), to(1), maxSteps = 2))
     }
 }

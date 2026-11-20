@@ -81,8 +81,8 @@ object AkoeDevice {
             .bufferedReader()
             .use { it.readText() }
 
-    /** The packages of the enabled input methods (keyboards). */
-    fun keyboardPackages(): Set<String> = parseKeyboardPackages(shell("settings get secure enabled_input_methods"))
+    internal fun keyboardPackages(): Set<String> =
+        parseKeyboardPackages(shell("settings get secure enabled_input_methods"))
 
     private fun driverConnected(): Boolean = !client.request("focused").has("error")
 }

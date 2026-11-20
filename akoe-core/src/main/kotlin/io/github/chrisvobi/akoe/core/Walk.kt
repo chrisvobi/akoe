@@ -11,13 +11,16 @@ enum class WalkEnd {
     /** TalkBack came back to the start without pausing at an edge. */
     WRAP,
 
-    /** Focus came back to an earlier stop that is not the start, other than right after an edge pause. */
+    /**
+     * Focus came back to an earlier stop that is not the start, other than right after an edge pause, or came back
+     * to a stop on the way to the top.
+     */
     LOOP,
 
-    /** Two gestures in a row left focus where it was. */
+    /** Two gestures in a row left focus where it was, or TalkBack stopped short of the top but kept speaking. */
     STUCK,
 
-    /** The walk used all its steps before coming back to the start. */
+    /** The walk used all its steps before reaching the top or coming back to the start. */
     MAX_STEPS,
 
     /** Focus moved into another window: the keyboard, or another window of the app such as a dialog. */
@@ -62,23 +65,29 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
 }
 
+internal class Rewind(val top: Stop?, val missed: WalkEnd?)
+
 // Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
-internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Stop? {
+internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewind {
     val seen = mutableSetOf(from.node.identity)
     var top = from
-    repeat(maxSteps) {
+    var result: Rewind? = null
+    var steps = 0
+    while (result == null && steps++ < maxSteps) {
         val back = previous()
         val stop = back.stop
-        if (stop == null || !back.moved || !seen.add(stop.node.identity)) {
-            return when {
-                stop == null -> null
-                stop.node.identity == top.node.identity -> top
-                else -> stop
-            }
+        result = when {
+            stop == null -> Rewind(null, null)
+
+            !back.moved && stop.node.identity == top.node.identity ->
+                Rewind(top, if (stop.speech.isEmpty()) null else WalkEnd.STUCK)
+
+            !seen.add(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
+
+            else -> null.also { top = stop }
         }
-        top = stop
     }
-    return top
+    return result ?: Rewind(top, WalkEnd.MAX_STEPS)
 }
 
 private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int): WalkEnd? {
