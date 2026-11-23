@@ -1,6 +1,6 @@
 [versions]
-agp = "9.0.1"
-kotlin = "2.3.0"
+agp = "9.5.2"
+kotlin = "2.4.21"
 compose-bom = "2025.10.00"
 compose-floor = "1.7.0"
 activity-compose = "1.12.3"
@@ -10,7 +10,7 @@ espresso = "3.7.0"
 junit = "4.13.2"
 json = "20260814"
 detekt = "2.0.0-alpha.6"
-dokka = "2.2.0"
+dokka = "2.3.0"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
