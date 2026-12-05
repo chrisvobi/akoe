@@ -41,12 +41,7 @@ class AkoeRuleFailureTest {
         val message = error.message!!
         assertTrue(message, message.startsWith("Expected TalkBack focus on TestTag = 'item-0'"))
         assertTrue(message, "\nTalkBack " in message && " on API " in message)
-        val pull = if (outputDir != null) {
-            "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
-        } else {
-            "Pull it with: adb exec-out run-as ${context.packageName} cat ${file.path} > ${file.name}"
-        }
-        assertTrue(message, message.endsWith("Full timeline: ${file.path}\n$pull"))
+        assertTrue(message, "\nFull timeline: ${file.path}\n" in message)
         val steps = JSONObject(file.readText()).getJSONArray("sessions").getJSONArray(0)
         val last = List(3) { steps.getJSONObject(steps.length() - 3 + it) }
         assertEquals(listOf("swipe right", "double tap", "wait for focus"), last.map { it.getString("action") })

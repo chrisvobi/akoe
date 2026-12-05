@@ -51,6 +51,7 @@ dependencies {
     compileOnly(libs.android.gradle.api)
     testImplementation(libs.junit)
     testedAgp(libs.android.gradle)
+    detektPlugins(libs.detekt.ktlint.wrapper)
 }
 
 tasks.pluginUnderTestMetadata { pluginClasspath.from(testedAgp) }
@@ -59,5 +60,3 @@ detekt {
     buildUponDefaultConfig.set(true)
     config.setFrom(file("../config/detekt/detekt.yml"))
 }
-
-dependencies { detektPlugins(libs.detekt.ktlint.wrapper) }
