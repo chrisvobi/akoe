@@ -84,7 +84,7 @@ class ScreenWalk internal constructor(
 
     private fun requireComplete(assertion: String) {
         val needs = "$assertion needs a walk of the whole window"
-        if (end == WalkEnd.MAX_STEPS) throw AkoeEnvironmentError(withStops("$needs; raise walkScreen's maxSteps."))
+        if (end == WalkEnd.MAX_STEPS) throw AkoeEnvironmentError(withStops("$needs; raise maxSteps."))
         if (!complete()) fail("$needs, but this one ended $end.")
     }
 

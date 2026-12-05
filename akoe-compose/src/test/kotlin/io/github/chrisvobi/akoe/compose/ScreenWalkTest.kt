@@ -119,7 +119,7 @@ class ScreenWalkTest {
             { walk.assertStaysInWindow() },
         ).forEach { assertion ->
             val message = assertThrows(AkoeEnvironmentError::class.java) { assertion() }.message!!
-            assertTrue(message, message.contains("raise walkScreen's maxSteps."))
+            assertTrue(message, message.contains("raise maxSteps."))
         }
     }
 
