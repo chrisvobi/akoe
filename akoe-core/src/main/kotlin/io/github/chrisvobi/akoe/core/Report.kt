@@ -99,15 +99,25 @@ private fun FocusedNode.json() = JSONObject()
     .put("isCompose", isCompose)
 
 private fun JournalEvent.json(): JSONObject {
-    val json = JSONObject().put("seq", seq).put("elapsedRealtimeMs", time).put("type", this::class.simpleName)
+    val json = JSONObject().put("seq", seq).put("elapsedRealtimeMs", time)
     return when (this) {
-        is JournalEvent.Focused -> json.put("node", node.json())
-        is JournalEvent.Clicked -> json.put("node", node.json())
-        is JournalEvent.Speech -> json.put("text", text).put("utteranceId", utteranceId)
-        is JournalEvent.GestureStarted -> json.put("gesture", gesture)
-        is JournalEvent.GestureEnded -> json.put("gesture", gesture).put("outcome", outcome.name)
-        is JournalEvent.Unreadable -> json.put("driverType", type).put("error", error)
-        is JournalEvent.Other -> json.put("driverType", type)
-        is JournalEvent.FocusCleared, is JournalEvent.SpeechStopped -> json
+        is JournalEvent.Focused -> json.put("type", "Focused").put("node", node.json())
+
+        is JournalEvent.Clicked -> json.put("type", "Clicked").put("node", node.json())
+
+        is JournalEvent.Speech -> json.put("type", "Speech").put("text", text).put("utteranceId", utteranceId)
+
+        is JournalEvent.GestureStarted -> json.put("type", "GestureStarted").put("gesture", gesture)
+
+        is JournalEvent.GestureEnded ->
+            json.put("type", "GestureEnded").put("gesture", gesture).put("outcome", outcome.name)
+
+        is JournalEvent.Unreadable -> json.put("type", "Unreadable").put("driverType", type).put("error", error)
+
+        is JournalEvent.Other -> json.put("type", "Other").put("driverType", type)
+
+        is JournalEvent.FocusCleared -> json.put("type", "FocusCleared")
+
+        is JournalEvent.SpeechStopped -> json.put("type", "SpeechStopped")
     }
 }

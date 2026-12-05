@@ -77,7 +77,9 @@ internal class DeviceSetup(
     }
 
     val device: String by lazy {
-        val version = shell("dumpsys package $TALKBACK").lineSequence().map { it.trim() }
+        // Why: this goes into error messages, so a failing shell read must not replace the error.
+        val dump = runCatching { shell("dumpsys package $TALKBACK") }.getOrDefault("")
+        val version = dump.lineSequence().map { it.trim() }
             .firstOrNull { it.startsWith("versionName=") }?.removePrefix("versionName=")
         "TalkBack ${version ?: "of unknown version"} on API $apiLevel"
     }

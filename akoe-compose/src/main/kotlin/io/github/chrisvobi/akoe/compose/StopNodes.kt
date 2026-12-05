@@ -40,7 +40,12 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
     // Why: a Material Button's own accessibility node has no text; its merged Compose node has the label.
     fun describe(node: FocusedNode): String {
         val config = node.composeIdInApp()?.let { id ->
-            compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()?.config
+            // Why: this builds a failure message, so a screen that never goes idle must not replace the failure.
+            try {
+                compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()?.config
+            } catch (_: ComposeNotIdleException) {
+                null
+            }
         } ?: return node.describe()
         return node.copy(
             text = config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") ?: node.text,
