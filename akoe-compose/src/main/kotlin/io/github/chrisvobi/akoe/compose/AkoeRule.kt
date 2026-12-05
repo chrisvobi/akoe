@@ -48,7 +48,9 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private fun report(failure: Throwable, test: Description): Throwable {
         val name = "${test.className.substringAfterLast('.')}.${test.methodName}".replace(Regex("[^A-Za-z0-9._-]"), "_")
         val file = File(context.filesDir, "akoe/$name.json")
-        return reportFailure(failure, sessions.map { it.timeline }, file, AkoeDevice.description, appPackage)
+        // Why: a failing shell read here must not replace the test's own failure.
+        val device = runCatching { AkoeDevice.description }.getOrElse { "Unknown TalkBack and API level ($it)" }
+        return reportFailure(failure, sessions.map { it.timeline }, file, device, appPackage)
     }
 
     /**
