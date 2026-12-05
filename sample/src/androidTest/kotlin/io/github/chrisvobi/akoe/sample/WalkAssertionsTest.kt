@@ -1,5 +1,6 @@
 package io.github.chrisvobi.akoe.sample
 
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -24,9 +25,12 @@ class WalkAssertionsTest {
         val walk = akoe.walkScreen()
             .assertReaches(hasTestTag("save"))
             .assertSkips(hasText("Hidden"))
+            .assertSkips(hasTestTag("decorative-image"))
             .assertOrder(hasTestTag("save"), hasText("Ada Lovelace"), hasText("Plain text"), hasTestTag("open-dialog"))
 
         walk.stopFor(hasTestTag("save")).assertSpeech("Save", "Button")
+        walk.stopFor(hasContentDescription("Search")).assertSpeech("Search", "Button")
+        walk.stopFor(hasTestTag("checkout")).assertSpeech("Checkout", "Button", "Disabled")
     }
 
     @Test
@@ -81,5 +85,21 @@ class WalkAssertionsTest {
         }
 
         akoe.walkScreen().assertStopsSpeak("Delete it?", "Confirm")
+    }
+
+    @Test
+    fun assertSkipsOnlyLooksAtWhatItsOwnWalkSaw() {
+        akoe.session {
+            focusOnTag("open-dialog")
+            activate()
+            walkWindow().assertReaches(hasTestTag("confirm"))
+            navigateTo { akoe.matches(it, hasTestTag("confirm")) }
+            activate()
+        }
+
+        val screen = akoe.walkScreen()
+
+        val error = assertThrows(AkoeAssertionError::class.java) { screen.assertSkips(hasTestTag("confirm")) }
+        assertTrue(error.message, error.message!!.startsWith("No node matched TestTag = 'confirm' during the walk"))
     }
 }
