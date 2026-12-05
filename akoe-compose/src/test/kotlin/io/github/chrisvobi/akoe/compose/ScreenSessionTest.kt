@@ -42,8 +42,9 @@ class ScreenSessionTest {
     private val session = ScreenSession(
         AkoeSession(driver, fast, {}, "app"),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
-        exists = { false },
+        exists = { _, _ -> false },
         describe = { "node ${it.identity}" },
+        skipCause = { _, _ -> null },
     )
 
     private fun tag(tag: String) = SemanticsMatcher(tag) { false }

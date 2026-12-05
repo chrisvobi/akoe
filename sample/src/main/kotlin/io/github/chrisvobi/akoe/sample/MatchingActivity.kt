@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -56,9 +57,13 @@ class MatchingActivity : ComponentActivity() {
                         Modifier.size(48.dp).clickable(role = Role.Button) {}.testTag("unlabeled-icon"),
                         contentAlignment = Alignment.Center,
                     ) { Box(Modifier.size(24.dp).background(Color.Gray)) }
+                    Button(onClick = {}, modifier = Modifier.testTag("cleared-button").clearAndSetSemantics {}) {
+                        Text("Pay")
+                    }
                     Row(Modifier.clickable {}.clearAndSetSemantics { contentDescription = "Cleared card" }) {
                         Text("Hidden")
                     }
+                    Text("Decoration", Modifier.testTag("hidden-text").semantics { hideFromAccessibility() })
                     Button(onClick = { dialogOpen = true }, modifier = Modifier.testTag("open-dialog")) {
                         Text("Open dialog")
                     }

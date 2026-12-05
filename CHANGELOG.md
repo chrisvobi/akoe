@@ -47,11 +47,16 @@ minor releases may contain breaking changes; they are always listed under **Chan
   dir; the message gives the TalkBack version, the API level and the `adb` command that pulls the file.
 - `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text. Setup errors
   that depend on the device name the TalkBack version and API level.
+- When `assertReaches` or `assertOrder` fails, the message adds a likely cause guessed from the Compose semantics, such
+  as a clickable node with no label or a parent that clears its semantics. It is labelled as a guess, not TalkBack's
+  own reasoning.
 
 ### Changed
 
 - `focusOnTag` throws `AkoeEnvironmentError` instead of `IllegalStateException` when no node has the tag or the node
   does not take focus.
+- `assertSkips` also checks nodes that scrolled away during the walk, such as a row at the top of a list, instead of
+  failing with "No node matches".
 - `assertFocused` fails when TalkBack's focus keeps moving for the whole step timeout, instead of checking whichever
   node it was on last.
 

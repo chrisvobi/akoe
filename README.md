@@ -29,7 +29,9 @@ val compose = createAndroidComposeRule<MainActivity>()
 
 An Akoe failure says what was expected, where TalkBack's focus went and what it said, and which TalkBack
 version and API level ran the test. `AkoeRule` also saves every TalkBack step of the failed test as JSON in
-the app's files dir, and the message ends with the command that pulls it:
+the app's files dir, and the message ends with the command that pulls it. When `assertReaches` fails, the message also
+guesses a likely cause from the Compose semantics (for example a clickable node with no label); it is a heuristic, not
+TalkBack's own reasoning.
 
 ```bash
 adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>.json > <Test>.<method>.json
