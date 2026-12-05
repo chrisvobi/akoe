@@ -73,13 +73,14 @@ class AkoeSession internal constructor(
      * swipes each way plus a few to find and hear the first stop. If it cannot get back to the top, the walk ends
      * [WalkEnd.MAX_STEPS], [WalkEnd.LOOP] or [WalkEnd.FOCUS_LOST] even if it wrapped. With nothing focused, the first
      * swipe that focuses something starts it. Moving into the keyboard or another window of the app, either way, ends
-     * the walk ([WalkEnd.OTHER_WINDOW]); a start or an exit in system UI or another app is an environment error.
+     * the walk ([WalkEnd.OTHER_WINDOW]); a start in the keyboard, or a start or an exit in system UI or another app, is
+     * an environment error.
      */
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
         val from = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
-        requireInApp(from.node, appPackage)
+        requireWalkStart(from.node, appPackage)
         val rewound = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) }
         rewound.exit?.let { exit ->
             requireInApp(exit.node, appPackage)
@@ -92,7 +93,7 @@ class AkoeSession internal constructor(
                 swipe(SwipeDirection.RIGHT)
                 swipe(SwipeDirection.LEFT).stop
             } ?: warmUp()
-        requireInApp(start.node, appPackage)
+        requireWalkStart(start.node, appPackage)
         val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
         walk.exit?.let { requireInApp(it.node, appPackage) }
         val complete = walk.end == WalkEnd.EDGE_THEN_WRAP || walk.end == WalkEnd.WRAP
@@ -205,6 +206,16 @@ internal fun requireInApp(node: FocusedNode?, appPackage: String) {
         throw AkoeEnvironmentError(
             "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
                 "${node.describe()}. A system dialog or another app is covering the screen.",
+        )
+    }
+}
+
+private fun requireWalkStart(node: FocusedNode, appPackage: String) {
+    requireInApp(node, appPackage)
+    if (node.isKeyboard) {
+        throw AkoeEnvironmentError(
+            "TalkBack focus is on ${node.describe()}, so the walk would cover the keyboard instead of the app. " +
+                "Close the keyboard before walking, e.g. one an earlier test left open.",
         )
     }
 }

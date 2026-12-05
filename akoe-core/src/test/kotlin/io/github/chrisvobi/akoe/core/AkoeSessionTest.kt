@@ -367,6 +367,16 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun walkWindowStartingInTheKeyboardIsAnEnvironmentError() {
+        driver.focused = node(9, packageName = "keyboard").copy(isKeyboard = true)
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+
+        assertTrue(error.message, "in the on-screen keyboard" in error.message!!)
+        assertTrue(gestures().isEmpty())
+    }
+
+    @Test
     fun walkWindowEndsWhenFocusMovesIntoAnotherWindowOfTheApp() {
         screen(node(1), node(2, windowId = 2))
         driver.focused = node(1)

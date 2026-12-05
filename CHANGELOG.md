@@ -24,7 +24,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   lists TalkBack scrolls keep animating.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
-  why the walk ended (`WalkEnd`). Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
+  why the walk ended (`WalkEnd`). Focus that moves into system UI or another app, or that starts in the on-screen
+  keyboard, is an `AkoeEnvironmentError`.
 - `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
   `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
   `assertSkips`, `assertOrder` and `assertStopsSpeak` fail on a walk that did not cover the whole screen; if it ran
