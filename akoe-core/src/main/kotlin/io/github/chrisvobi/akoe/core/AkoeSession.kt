@@ -31,7 +31,7 @@ private const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
- * focus in another app is an environment error. Get one from `AkoeRule.session`.
+ * focus in another app is an environment error.
  */
 class AkoeSession internal constructor(
     private val driver: DriverClient,
@@ -85,7 +85,7 @@ class AkoeSession internal constructor(
         val rewound = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) }
         rewound.exit?.let { exit ->
             requireExitInApp(exit)
-            return Walk(listOf(rewound.top ?: from), WalkEnd.OTHER_WINDOW, exit)
+            return Walk(listOfNotNull(rewound.top), WalkEnd.OTHER_WINDOW, exit)
         }
         val top = rewound.top ?: warmUp()
         // Why: a top that was focused before the walk has not been spoken; step off it and back to hear it.
