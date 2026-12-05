@@ -36,16 +36,24 @@ class ScreenSession internal constructor(
     fun focusOnTag(tag: String) = session.focusOnTag(tag)
 
     /**
-     * Swipes "next" until TalkBack stops at a node [predicate] accepts, and returns that stop. Fails if TalkBack comes
-     * back to a node it already visited, is stuck, or [maxSteps] swipes pass.
+     * Waits for TalkBack's focus to settle, then swipes "next" until TalkBack stops at a node [predicate] accepts, and
+     * returns that stop. Fails if TalkBack comes back to a node it already visited, is stuck, or [maxSteps] swipes
+     * pass.
      */
-    fun navigateTo(maxSteps: Int = 100, predicate: (Stop) -> Boolean): Stop = session.navigateTo(maxSteps, predicate)
+    fun navigateTo(maxSteps: Int = 100, predicate: (Stop) -> Boolean): Stop {
+        settledFocus()
+        return session.navigateTo(maxSteps, predicate)
+    }
 
     /**
-     * Walks the window that has focus, e.g. a dialog, like `AkoeRule.walkScreen`: "previous" back to its top, then
-     * "next" until TalkBack wraps.
+     * Waits for TalkBack's focus to settle, then walks the window that has it, e.g. a dialog, like
+     * `AkoeRule.walkScreen`: "previous" back to its top, then "next" until TalkBack wraps.
      */
-    fun walkWindow(maxSteps: Int = 100): ScreenWalk = ScreenWalk(session.walkWindow(maxSteps), matches, exists)
+    fun walkWindow(maxSteps: Int = 100): ScreenWalk {
+        // Why: right after activate() opens a dialog, focus can still be on the screen behind it.
+        settledFocus()
+        return ScreenWalk(session.walkWindow(maxSteps), matches, exists)
+    }
 
     /**
      * Waits until TalkBack's focus stays on one node, then fails unless [matcher] matches it. TalkBack has no focus for

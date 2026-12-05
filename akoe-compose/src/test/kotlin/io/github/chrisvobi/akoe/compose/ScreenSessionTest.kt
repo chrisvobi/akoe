@@ -73,6 +73,20 @@ class ScreenSessionTest {
     }
 
     @Test
+    fun navigateToAndWalkWindowWaitForFocusToSettleFirst() {
+        val settling = ScreenSession(
+            AkoeSession(unused, AkoeConfig(), {}, "app"),
+            matches = { _, _ -> false },
+            exists = { false },
+            settledFocus = { error("settled") },
+        )
+
+        val settledFirst = { call: () -> Unit -> assertThrows(IllegalStateException::class.java, call).message }
+        assertEquals("settled", settledFirst { settling.navigateTo { true } })
+        assertEquals("settled", settledFirst { settling.walkWindow() })
+    }
+
+    @Test
     fun navigationAssertIsChecksTheStopAfterTheGesture() = with(session) {
         val toDelete = Navigation(moved = true, Stop(delete, listOf("Delete", "Button")))
 

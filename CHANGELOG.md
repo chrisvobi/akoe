@@ -33,7 +33,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
 - `ScreenSession` assertions: `assertFocused(matcher)` waits for TalkBack's focus to settle on one node before it
   checks it, `navigateTo { stop -> ... }` swipes "next" until a stop matches, `navigation.assertIs(matcher)` checks
-  where a gesture left focus, and `walkWindow()` walks the window that has focus, such as a dialog.
+  where a gesture left focus, and `walkWindow()` walks the window that has focus, such as a dialog. `navigateTo` and
+  `walkWindow` first wait for focus to settle, e.g. into a dialog `activate()` just opened.
 - `ScreenWalk.assertStaysInWindow()` fails if TalkBack's focus leaves the walked window, e.g. from a dialog to the
   screen behind it.
 - `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a
