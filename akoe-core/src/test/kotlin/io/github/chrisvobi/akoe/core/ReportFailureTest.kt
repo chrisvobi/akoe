@@ -32,7 +32,7 @@ class ReportFailureTest {
         timelines,
         folder.root.resolve("akoe/Test.method.json"),
         "TalkBack 16.0 on API 36",
-        "app",
+        "Pull it with: adb pull",
     )
 
     @Test
@@ -44,8 +44,7 @@ class ReportFailureTest {
         val file = folder.root.resolve("akoe/Test.method.json")
         assertTrue(report is AkoeAssertionError)
         assertEquals(
-            "Expected X.\nTalkBack 16.0 on API 36.\nFull timeline: ${file.path}\n" +
-                "Pull it with: adb exec-out run-as app cat ${file.path} > Test.method.json",
+            "Expected X.\nTalkBack 16.0 on API 36.\nFull timeline: ${file.path}\nPull it with: adb pull",
             report.message,
         )
         assertEquals(failure.stackTrace.toList(), report.stackTrace.toList())

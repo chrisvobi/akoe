@@ -22,7 +22,8 @@ class AkoeRuleFailureTest {
     @Test
     fun aFailedTestSavesItsTimelineAndSaysHowToPullIt() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val file = File(context.filesDir, "akoe/Sample.fails.json").apply { delete() }
+        val outputDir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        val file = File(outputDir ?: context.filesDir.path, "akoe/Sample.fails.json").apply { delete() }
         val akoe = AkoeRule(createAndroidComposeRule<ListActivity>())
         val failing = object : Statement() {
             override fun evaluate() = akoe.session {
@@ -40,8 +41,12 @@ class AkoeRuleFailureTest {
         val message = error.message!!
         assertTrue(message, message.startsWith("Expected TalkBack focus on TestTag = 'item-0'"))
         assertTrue(message, "\nTalkBack " in message && " on API " in message)
-        val pull = "Pull it with: adb exec-out run-as ${context.packageName} cat ${file.path} > ${file.name}"
-        assertTrue(message, message.endsWith(pull))
+        val pull = if (outputDir != null) {
+            "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
+        } else {
+            "Pull it with: adb exec-out run-as ${context.packageName} cat ${file.path} > ${file.name}"
+        }
+        assertTrue(message, message.endsWith("Full timeline: ${file.path}\n$pull"))
         val steps = JSONObject(file.readText()).getJSONArray("sessions").getJSONArray(0)
         val last = List(3) { steps.getJSONObject(steps.length() - 3 + it) }
         assertEquals(listOf("swipe right", "double tap", "wait for focus"), last.map { it.getString("action") })

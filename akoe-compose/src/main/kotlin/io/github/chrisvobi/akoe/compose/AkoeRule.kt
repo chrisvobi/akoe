@@ -18,14 +18,16 @@ import java.io.File
 
 /**
  * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
- * declare only this rule as `@get:Rule`. TalkBack is enabled once per run; register `AkoeRunListener` to
- * restore the device afterwards. While Akoe waits for TalkBack it advances the Compose main clock, even with
- * `autoAdvance` off. When a test fails with an Akoe error, every TalkBack step of the test is saved as JSON in
- * the app's files dir and the error message says how to pull it.
+ * declare only this rule as `@get:Rule`. TalkBack is enabled once per run; `AkoeRunListener` (the Gradle plugin
+ * registers it) restores the device afterwards. While Akoe waits for TalkBack it advances the Compose main clock,
+ * even with `autoAdvance` off. When a test fails with an Akoe error, every TalkBack step of the test is saved as JSON
+ * and the message says where: Gradle's `connectedAndroidTest` copies it to the module's
+ * `build/outputs/connected_android_test_additional_output/`; otherwise it stays in the app's files dir.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val appPackage = context.packageName
+    private val outputDir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
     private val stopNodes = StopNodes(compose, appPackage)
     private val sessions = mutableListOf<AkoeSession>()
 
@@ -47,8 +49,13 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
 
     private fun report(failure: Throwable, test: Description): Throwable {
         val name = "${test.className}.${test.methodName}".replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val file = File(context.filesDir, "akoe/$name.json")
-        return reportFailure(failure, sessions.map { it.timeline }, file, AkoeDevice.description, appPackage)
+        val file = File(outputDir ?: context.filesDir.path, "akoe/$name.json")
+        val pull = if (outputDir != null) {
+            "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
+        } else {
+            "Pull it with: adb exec-out run-as $appPackage cat ${file.path} > ${file.name}"
+        }
+        return reportFailure(failure, sessions.map { it.timeline }, file, AkoeDevice.description, pull)
     }
 
     /**
