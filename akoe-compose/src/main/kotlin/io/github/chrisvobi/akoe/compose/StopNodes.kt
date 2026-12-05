@@ -67,7 +67,7 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
         } catch (_: ComposeNotIdleException) {
             return null
         }
-        return if (node == null) "no node matched it during the walk; check the matcher." else node.guessCause()
+        return if (node == null) NOTHING_MATCHED else node.guessCause()
     }
 
     // Why: a node in a lazy list is disposed once it scrolls away, so look in the trees seen at the walk's stops too.
@@ -83,6 +83,9 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
     private fun fetch(matcher: SemanticsMatcher, useUnmergedTree: Boolean) =
         compose.onAllNodes(matcher, useUnmergedTree).fetchSemanticsNodes(atLeastOneRootRequired = false)
 }
+
+private const val NOTHING_MATCHED =
+    "no node matched it during the walk: the matcher is wrong, or the walk never got there."
 
 private val anyNode = SemanticsMatcher("any node") { true }
 
