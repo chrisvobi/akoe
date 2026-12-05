@@ -106,6 +106,7 @@ private fun FocusedNode.json() = JSONObject()
     .put("windowId", windowId)
     .put("composeId", composeId)
     .put("isCompose", isCompose)
+    .put("isKeyboard", isKeyboard)
 
 private fun JournalEvent.json(): JSONObject {
     val json = JSONObject().put("seq", seq).put("elapsedRealtimeMs", time)
