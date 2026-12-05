@@ -178,10 +178,14 @@ class DeviceSetupTest {
 
     @Test
     fun deviceNamesTheTalkBackVersionAndApiLevel() {
-        assertEquals("TalkBack 16.0.0 on API 36", setup.device())
+        assertEquals("TalkBack 16.0.0 on API 36", setup.device)
+    }
 
+    @Test
+    fun deviceSaysWhenTheTalkBackVersionIsUnknown() {
         responses.remove("dumpsys package $TALKBACK")
-        assertEquals("TalkBack of unknown version on API 36", setup.device())
+
+        assertEquals("TalkBack of unknown version on API 36", setup.device)
     }
 
     @Test

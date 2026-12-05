@@ -78,7 +78,7 @@ object AkoeDevice {
     }
 
     /** The TalkBack version and API level, e.g. `TalkBack 16.0.0 on API 36`, for failure reports. */
-    val description: String by lazy { setup.device() }
+    val description: String get() = setup.device
 
     /** Runs [command] through `UiAutomation` with shell rights. There is no shell: no quoting or pipes. */
     fun shell(command: String): String =

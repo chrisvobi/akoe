@@ -53,7 +53,7 @@ class SessionAssertionsTest {
 
         val lines = error.message!!.lines()
         assertEquals(
-            "Expected TalkBack focus on TestTag = 'delete', but it is on text \"Back\", role Button, testTag 'back'.",
+            "Expected TalkBack focus on TestTag = 'delete', but it is on text \"Back\", testTag 'back'.",
             lines.first(),
         )
         assertEquals("TalkBack steps:", lines[1])

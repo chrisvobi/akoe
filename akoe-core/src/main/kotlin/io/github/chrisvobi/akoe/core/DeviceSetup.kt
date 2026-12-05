@@ -46,7 +46,7 @@ internal class DeviceSetup(
         if (!stopTalkBack()) {
             throw AkoeEnvironmentError(
                 "TalkBack did not stop while restarting it to use the Akoe speech engine. (waited $timeoutMs ms; " +
-                    "${device()})",
+                    "$device)",
             )
         }
         shell("settings put secure $SERVICES $TALKBACK_SERVICE:$DRIVER_SERVICE")
@@ -76,10 +76,10 @@ internal class DeviceSetup(
         if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
     }
 
-    fun device(): String {
+    val device: String by lazy {
         val version = shell("dumpsys package $TALKBACK").lineSequence().map { it.trim() }
             .firstOrNull { it.startsWith("versionName=") }?.removePrefix("versionName=")
-        return "TalkBack ${version ?: "of unknown version"} on API $apiLevel"
+        "TalkBack ${version ?: "of unknown version"} on API $apiLevel"
     }
 
     fun talkBackUid(): Int = shell("pm list packages -U $TALKBACK").lines()
@@ -100,7 +100,7 @@ internal class DeviceSetup(
 
     private fun await(failure: String, condition: () -> Boolean) {
         if (!waitUntil(timeoutMs, condition = condition)) {
-            throw AkoeEnvironmentError("$failure (waited $timeoutMs ms; ${device()})")
+            throw AkoeEnvironmentError("$failure (waited $timeoutMs ms; $device)")
         }
     }
 

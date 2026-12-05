@@ -16,7 +16,7 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
 
     // Why: a row scrolled off-screen is disposed, so its nodes must be kept while TalkBack is on it.
     fun capture(stop: Stop) {
-        val id = stop.composeIdInApp() ?: return
+        val id = stop.node.composeIdInApp() ?: return
         captured[stop] = try {
             unmergedNodes(id)
         } catch (e: ComposeNotIdleException) {
@@ -31,7 +31,7 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
                     "match it: ${stop.node}",
             )
         }
-        val id = stop.composeIdInApp() ?: return false
+        val id = stop.node.composeIdInApp() ?: return false
         val live = compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false)
         val nodes = if (live.isEmpty()) captured[stop].orEmpty() else live + unmergedNodes(id)
         return nodes.any(matcher::matches)
@@ -39,16 +39,15 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
 
     // Why: a Material Button's own accessibility node has no text; its merged Compose node has the label.
     fun describe(node: FocusedNode): String {
-        val config = node.composeId?.takeIf { node.packageName == appPackage }?.let { id ->
+        val config = node.composeIdInApp()?.let { id ->
             compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()?.config
-        }
-        return listOfNotNull(
-            config?.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.let { "text \"$it\"" },
-            config?.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
-                ?.let { "contentDescription \"$it\"" },
-            config?.getOrNull(SemanticsProperties.Role)?.let { "role $it" },
-            config?.getOrNull(SemanticsProperties.TestTag)?.let { "testTag '$it'" },
-        ).ifEmpty { listOf(node.describe()) }.joinToString(", ")
+        } ?: return node.describe()
+        return node.copy(
+            text = config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") ?: node.text,
+            contentDescription = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+                ?: node.contentDescription,
+            viewId = config.getOrNull(SemanticsProperties.TestTag) ?: node.viewId,
+        ).describe()
     }
 
     fun exists(matcher: SemanticsMatcher): Boolean = listOf(false, true).any { unmerged ->
@@ -56,7 +55,7 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
     }
 
     // Why: compose ids are unique per process only, so another app's node can share an id with one of ours.
-    private fun Stop.composeIdInApp(): Int? = node.composeId?.takeIf { node.packageName == appPackage }
+    private fun FocusedNode.composeIdInApp(): Int? = composeId?.takeIf { packageName == appPackage }
 
     private fun unmergedNodes(id: Int): List<SemanticsNode> {
         val query = compose.onAllNodes(hasId(id), useUnmergedTree = true)
