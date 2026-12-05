@@ -39,7 +39,8 @@ class ScreenWalk internal constructor(
 
     /**
      * Fails if TalkBack stopped at a node [matcher] matches. It also fails if no node matched [matcher] now or at any
-     * stop of the walk, because then it proves nothing.
+     * stop of the walk, because then it proves nothing. A node that scrolled away is matched against the unmerged tree
+     * only, so a matcher that needs merged semantics (text plus click action) does not find it.
      */
     fun assertSkips(matcher: SemanticsMatcher): ScreenWalk = apply {
         requireComplete("assertSkips")

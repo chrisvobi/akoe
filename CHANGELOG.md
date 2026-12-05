@@ -47,8 +47,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   dir; the message gives the TalkBack version, the API level and the `adb` command that pulls the file.
 - `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text. Setup errors
   that depend on the device name the TalkBack version and API level.
-- When `assertReaches` fails, the message adds a likely cause guessed from the Compose semantics, such as a clickable
-  node with no label or a parent that clears its semantics. It is labelled as a guess, not TalkBack's own reasoning.
+- When `assertReaches` or `assertOrder` fails, the message adds a likely cause guessed from the Compose semantics, such
+  as a clickable node with no label or a parent that clears its semantics. It is labelled as a guess, not TalkBack's
+  own reasoning.
 
 ### Changed
 
