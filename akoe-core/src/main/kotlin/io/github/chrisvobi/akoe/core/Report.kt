@@ -6,13 +6,19 @@ import java.io.File
 
 private const val TRANSCRIPT_STEPS = 10
 
-/** The node as failure messages name it: its text, content description and id, or else its class. */
+/**
+ * The node as failure messages name it: its text, content description and id, or else its class, and whether it is in
+ * the on-screen keyboard.
+ */
 @InternalAkoeApi
-fun FocusedNode.describe(): String = listOfNotNull(
-    text?.let { "text \"$it\"" },
-    contentDescription?.let { "contentDescription \"$it\"" },
-    viewId?.let { if (":id/" in it) "viewId '$it'" else "testTag '$it'" },
-).ifEmpty { listOf("a $className with no text") }.joinToString(", ")
+fun FocusedNode.describe(): String {
+    val name = listOfNotNull(
+        text?.let { "text \"$it\"" },
+        contentDescription?.let { "contentDescription \"$it\"" },
+        viewId?.let { if (":id/" in it) "viewId '$it'" else "testTag '$it'" },
+    ).ifEmpty { listOf("a $className with no text") }.joinToString(", ")
+    return if (isKeyboard) "$name, in the on-screen keyboard" else name
+}
 
 /** One numbered line per stop: what TalkBack said there, or the node, named by [describe], if it said nothing. */
 @InternalAkoeApi

@@ -22,32 +22,20 @@ class KeyboardTest {
     val akoe = AkoeRule(createAndroidComposeRule<FormActivity>())
 
     @Test
-    fun aWalkEndsWhereTalkBackMovesIntoTheKeyboard() {
-        val walk = akoe.session {
+    fun aWalkEndsWhereTalkBackMovesIntoTheKeyboardAndFocusThereIsNotTheApp() {
+        akoe.session {
             focusOnTag("name")
             activate()
-            walkWindow()
+
+            val walk = walkWindow()
+
+            assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
+            walk.assertReaches(hasTestTag("submit"))
+            val key = walk.exit!!
+            assertTrue("$key", key.node.isKeyboard)
+            assertFalse(akoe.matches(key, SemanticsMatcher("any node") { true }))
+            val error = assertThrows(AkoeAssertionError::class.java) { assertFocused(hasTestTag("submit")) }
+            assertTrue(error.message, ", in the on-screen keyboard." in error.message!!.lines().first())
         }
-
-        assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
-        walk.assertReaches(hasTestTag("submit"))
-        val key = walk.exit!!
-        assertTrue("$key", key.node.isKeyboard)
-        assertFalse(akoe.matches(key, SemanticsMatcher("any node") { true }))
-    }
-
-    @Test
-    fun assertFocusedFailsWhenFocusIsInTheKeyboard() {
-        val error = assertThrows(AkoeAssertionError::class.java) {
-            akoe.session {
-                focusOnTag("name")
-                activate()
-                navigateTo { it.node.isKeyboard }
-                assertFocused(hasTestTag("submit"))
-            }
-        }
-
-        val expected = "Expected TalkBack focus on TestTag = 'submit', but it is in the on-screen keyboard"
-        assertTrue(error.message, error.message!!.startsWith(expected))
     }
 }

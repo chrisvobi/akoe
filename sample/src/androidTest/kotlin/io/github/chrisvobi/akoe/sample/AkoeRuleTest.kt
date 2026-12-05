@@ -85,10 +85,10 @@ class AkoeRuleTest {
             back.assertIs(hasTestTag("item-2"))
         }
     }
+}
 
-    private fun assertWalksEveryRow(walk: ScreenWalk) {
-        val visited = walk.stops.map { it.node.viewId }
-        assertEquals("$visited", WalkEnd.EDGE_THEN_WRAP, walk.end)
-        assertEquals((0..39).map { "item-$it" }, visited)
-    }
+internal fun assertWalksEveryRow(walk: ScreenWalk) {
+    val visited = walk.stops.map { it.node.viewId }
+    assertEquals("$visited", WalkEnd.EDGE_THEN_WRAP, walk.end)
+    assertEquals((0..39).map { "item-$it" }, visited)
 }

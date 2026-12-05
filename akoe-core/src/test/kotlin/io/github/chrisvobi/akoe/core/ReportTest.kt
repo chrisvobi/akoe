@@ -16,6 +16,7 @@ class ReportTest {
     fun describeNamesTextDescriptionAndIdOrElseTheClass() {
         assertEquals("contentDescription \"Back\", testTag 'back'", back.describe())
         assertEquals("a android.view.View with no text", icon.describe())
+        assertEquals("text \"q\", in the on-screen keyboard", icon.copy(text = "q", isKeyboard = true).describe())
         assertEquals(
             "text \"OK\", viewId 'com.example:id/ok'",
             icon.copy(text = "OK", viewId = "com.example:id/ok").describe(),
