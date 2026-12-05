@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -131,6 +132,7 @@ internal class DriverService :
             "contentDescription" to node.contentDescription?.toString(),
             "bounds" to listOf(bounds.left, bounds.top, bounds.right, bounds.bottom),
             "windowId" to node.windowId,
+            "isKeyboard" to (node.window?.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD),
         )
     }
 

@@ -247,4 +247,12 @@ class SettleTest {
 
         assertThrows(AkoeEnvironmentError::class.java) { driver.settledFocus(AkoeConfig(), {}, "app", clock) }
     }
+
+    @Test
+    fun settledFocusInTheKeyboardIsNotAnEnvironmentError() {
+        val key = node(1, packageName = "keyboard").copy(isKeyboard = true)
+        driver.focused = key
+
+        assertEquals(SettledFocus(key, true), driver.settledFocus(AkoeConfig(), {}, "app", clock))
+    }
 }

@@ -33,7 +33,7 @@ private const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
- * focus in another app is an environment error.
+ * focus in another app is an environment error; the on-screen keyboard counts as part of the app.
  */
 class AkoeSession internal constructor(
     private val driver: DriverClient,
@@ -42,7 +42,6 @@ class AkoeSession internal constructor(
     private val appPackage: String,
     private val clock: Clock,
     private val onStop: (Stop) -> Unit,
-    private val keyboards: () -> Set<String>,
 ) {
     /** [onStop] sees every step's stop as soon as TalkBack has settled on it. */
     @InternalAkoeApi
@@ -52,7 +51,7 @@ class AkoeSession internal constructor(
         pump: FramePump,
         appPackage: String,
         onStop: (Stop) -> Unit = {},
-    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop, AkoeDevice::keyboardPackages)
+    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop)
 
     private val steps = mutableListOf<TimelineStep>()
 
@@ -81,12 +80,9 @@ class AkoeSession internal constructor(
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
         val from = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
         requireInApp(from.node, appPackage)
-        val requireExitInApp = { exit: Stop ->
-            if (exit.node.packageName !in keyboards()) requireInApp(exit.node, appPackage)
-        }
         val rewound = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) }
         rewound.exit?.let { exit ->
-            requireExitInApp(exit)
+            requireInApp(exit.node, appPackage)
             return Walk(listOfNotNull(rewound.top), WalkEnd.OTHER_WINDOW, exit)
         }
         val top = rewound.top ?: warmUp()
@@ -98,7 +94,7 @@ class AkoeSession internal constructor(
             } ?: warmUp()
         requireInApp(start.node, appPackage)
         val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
-        walk.exit?.let(requireExitInApp)
+        walk.exit?.let { requireInApp(it.node, appPackage) }
         val complete = walk.end == WalkEnd.EDGE_THEN_WRAP || walk.end == WalkEnd.WRAP
         return rewound.missed?.takeIf { complete }?.let { walk.copy(end = it) } ?: walk
     }
@@ -205,7 +201,7 @@ class AkoeSession internal constructor(
 }
 
 internal fun requireInApp(node: FocusedNode?, appPackage: String) {
-    if (node != null && node.packageName != appPackage) {
+    if (node != null && !node.isKeyboard && node.packageName != appPackage) {
         throw AkoeEnvironmentError(
             "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
                 "${node.describe()}. A system dialog or another app is covering the screen.",

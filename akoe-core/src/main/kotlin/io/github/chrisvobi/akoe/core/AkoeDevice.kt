@@ -86,11 +86,5 @@ object AkoeDevice {
             .bufferedReader()
             .use { it.readText() }
 
-    internal fun keyboardPackages(): Set<String> =
-        parseKeyboardPackages(shell("settings get secure enabled_input_methods"))
-
     private fun driverConnected(): Boolean = !client.request("focused").has("error")
 }
-
-internal fun parseKeyboardPackages(enabledInputMethods: String): Set<String> =
-    enabledInputMethods.trim().split(':').map { it.substringBefore('/') }.filter { '.' in it }.toSet()

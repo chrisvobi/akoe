@@ -13,7 +13,7 @@ class AkoeSessionTest {
     private val config = AkoeConfig()
     private var pumps = 0
     private val observed = mutableListOf<Stop>()
-    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add) { setOf("keyboard") }
+    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add)
 
     private fun focusOnGesture(node: FocusedNode, vararg speech: String) {
         driver.onGesture = {
@@ -356,7 +356,7 @@ class AkoeSessionTest {
 
     @Test
     fun walkWindowEndsWhenFocusMovesIntoTheKeyboard() {
-        screen(node(1), node(2), node(9, packageName = "keyboard", windowId = 2))
+        screen(node(1), node(2), node(9, packageName = "keyboard", windowId = 2).copy(isKeyboard = true))
         driver.focused = node(1)
 
         val walk = session.walkWindow()

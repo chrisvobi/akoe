@@ -50,6 +50,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - When `assertReaches` or `assertOrder` fails, the message adds a likely cause guessed from the Compose semantics, such
   as a clickable node with no label or a parent that clears its semantics. It is labelled as a guess, not TalkBack's
   own reasoning.
+- `FocusedNode.isKeyboard` tells whether the node is in the on-screen keyboard. The driver APK must come from the same
+  Akoe release.
 
 ### Changed
 
@@ -59,5 +61,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   failing with "No node matches".
 - `assertFocused` fails when TalkBack's focus keeps moving for the whole step timeout, instead of checking whichever
   node it was on last.
+- TalkBack focus in the on-screen keyboard is no longer reported as "another app is covering the screen":
+  `navigateNext`, `navigatePrevious` and `navigateTo` follow it there, and `assertFocused` fails with
+  `AkoeAssertionError` saying focus is in the keyboard.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main

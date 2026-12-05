@@ -72,6 +72,18 @@ class ScreenSessionTest {
     }
 
     @Test
+    fun assertFocusedSaysWhenFocusIsInTheKeyboard() {
+        focus = FocusedNode(3, null, "keyboard", null, "q", null, Bounds(0, 0, 1, 1), 5, isKeyboard = true)
+
+        val message = failure { session.assertFocused(tag("delete")) }
+
+        assertEquals(
+            "Expected TalkBack focus on delete, but it is in the on-screen keyboard, on node 3.",
+            message.lines()[0],
+        )
+    }
+
+    @Test
     fun assertFocusedFailsWhenFocusKeepsMoving() {
         val moving = generateSequence(back) { if (it == back) delete else back }.iterator()
         read = { moving.next() }

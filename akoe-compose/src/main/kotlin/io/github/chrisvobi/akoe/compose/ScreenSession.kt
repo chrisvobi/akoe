@@ -74,6 +74,7 @@ class ScreenSession internal constructor(
                     "${describe(node)}.",
             )
         }
+        if (node.isKeyboard) fail("$expected, but it is in the on-screen keyboard, on ${describe(node)}.")
         if (!matches(Stop(node, emptyList()), matcher)) fail("$expected, but it is on ${describe(node)}.")
     }
 
