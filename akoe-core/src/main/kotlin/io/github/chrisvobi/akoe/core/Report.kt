@@ -15,28 +15,30 @@ fun FocusedNode.describe(): String = listOfNotNull(
     viewId?.let { if (":id/" in it) "viewId '$it'" else "testTag '$it'" },
 ).ifEmpty { listOf("a $className with no text") }.joinToString(", ")
 
-/** One numbered line per stop: what TalkBack said there, or the node if it said nothing. */
+/** One numbered line per stop: what TalkBack said there, or the node, named by [describe], if it said nothing. */
 @InternalAkoeApi
-fun List<Stop>.numbered(): String = withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.said()}" }
+fun List<Stop>.numbered(describe: (FocusedNode) -> String = FocusedNode::describe): String =
+    withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.said(describe)}" }
 
-/** The last steps of a timeline, one numbered line each, under a heading. */
+/** The last steps of a timeline, one numbered line each, under a heading; [describe] names silent nodes. */
 @InternalAkoeApi
-fun List<TimelineStep>.transcript(): String {
+fun List<TimelineStep>.transcript(describe: (FocusedNode) -> String = FocusedNode::describe): String {
     if (isEmpty()) return "No TalkBack steps yet."
     val skipped = (size - TRANSCRIPT_STEPS).coerceAtLeast(0)
     val heading = if (skipped > 0) "The last $TRANSCRIPT_STEPS of $size TalkBack steps:" else "TalkBack steps:"
-    val lines = drop(skipped).withIndex().map { (i, step) -> "  ${skipped + i + 1}. ${step.line()}" }
+    val lines = drop(skipped).withIndex().map { (i, step) -> "  ${skipped + i + 1}. ${step.line(describe)}" }
     return (listOf(heading) + lines).joinToString("\n")
 }
 
-private fun Stop.said(): String = if (speech.isEmpty()) node.describe() else speech.toString()
+private fun Stop.said(describe: (FocusedNode) -> String): String =
+    if (speech.isEmpty()) describe(node) else speech.toString()
 
-private fun TimelineStep.line(): String {
+private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
     val outcome = when {
         error != null -> "failed: $error"
         stop == null -> "nothing has focus"
-        !moved && action.startsWith("swipe") -> "focus stayed, ${stop.said()}"
-        else -> stop.said()
+        !moved && action.startsWith("swipe") -> "focus stayed, ${stop.said(describe)}"
+        else -> stop.said(describe)
     }
     return "$action -> $outcome" + if (timedOut) " (TalkBack did not go quiet in time)" else ""
 }

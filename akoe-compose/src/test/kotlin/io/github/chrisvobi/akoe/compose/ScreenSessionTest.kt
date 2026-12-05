@@ -10,7 +10,6 @@ import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Navigation
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.SwipeDirection
-import io.github.chrisvobi.akoe.core.describe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -44,7 +43,7 @@ class ScreenSessionTest {
         AkoeSession(driver, fast, {}, "app"),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { false },
-        describe = FocusedNode::describe,
+        describe = { "node ${it.identity}" },
     )
 
     private fun tag(tag: String) = SemanticsMatcher(tag) { false }
@@ -64,9 +63,9 @@ class ScreenSessionTest {
         focus = back
 
         assertEquals(
-            "Expected TalkBack focus on delete, but it is on contentDescription \"Back\".\n" +
+            "Expected TalkBack focus on delete, but it is on node 1.\n" +
                 "TalkBack steps:\n" +
-                "  1. wait for focus -> contentDescription \"Back\"",
+                "  1. wait for focus -> node 1",
             failure { session.assertFocused(tag("delete")) },
         )
     }
@@ -107,7 +106,7 @@ class ScreenSessionTest {
 
         toDelete.assertIs(tag("delete"))
         assertEquals(
-            "Expected the gesture to focus back, but TalkBack is on text \"Delete\", testTag 'delete', saying " +
+            "Expected the gesture to focus back, but TalkBack is on node 2, saying " +
                 "[Delete, Button].\nNo TalkBack steps yet.",
             failure { toDelete.assertIs(tag("back")) },
         )

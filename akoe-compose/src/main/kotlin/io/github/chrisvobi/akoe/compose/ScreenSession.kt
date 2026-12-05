@@ -86,5 +86,6 @@ class ScreenSession internal constructor(
         }
     }
 
-    private fun fail(message: String): Nothing = throw AkoeAssertionError("$message\n${session.timeline.transcript()}")
+    private fun fail(message: String): Nothing =
+        throw AkoeAssertionError("$message\n${session.timeline.transcript(describe)}")
 }

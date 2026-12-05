@@ -94,7 +94,7 @@ class ScreenWalk internal constructor(
     private fun fail(message: String): Nothing = throw AkoeAssertionError(withStops(message))
 
     private fun withStops(message: String) =
-        "$message\nThe walk ended $end after ${stops.size} stops:\n" + stops.numbered()
+        "$message\nThe walk ended $end after ${stops.size} stops:\n" + stops.numbered(describe)
 }
 
 /** Fails unless TalkBack said [utterances] at this stop, in this order; it may have said more around them. */
