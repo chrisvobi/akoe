@@ -42,7 +42,8 @@ real screens:
   on-screen keyboard open.
 
 Tests marked `@KnownIssue` show a real accessibility bug and fail on purpose. They are excluded by default; run only
-them with `./gradlew :sample:connectedDebugAndroidTest -PknownIssues`.
+them with `./gradlew :sample:connectedDebugAndroidTest -PknownIssues`. Android Studio's run button applies the same
+default filter, so it reports "no tests found" for them.
 
 ## When a test fails
 

@@ -23,7 +23,7 @@ class KeyboardTest {
     @get:Rule
     val akoe = AkoeRule(createAndroidComposeRule<FormActivity>())
 
-    // Why: a keyboard still closing when the next test starts makes TalkBack move focus during its first steps.
+    // Why: a keyboard left open moves TalkBack focus in the next test; Back only starts closing it, so races remain.
     @After
     fun closeTheKeyboard() {
         AkoeDevice.shell("input keyevent KEYCODE_BACK")
