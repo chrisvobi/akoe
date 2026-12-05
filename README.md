@@ -33,9 +33,8 @@ real screens:
 - [WalkAssertionsTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/WalkAssertionsTest.kt):
   walk a screen and check what TalkBack reaches, skips and says: labeled, unlabeled and cleared icon buttons, a merged
   card, hidden and decorative content, a disabled button, a dialog.
-- [SessionAssertionsTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/SessionAssertionsTest.kt) and
-  [DialogFocusTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/DialogFocusTest.kt): step through a
-  dialog gesture by gesture, and where focus goes when it closes.
+- [SessionAssertionsTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/SessionAssertionsTest.kt): step
+  through a dialog gesture by gesture, and where focus goes when it closes.
 - [AkoeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/AkoeRuleTest.kt) and
   [EmptyComposeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/EmptyComposeRuleTest.kt): a
   long `LazyColumn` that TalkBack scrolls, with either Compose test rule.

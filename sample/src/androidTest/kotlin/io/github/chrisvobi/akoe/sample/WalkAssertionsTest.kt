@@ -30,7 +30,7 @@ class WalkAssertionsTest {
 
         walk.stopFor(hasTestTag("save")).assertSpeech("Save", "Button")
         walk.stopFor(hasContentDescription("Search")).assertSpeech("Search", "Button")
-        walk.stopFor(hasTestTag("checkout")).assertSpeech("Checkout", "Button", "Disabled")
+        walk.stopFor(hasTestTag("checkout")).assertSpeech("Checkout", "Button. disabled")
     }
 
     @Test

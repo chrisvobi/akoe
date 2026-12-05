@@ -40,7 +40,7 @@ class SessionAssertionsTest {
     }
 
     @Test
-    @KnownIssue("TalkBack moves focus to the first element, Back, when the dialog closes; DialogFocusTest has the fix")
+    @KnownIssue("When the dialog closes, TalkBack moves focus to the first element, Back, not to Delete")
     fun cancelingTheDialogReturnsFocusToDelete() {
         akoe.session {
             focusOnTag("delete")

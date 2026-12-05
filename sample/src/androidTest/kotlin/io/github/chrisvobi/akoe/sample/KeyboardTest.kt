@@ -6,7 +6,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.WalkEnd
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -20,6 +22,12 @@ class KeyboardTest {
 
     @get:Rule
     val akoe = AkoeRule(createAndroidComposeRule<FormActivity>())
+
+    // Why: a keyboard still closing when the next test starts makes TalkBack move focus during its first steps.
+    @After
+    fun closeTheKeyboard() {
+        AkoeDevice.shell("input keyevent KEYCODE_BACK")
+    }
 
     @Test
     fun aWalkEndsWhereTalkBackMovesIntoTheKeyboardAndFocusThereIsNotTheApp() {
