@@ -120,6 +120,18 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun settledFocusOutsideTheAppIsAFailedStepOfTheTimeline() {
+        driver.focused = node(1, packageName = "com.android.systemui")
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.settledFocus() }
+
+        assertEquals(
+            TimelineStep("wait for focus", 0, clock.now, false, null, false, emptyList(), error.message),
+            session.timeline.single(),
+        )
+    }
+
+    @Test
     fun focusLandingInAnotherPackageIsAnEnvironmentError() {
         focusOnGesture(node(2, packageName = "com.android.systemui"))
 

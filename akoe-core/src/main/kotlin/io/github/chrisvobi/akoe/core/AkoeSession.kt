@@ -137,7 +137,13 @@ class AkoeSession internal constructor(
     @InternalAkoeApi
     fun settledFocus(): SettledFocus {
         val start = clock.nowMs()
-        return driver.settledFocus(config, pump, appPackage, clock).also { focus ->
+        val settled = try {
+            driver.settledFocus(config, pump, appPackage, clock)
+        } catch (e: AkoeEnvironmentError) {
+            steps += TimelineStep("wait for focus", start, clock.nowMs(), false, null, false, emptyList(), e.message)
+            throw e
+        }
+        return settled.also { focus ->
             val stop = focus.node?.let { Stop(it, emptyList()) }
             steps += TimelineStep("wait for focus", start, clock.nowMs(), false, stop, !focus.settled, emptyList())
         }
