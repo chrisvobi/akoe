@@ -15,13 +15,15 @@ private const val LISTENER = "io.github.chrisvobi.akoe.core.AkoeRunListener"
 
 internal class AkoePlugin : Plugin<Project> {
     override fun apply(project: Project) {
-        project.pluginManager.withPlugin("com.android.library") {
-            throw GradleException(
-                "Akoe supports application modules only. Apply io.github.chrisvobi.akoe to the app module " +
-                    "whose screens your tests drive.",
-            )
-        }
         project.pluginManager.withPlugin("com.android.application") { configure(project) }
+        project.afterEvaluate {
+            if (!it.pluginManager.hasPlugin("com.android.application")) {
+                throw GradleException(
+                    "Akoe supports application modules only. Apply io.github.chrisvobi.akoe to the app module " +
+                        "whose screens your tests drive.",
+                )
+            }
+        }
     }
 
     private fun configure(project: Project) {

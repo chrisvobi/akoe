@@ -80,6 +80,16 @@ class AkoePluginTest {
         assertTrue(output, "Akoe supports application modules only" in output)
     }
 
+    @Test
+    fun refusesModulesWithoutAnAndroidPlugin() {
+        dir.newFile("settings.gradle.kts").writeText("")
+        dir.newFile("build.gradle.kts").writeText("""plugins { `java-library`; id("io.github.chrisvobi.akoe") }""")
+
+        val output = run("help", fails = true).output
+
+        assertTrue(output, "Akoe supports application modules only" in output)
+    }
+
     private fun project(androidPlugin: String = "com.android.application", android: String = "", extra: String = "") {
         dir.newFile("settings.gradle.kts").writeText(
             """dependencyResolutionManagement { repositories { google(); mavenCentral() } }""",

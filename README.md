@@ -38,8 +38,9 @@ plugins {
 
 It adds `akoe-compose` to your android tests, installs Akoe's driver APK before `connectedAndroidTest` runs, lets
 the app under test see the driver and registers `AkoeRunListener`, which restores the device's TalkBack and
-text-to-speech settings after the run. Library modules and Android Test Orchestrator are not supported: Orchestrator
-runs each test in a new process, which would restart TalkBack for every test.
+text-to-speech settings after the run. Only app modules (`com.android.application`) and runs without Android Test
+Orchestrator are supported; the build fails otherwise. Orchestrator runs each test in a new process, which would
+restart TalkBack for every test.
 
 ## Examples
 
