@@ -3,6 +3,7 @@ package io.github.chrisvobi.akoe.sample
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -64,7 +66,7 @@ class MatchingActivity : ComponentActivity() {
                         Text("Hidden")
                     }
                     Text("Decoration", Modifier.testTag("hidden-text").semantics { hideFromAccessibility() })
-                    Box(Modifier.size(32.dp).background(Color.LightGray).testTag("decorative-image"))
+                    Image(ColorPainter(Color.LightGray), null, Modifier.size(32.dp).testTag("decorative-image"))
                     Box(
                         Modifier
                             .size(48.dp)
