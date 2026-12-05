@@ -35,9 +35,9 @@ internal class AkoePlugin : Plugin<Project> {
                         "restart TalkBack for every test. Remove testOptions.execution from this module.",
                 )
             }
-            testBuildType = dsl.testBuildType ?: testBuildType
+            testBuildType = dsl.testBuildType
             val args = dsl.defaultConfig.testInstrumentationRunnerArguments
-            val listeners = args["listener"]?.split(",").orEmpty()
+            val listeners = args["listener"]?.split(",")?.map(String::trim).orEmpty()
             if (LISTENER !in listeners) args["listener"] = (listeners + LISTENER).joinToString(",")
         }
         val queries = project.tasks.register("akoeDriverQueries", DriverQueriesManifest::class.java) {

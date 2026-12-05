@@ -14,6 +14,7 @@ class AkoePluginTest {
     val dir = TemporaryFolder()
 
     private val driverQuery = """<package android:name="io.github.chrisvobi.akoe.driver" />"""
+    private val listener = "io.github.chrisvobi.akoe.core.AkoeRunListener"
 
     @Test
     fun setsUpTheTestedBuildTypeOnly() {
@@ -32,11 +33,33 @@ class AkoePluginTest {
 
         val output = run("akoeSetup", "processDebugManifest", "processReleaseManifest").output
 
-        assertTrue(output, "listener=my.Listener,io.github.chrisvobi.akoe.core.AkoeRunListener" in output)
+        assertTrue(output, "listener=my.Listener,$listener" in output)
         assertTrue(output, "dep=io.github.chrisvobi.akoe:akoe-compose:$AKOE_VERSION" in output)
         assertTrue(output, "dep=io.github.chrisvobi.akoe:akoe-driver:$AKOE_VERSION" in output)
         assertTrue(mergedManifest("debug").readText().contains(driverQuery))
         assertFalse(mergedManifest("release").readText().contains(driverQuery))
+    }
+
+    @Test
+    fun followsACustomTestBuildTypeAndKeepsAnExistingListener() {
+        project(
+            android = """
+                testBuildType = "release"
+                defaultConfig { testInstrumentationRunnerArguments["listener"] = "my.L, $listener" }
+            """.trimIndent(),
+            extra = """
+                tasks.register("akoeSetup") {
+                    val args = android.defaultConfig.testInstrumentationRunnerArguments
+                    doLast { println("listener=" + args["listener"]) }
+                }
+            """.trimIndent(),
+        )
+
+        val output = run("akoeSetup", "processDebugManifest", "processReleaseManifest").output
+
+        assertTrue(output, output.lines().any { it.trim() == "listener=my.L, $listener" })
+        assertTrue(mergedManifest("release").readText().contains(driverQuery))
+        assertFalse(mergedManifest("debug").readText().contains(driverQuery))
     }
 
     @Test
