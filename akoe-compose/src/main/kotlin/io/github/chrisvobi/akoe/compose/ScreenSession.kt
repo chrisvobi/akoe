@@ -15,9 +15,9 @@ import io.github.chrisvobi.akoe.core.transcript
 class ScreenSession internal constructor(
     private val session: AkoeSession,
     private val matches: (Stop, SemanticsMatcher) -> Boolean,
-    private val exists: (SemanticsMatcher) -> Boolean,
+    private val exists: (SemanticsMatcher, List<Stop>) -> Boolean,
     private val describe: (FocusedNode) -> String,
-    private val skipCause: (SemanticsMatcher) -> String?,
+    private val skipCause: (SemanticsMatcher, List<Stop>) -> String?,
 ) {
     /** The node that has TalkBack's focus now, in any window, or null. It does not wait for focus to settle. */
     fun currentFocus(): FocusedNode? = session.currentFocus()

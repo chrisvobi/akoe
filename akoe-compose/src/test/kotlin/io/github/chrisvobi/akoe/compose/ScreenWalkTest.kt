@@ -34,9 +34,9 @@ class ScreenWalkTest {
     ) = ScreenWalk(
         Walk(stops.toList(), end, exit),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
-        exists = { it.description in onScreen + stops.map { stop -> stop.node.viewId } },
+        exists = { matcher, _ -> matcher.description in onScreen + stops.map { stop -> stop.node.viewId } },
         describe = FocusedNode::describe,
-        skipCause = { if (it.description == "icon") "it has no label." else null },
+        skipCause = { matcher, _ -> if (matcher.description == "icon") "it has no label." else null },
     )
 
     private fun failure(assertion: () -> Unit): String =

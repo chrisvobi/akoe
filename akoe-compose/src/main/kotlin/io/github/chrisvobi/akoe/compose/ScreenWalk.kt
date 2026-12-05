@@ -18,9 +18,9 @@ import io.github.chrisvobi.akoe.core.numbered
 class ScreenWalk internal constructor(
     private val walk: Walk,
     private val matches: (Stop, SemanticsMatcher) -> Boolean,
-    private val exists: (SemanticsMatcher) -> Boolean,
+    private val exists: (SemanticsMatcher, List<Stop>) -> Boolean,
     private val describe: (FocusedNode) -> String,
-    private val skipCause: (SemanticsMatcher) -> String?,
+    private val skipCause: (SemanticsMatcher, List<Stop>) -> String?,
 ) {
     /** Every stop TalkBack visited, from the top of the window when the walk is complete; see [Walk.stops]. */
     val stops: List<Stop> get() = walk.stops
@@ -43,7 +43,7 @@ class ScreenWalk internal constructor(
      */
     fun assertSkips(matcher: SemanticsMatcher): ScreenWalk = apply {
         requireComplete("assertSkips")
-        if (!exists(matcher)) {
+        if (!exists(matcher, stops)) {
             fail("No node matched ${matcher.description} during the walk, so Akoe cannot tell it was skipped.")
         }
         val at = stops.indexOfFirst { matches(it, matcher) }
@@ -87,9 +87,12 @@ class ScreenWalk internal constructor(
     fun stopFor(matcher: SemanticsMatcher): Stop = stops.firstOrNull { matches(it, matcher) } ?: fail(
         "TalkBack never stopped at ${matcher.description}." +
             (if (complete()) "" else " The walk did not cover the whole window.") +
-            skipCause(matcher)?.let { "\nLikely cause (Akoe's guess from the Compose semantics, not TalkBack's): $it" }
-                .orEmpty(),
+            guess(matcher),
     )
+
+    private fun guess(matcher: SemanticsMatcher): String = skipCause(matcher, stops)
+        ?.let { "\nLikely cause (Akoe's guess from the Compose semantics, not TalkBack's): $it" }
+        .orEmpty()
 
     private fun complete() = end == WalkEnd.EDGE_THEN_WRAP || end == WalkEnd.WRAP
 
