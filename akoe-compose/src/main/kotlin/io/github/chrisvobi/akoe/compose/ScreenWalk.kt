@@ -20,6 +20,7 @@ class ScreenWalk internal constructor(
     private val matches: (Stop, SemanticsMatcher) -> Boolean,
     private val exists: (SemanticsMatcher) -> Boolean,
     private val describe: (FocusedNode) -> String,
+    private val skipCause: (SemanticsMatcher) -> String?,
 ) {
     /** Every stop TalkBack visited, from the top of the window when the walk is complete; see [Walk.stops]. */
     val stops: List<Stop> get() = walk.stops
@@ -30,16 +31,21 @@ class ScreenWalk internal constructor(
     /** The stop in another window that ended the walk, for [WalkEnd.OTHER_WINDOW]. */
     val exit: Stop? get() = walk.exit
 
-    /** Fails unless TalkBack stopped at a node [matcher] matches. */
+    /**
+     * Fails unless TalkBack stopped at a node [matcher] matches. The failure guesses a likely cause from the Compose
+     * semantics, e.g. a clickable node with no label; it is a heuristic, not TalkBack's own reasoning.
+     */
     fun assertReaches(matcher: SemanticsMatcher): ScreenWalk = apply { stopFor(matcher) }
 
     /**
-     * Fails if TalkBack stopped at a node [matcher] matches. It also fails if no node matches [matcher] now, e.g. one
-     * that scrolled away during the walk, because then it proves nothing.
+     * Fails if TalkBack stopped at a node [matcher] matches. It also fails if no node matched [matcher] now or at any
+     * stop of the walk, because then it proves nothing.
      */
     fun assertSkips(matcher: SemanticsMatcher): ScreenWalk = apply {
         requireComplete("assertSkips")
-        if (!exists(matcher)) fail("No node matches ${matcher.description} now, so Akoe cannot tell it was skipped.")
+        if (!exists(matcher)) {
+            fail("No node matched ${matcher.description} during the walk, so Akoe cannot tell it was skipped.")
+        }
         val at = stops.indexOfFirst { matches(it, matcher) }
         if (at >= 0) fail("TalkBack stopped at ${matcher.description} (stop ${at + 1}), expected it to skip it.")
     }
@@ -80,7 +86,9 @@ class ScreenWalk internal constructor(
     /** The first stop at a node [matcher] matches; fails if TalkBack never stopped at one. */
     fun stopFor(matcher: SemanticsMatcher): Stop = stops.firstOrNull { matches(it, matcher) } ?: fail(
         "TalkBack never stopped at ${matcher.description}." +
-            if (complete()) "" else " The walk did not cover the whole window.",
+            (if (complete()) "" else " The walk did not cover the whole window.") +
+            skipCause(matcher)?.let { "\nLikely cause (Akoe's guess from the Compose semantics, not TalkBack's): $it" }
+                .orEmpty(),
     )
 
     private fun complete() = end == WalkEnd.EDGE_THEN_WRAP || end == WalkEnd.WRAP

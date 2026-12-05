@@ -56,6 +56,9 @@ class MatchingActivity : ComponentActivity() {
                         Modifier.size(48.dp).clickable(role = Role.Button) {}.testTag("unlabeled-icon"),
                         contentAlignment = Alignment.Center,
                     ) { Box(Modifier.size(24.dp).background(Color.Gray)) }
+                    Button(onClick = {}, modifier = Modifier.testTag("cleared-button").clearAndSetSemantics {}) {
+                        Text("Pay")
+                    }
                     Row(Modifier.clickable {}.clearAndSetSemantics { contentDescription = "Cleared card" }) {
                         Text("Hidden")
                     }

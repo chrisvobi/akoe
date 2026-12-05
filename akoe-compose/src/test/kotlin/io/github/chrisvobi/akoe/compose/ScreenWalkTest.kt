@@ -36,6 +36,7 @@ class ScreenWalkTest {
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { it.description in onScreen + stops.map { stop -> stop.node.viewId } },
         describe = FocusedNode::describe,
+        skipCause = { if (it.description == "icon") "it has no label." else null },
     )
 
     private fun failure(assertion: () -> Unit): String =
@@ -69,6 +70,15 @@ class ScreenWalkTest {
     }
 
     @Test
+    fun assertReachesNamesTheLikelyCauseAsAGuess() {
+        assertFailure(
+            "TalkBack never stopped at icon.\n" +
+                "Likely cause (Akoe's guess from the Compose semantics, not TalkBack's): it has no label.\n" +
+                "The walk ended",
+        ) { walkOf(back).assertReaches(tag("icon")) }
+    }
+
+    @Test
     fun assertReachesOnAnIncompleteWalkSaysSo() {
         assertFailure("TalkBack never stopped at search. The walk did not cover the whole window.") {
             walkOf(back, end = WalkEnd.LOOP).assertReaches(tag("search"))
@@ -89,7 +99,7 @@ class ScreenWalkTest {
 
     @Test
     fun assertSkipsFailsWhenNoNodeMatches() {
-        assertFailure("No node matches icon now") { walkOf(back).assertSkips(tag("icon")) }
+        assertFailure("No node matched icon during the walk") { walkOf(back).assertSkips(tag("icon")) }
     }
 
     @Test

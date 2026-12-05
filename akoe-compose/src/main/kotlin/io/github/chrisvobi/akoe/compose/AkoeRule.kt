@@ -77,6 +77,6 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         val pump = ComposeFramePump(compose.mainClock)
         driver.waitForQuiet(config, pump)
         val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture).also(sessions::add)
-        return ScreenSession(session, stopNodes::matches, stopNodes::exists, stopNodes::describe)
+        return ScreenSession(session, stopNodes::matches, stopNodes::exists, stopNodes::describe, stopNodes::skipCause)
     }
 }

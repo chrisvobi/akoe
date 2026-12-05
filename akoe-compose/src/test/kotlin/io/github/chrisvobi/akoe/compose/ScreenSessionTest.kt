@@ -44,6 +44,7 @@ class ScreenSessionTest {
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { false },
         describe = { "node ${it.identity}" },
+        skipCause = { null },
     )
 
     private fun tag(tag: String) = SemanticsMatcher(tag) { false }
