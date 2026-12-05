@@ -3,7 +3,6 @@ package io.github.chrisvobi.akoe.core
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
 
 private const val TRANSCRIPT_STEPS = 10
 
@@ -62,7 +61,8 @@ fun reportFailure(
         file.parentFile?.mkdirs()
         file.writeText(timelineJson(timelines, device))
         "Full timeline: ${file.path}\nPull it with: adb exec-out run-as $appPackage cat ${file.path} > ${file.name}"
-    } catch (e: IOException) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // Why: any error here (IO, security, JSON) must not replace the test's real failure.
         "Could not write the timeline to ${file.path}: $e"
     }
     val message = "${failure.message}\n$device.\n$saved"
