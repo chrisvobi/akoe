@@ -12,11 +12,15 @@ import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.SwipeDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenSessionTest {
 
-    private val unused = object : DriverClient {
+    private var focus: FocusedNode? = null
+    private var read: () -> FocusedNode? = { focus }
+
+    private val driver = object : DriverClient {
         override fun lastSeq() = error("unused")
 
         override fun events(afterSeq: Long) = error("unused")
@@ -25,7 +29,7 @@ class ScreenSessionTest {
 
         override fun doubleTap() = error("unused")
 
-        override fun focused() = error("unused")
+        override fun focused() = read()
 
         override fun focusByTestTag(tag: String) = error("unused")
     }
@@ -33,13 +37,13 @@ class ScreenSessionTest {
     private val back = FocusedNode(1, null, "app", "android.widget.Button", null, "Back", Bounds(0, 0, 1, 1), 0)
     private val delete = FocusedNode(2, "delete", "app", "android.view.View", "Delete", null, Bounds(0, 0, 1, 1), 0)
 
-    private var focus: FocusedNode? = back
+    private val fast = AkoeConfig(quietMs = 1, stepTimeoutMs = 300)
 
     private val session = ScreenSession(
-        AkoeSession(unused, AkoeConfig(), {}, "app"),
+        AkoeSession(driver, fast, {}, "app"),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { false },
-        settledFocus = { focus },
+        describe = { "node ${it.identity}" },
     )
 
     private fun tag(tag: String) = SemanticsMatcher(tag) { false }
@@ -55,11 +59,25 @@ class ScreenSessionTest {
     }
 
     @Test
-    fun assertFocusedNamesWhereFocusIs() {
+    fun assertFocusedNamesWhereFocusIsAndListsTheSteps() {
+        focus = back
+
         assertEquals(
-            "Expected TalkBack focus on delete, but it is on contentDescription \"Back\".",
+            "Expected TalkBack focus on delete, but it is on node 1.\n" +
+                "TalkBack steps:\n" +
+                "  1. wait for focus -> node 1",
             failure { session.assertFocused(tag("delete")) },
         )
+    }
+
+    @Test
+    fun assertFocusedFailsWhenFocusKeepsMoving() {
+        val moving = generateSequence(back) { if (it == back) delete else back }.iterator()
+        read = { moving.next() }
+
+        val message = failure { session.assertFocused(tag("delete")) }
+
+        assertTrue(message, message.startsWith("Expected TalkBack focus on delete, but focus kept moving"))
     }
 
     @Test
@@ -67,23 +85,20 @@ class ScreenSessionTest {
         focus = null
 
         assertEquals(
-            "Expected TalkBack focus on delete, but nothing has TalkBack focus.",
+            "Expected TalkBack focus on delete, but focus did not settle within AkoeConfig.stepTimeoutMs and " +
+                "nothing has it now.\nTalkBack steps:\n" +
+                "  1. wait for focus -> nothing has focus (focus did not settle)",
             failure { session.assertFocused(tag("delete")) },
         )
     }
 
     @Test
     fun navigateToAndWalkWindowWaitForFocusToSettleFirst() {
-        val settling = ScreenSession(
-            AkoeSession(unused, AkoeConfig(), {}, "app"),
-            matches = { _, _ -> false },
-            exists = { false },
-            settledFocus = { error("settled") },
-        )
+        read = { error("settled") }
 
         val settledFirst = { call: () -> Unit -> assertThrows(IllegalStateException::class.java, call).message }
-        assertEquals("settled", settledFirst { settling.navigateTo { true } })
-        assertEquals("settled", settledFirst { settling.walkWindow() })
+        assertEquals("settled", settledFirst { session.navigateTo { true } })
+        assertEquals("settled", settledFirst { session.walkWindow() })
     }
 
     @Test
@@ -92,12 +107,12 @@ class ScreenSessionTest {
 
         toDelete.assertIs(tag("delete"))
         assertEquals(
-            "Expected the gesture to focus back, but TalkBack is on text \"Delete\", testTag 'delete', saying " +
-                "[Delete, Button].",
+            "Expected the gesture to focus back, but TalkBack is on node 2, saying " +
+                "[Delete, Button].\nNo TalkBack steps yet.",
             failure { toDelete.assertIs(tag("back")) },
         )
         assertEquals(
-            "Expected the gesture to focus back, but nothing has TalkBack focus.",
+            "Expected the gesture to focus back, but nothing has TalkBack focus.\nNo TalkBack steps yet.",
             failure { Navigation(moved = false, stop = null).assertIs(tag("back")) },
         )
     }

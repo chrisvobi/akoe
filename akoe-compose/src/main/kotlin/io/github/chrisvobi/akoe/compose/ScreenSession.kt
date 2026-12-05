@@ -6,6 +6,7 @@ import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Navigation
 import io.github.chrisvobi.akoe.core.Stop
+import io.github.chrisvobi.akoe.core.transcript
 
 /**
  * Drives real TalkBack one gesture at a time and checks where its focus lands, with Compose matchers. Every
@@ -15,7 +16,7 @@ class ScreenSession internal constructor(
     private val session: AkoeSession,
     private val matches: (Stop, SemanticsMatcher) -> Boolean,
     private val exists: (SemanticsMatcher) -> Boolean,
-    private val settledFocus: () -> FocusedNode?,
+    private val describe: (FocusedNode) -> String,
 ) {
     /** The node that has TalkBack's focus now, in any window, or null. It does not wait for focus to settle. */
     fun currentFocus(): FocusedNode? = session.currentFocus()
@@ -31,7 +32,8 @@ class ScreenSession internal constructor(
 
     /**
      * Moves TalkBack's focus straight to the node with this test tag, to set up a scenario. It bypasses
-     * TalkBack's traversal, so it proves nothing about whether a user can reach the node.
+     * TalkBack's traversal, so it proves nothing about whether a user can reach the node. Throws
+     * `AkoeEnvironmentError` if no node has the tag or the node does not take focus.
      */
     fun focusOnTag(tag: String) = session.focusOnTag(tag)
 
@@ -41,7 +43,7 @@ class ScreenSession internal constructor(
      * pass.
      */
     fun navigateTo(maxSteps: Int = 100, predicate: (Stop) -> Boolean): Stop {
-        settledFocus()
+        session.settledFocus()
         return session.navigateTo(maxSteps, predicate)
     }
 
@@ -51,20 +53,27 @@ class ScreenSession internal constructor(
      */
     fun walkWindow(maxSteps: Int = 100): ScreenWalk {
         // Why: right after activate() opens a dialog, focus can still be on the screen behind it.
-        settledFocus()
-        return ScreenWalk(session.walkWindow(maxSteps), matches, exists)
+        session.settledFocus()
+        return ScreenWalk(session.walkWindow(maxSteps), matches, exists, describe)
     }
 
     /**
      * Waits until TalkBack's focus stays on one node, then fails unless [matcher] matches it. TalkBack has no focus for
-     * a moment after a window closes, so this waits for it to land instead of reading focus once.
+     * a moment after a window closes, so this waits for it to land instead of reading focus once. Focus that keeps
+     * moving for `AkoeConfig.stepTimeoutMs` fails too.
      */
     fun assertFocused(matcher: SemanticsMatcher) {
-        val node = settledFocus()
-            ?: fail("Expected TalkBack focus on ${matcher.description}, but nothing has TalkBack focus.")
-        if (!matches(Stop(node, emptyList()), matcher)) {
-            fail("Expected TalkBack focus on ${matcher.description}, but it is on ${node.describe()}.")
+        val expected = "Expected TalkBack focus on ${matcher.description}"
+        val focus = session.settledFocus()
+        val node = focus.node
+            ?: fail("$expected, but focus did not settle within AkoeConfig.stepTimeoutMs and nothing has it now.")
+        if (!focus.settled) {
+            fail(
+                "$expected, but focus kept moving and did not settle within AkoeConfig.stepTimeoutMs. It was last on " +
+                    "${describe(node)}.",
+            )
         }
+        if (!matches(Stop(node, emptyList()), matcher)) fail("$expected, but it is on ${describe(node)}.")
     }
 
     /** Fails unless TalkBack's focus after this gesture is on a node [matcher] matches. */
@@ -72,17 +81,12 @@ class ScreenSession internal constructor(
         val at = stop ?: fail("Expected the gesture to focus ${matcher.description}, but nothing has TalkBack focus.")
         if (!matches(at, matcher)) {
             fail(
-                "Expected the gesture to focus ${matcher.description}, but TalkBack is on ${at.node.describe()}, " +
+                "Expected the gesture to focus ${matcher.description}, but TalkBack is on ${describe(at.node)}, " +
                     "saying ${at.speech}.",
             )
         }
     }
 
-    private fun fail(message: String): Nothing = throw AkoeAssertionError(message)
+    private fun fail(message: String): Nothing =
+        throw AkoeAssertionError("$message\n${session.timeline.transcript(describe)}")
 }
-
-internal fun FocusedNode.describe(): String = listOfNotNull(
-    text?.let { "text \"$it\"" },
-    contentDescription?.let { "contentDescription \"$it\"" },
-    viewId?.let { "testTag '$it'" },
-).ifEmpty { listOf("a $className with no text") }.joinToString(", ")

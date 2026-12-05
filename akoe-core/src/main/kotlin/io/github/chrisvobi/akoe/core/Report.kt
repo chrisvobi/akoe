@@ -1,0 +1,126 @@
+package io.github.chrisvobi.akoe.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+private const val TRANSCRIPT_STEPS = 10
+
+/** The node as failure messages name it: its text, content description and id, or else its class. */
+@InternalAkoeApi
+fun FocusedNode.describe(): String = listOfNotNull(
+    text?.let { "text \"$it\"" },
+    contentDescription?.let { "contentDescription \"$it\"" },
+    viewId?.let { if (":id/" in it) "viewId '$it'" else "testTag '$it'" },
+).ifEmpty { listOf("a $className with no text") }.joinToString(", ")
+
+/** One numbered line per stop: what TalkBack said there, or the node, named by [describe], if it said nothing. */
+@InternalAkoeApi
+fun List<Stop>.numbered(describe: (FocusedNode) -> String = FocusedNode::describe): String =
+    withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.said(describe)}" }
+
+/** The last steps of a timeline, one numbered line each, under a heading; [describe] names silent nodes. */
+@InternalAkoeApi
+fun List<TimelineStep>.transcript(describe: (FocusedNode) -> String = FocusedNode::describe): String {
+    if (isEmpty()) return "No TalkBack steps yet."
+    val skipped = (size - TRANSCRIPT_STEPS).coerceAtLeast(0)
+    val heading = if (skipped > 0) "The last $TRANSCRIPT_STEPS of $size TalkBack steps:" else "TalkBack steps:"
+    val lines = drop(skipped).withIndex().map { (i, step) -> "  ${skipped + i + 1}. ${step.line(describe)}" }
+    return (listOf(heading) + lines).joinToString("\n")
+}
+
+private fun Stop.said(describe: (FocusedNode) -> String): String =
+    if (speech.isEmpty()) describe(node) else speech.toString()
+
+private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
+    val outcome = when {
+        error != null -> "failed: $error"
+        stop == null -> "nothing has focus"
+        !moved && action.startsWith("swipe") -> "focus stayed, ${stop.said(describe)}"
+        else -> stop.said(describe)
+    }
+    val late = if (action == WAIT_FOR_FOCUS) " (focus did not settle)" else " (TalkBack did not go quiet in time)"
+    return "$action -> $outcome" + if (timedOut) late else ""
+}
+
+/**
+ * Writes [timelines], one per session, to [file] as JSON and returns [failure] as the same Akoe error type with
+ * [device] and how to pull the file added to its message. Other failures, and failures without steps, come back
+ * unchanged.
+ */
+@InternalAkoeApi
+fun reportFailure(
+    failure: Throwable,
+    timelines: List<List<TimelineStep>>,
+    file: File,
+    device: String,
+    appPackage: String,
+): Throwable {
+    val akoe = failure is AkoeAssertionError || failure is AkoeEnvironmentError
+    if (!akoe || timelines.all { it.isEmpty() }) return failure
+    val saved = try {
+        file.parentFile?.mkdirs()
+        file.writeText(timelineJson(timelines, device))
+        "Full timeline: ${file.path}\nPull it with: adb exec-out run-as $appPackage cat ${file.path} > ${file.name}"
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // Why: any error here (IO, security, JSON) must not replace the test's real failure.
+        "Could not write the timeline to ${file.path}: $e"
+    }
+    val message = "${failure.message}\n$device.\n$saved"
+    val report = when (failure) {
+        is AkoeAssertionError -> AkoeAssertionError(message)
+        else -> AkoeEnvironmentError(message, failure.cause)
+    }
+    return report.apply { stackTrace = failure.stackTrace }
+}
+
+internal fun timelineJson(timelines: List<List<TimelineStep>>, device: String): String = JSONObject()
+    .put("device", device)
+    .put("sessions", JSONArray(timelines.map { steps -> JSONArray(steps.map { it.json() }) }))
+    .toString(2)
+
+private fun TimelineStep.json() = JSONObject()
+    .put("action", action)
+    .put("startMs", startMs)
+    .put("endMs", endMs)
+    .put("moved", moved)
+    .put("timedOut", timedOut)
+    .put("error", error)
+    .put("stop", stop?.let { JSONObject().put("node", it.node.json()).put("speech", JSONArray(it.speech)) })
+    .put("events", JSONArray(events.map { it.json() }))
+
+private fun FocusedNode.json() = JSONObject()
+    .put("identity", identity)
+    .put("viewId", viewId)
+    .put("packageName", packageName)
+    .put("className", className)
+    .put("text", text)
+    .put("contentDescription", contentDescription)
+    .put("bounds", JSONArray(listOf(bounds.left, bounds.top, bounds.right, bounds.bottom)))
+    .put("windowId", windowId)
+    .put("composeId", composeId)
+    .put("isCompose", isCompose)
+
+private fun JournalEvent.json(): JSONObject {
+    val json = JSONObject().put("seq", seq).put("elapsedRealtimeMs", time)
+    return when (this) {
+        is JournalEvent.Focused -> json.put("type", "Focused").put("node", node.json())
+
+        is JournalEvent.Clicked -> json.put("type", "Clicked").put("node", node.json())
+
+        is JournalEvent.Speech -> json.put("type", "Speech").put("text", text).put("utteranceId", utteranceId)
+
+        is JournalEvent.GestureStarted -> json.put("type", "GestureStarted").put("gesture", gesture)
+
+        is JournalEvent.GestureEnded ->
+            json.put("type", "GestureEnded").put("gesture", gesture).put("outcome", outcome.name)
+
+        is JournalEvent.Unreadable -> json.put("type", "Unreadable").put("driverType", type).put("error", error)
+
+        is JournalEvent.Other -> json.put("type", "Other").put("driverType", type)
+
+        is JournalEvent.FocusCleared -> json.put("type", "FocusCleared")
+
+        is JournalEvent.SpeechStopped -> json.put("type", "SpeechStopped")
+    }
+}

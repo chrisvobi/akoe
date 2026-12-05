@@ -12,7 +12,7 @@ data class Navigation(val moved: Boolean, val stop: Stop?)
 /**
  * One step of a session: the [action], its start and end on the session clock in ms ([startMs], [endMs]),
  * whether focus [moved], the [stop] after it, whether it [timedOut] before TalkBack went quiet, and the
- * journal [events] it saw.
+ * journal [events] it saw. A step that threw has the [error] message and nothing else.
  */
 @InternalAkoeApi
 data class TimelineStep(
@@ -23,9 +23,11 @@ data class TimelineStep(
     val stop: Stop?,
     val timedOut: Boolean,
     val events: List<JournalEvent>,
+    val error: String? = null,
 )
 
 private const val WARM_UP_SWIPES = 3
+internal const val WAIT_FOR_FOCUS = "wait for focus"
 
 private const val DEFAULT_MAX_WALK_STEPS = 100
 
@@ -128,6 +130,26 @@ class AkoeSession internal constructor(
         fail("No match within $maxSteps swipes.", visited)
     }
 
+    /**
+     * Waits until TalkBack's focus has stayed on one node for [AkoeConfig.quietMs] and, for a Compose node, its id is
+     * readable, at most [AkoeConfig.stepTimeoutMs]. The wait is a step of the [timeline]. Focus outside the app is an
+     * environment error.
+     */
+    @InternalAkoeApi
+    fun settledFocus(): SettledFocus {
+        val start = clock.nowMs()
+        val settled = try {
+            driver.settledFocus(config, pump, appPackage, clock)
+        } catch (e: AkoeEnvironmentError) {
+            steps += TimelineStep(WAIT_FOR_FOCUS, start, clock.nowMs(), false, null, false, emptyList(), e.message)
+            throw e
+        }
+        return settled.also { focus ->
+            val stop = focus.node?.let { Stop(it, emptyList()) }
+            steps += TimelineStep(WAIT_FOR_FOCUS, start, clock.nowMs(), false, stop, !focus.settled, emptyList())
+        }
+    }
+
     /** Double-taps: TalkBack activates the focused node. */
     fun activate() {
         record("double tap", expectFocusChange = false) { driver.doubleTap().requireCompleted("double tap") }
@@ -135,11 +157,12 @@ class AkoeSession internal constructor(
 
     /**
      * Moves TalkBack's focus straight to the node with this test tag, to set up a scenario. It bypasses
-     * TalkBack's traversal, so it proves nothing about whether a user can reach the node.
+     * TalkBack's traversal, so it proves nothing about whether a user can reach the node. Throws
+     * `AkoeEnvironmentError` if no node has the tag or the node does not take focus.
      */
     fun focusOnTag(tag: String) {
         if (driver.focused()?.viewId == tag) return
-        record("focus $tag", expectFocusChange = true) { focus(tag) }
+        record("focus $tag", expectFocusChange = true) { driver.focusTag(tag, config, pump, clock) }
     }
 
     private fun warmUp(): Stop {
@@ -158,28 +181,14 @@ class AkoeSession internal constructor(
         return Navigation(step.moved, step.stop)
     }
 
-    private fun focus(tag: String) {
-        var last: TagFocus = TagFocus.Missing
-        val focused = waitUntil(config.stepTimeoutMs, clock) {
-            last = driver.focusByTestTag(tag)
-            // Why: TalkBack can focus the node itself meanwhile, and a node that has focus refuses to take it again.
-            val done = last is TagFocus.Focused || (last == TagFocus.Refused && driver.focused()?.viewId == tag)
-            done.also { if (!it) pump.pump() }
-        }
-        if (focused) return
-        error(
-            if (last == TagFocus.Refused) {
-                "The node with testTag '$tag' did not take TalkBack focus within ${config.stepTimeoutMs} ms."
-            } else {
-                "No node has testTag '$tag'. Tags are visible to TalkBack only under a root with " +
-                    "Modifier.semantics { testTagsAsResourceId = true }, which does not reach Dialog windows."
-            },
-        )
-    }
-
     private fun record(action: String, expectFocusChange: Boolean, gesture: () -> Unit): TimelineStep {
         val start = clock.nowMs()
-        val result = driver.step(config, pump, expectFocusChange, clock, gesture)
+        val result = try {
+            driver.step(config, pump, expectFocusChange, clock, gesture)
+        } catch (e: AkoeEnvironmentError) {
+            steps += TimelineStep(action, start, clock.nowMs(), false, null, false, emptyList(), e.message)
+            throw e
+        }
         return TimelineStep(
             action = action,
             startMs = start,
@@ -199,14 +208,33 @@ internal fun requireInApp(node: FocusedNode?, appPackage: String) {
     if (node != null && node.packageName != appPackage) {
         throw AkoeEnvironmentError(
             "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
-                "$node. A system dialog or another app is covering the screen.",
+                "${node.describe()}. A system dialog or another app is covering the screen.",
         )
     }
 }
 
+private fun DriverClient.focusTag(tag: String, config: AkoeConfig, pump: FramePump, clock: Clock) {
+    var last: TagFocus = TagFocus.Missing
+    val focused = waitUntil(config.stepTimeoutMs, clock) {
+        last = focusByTestTag(tag)
+        // Why: TalkBack can focus the node itself meanwhile, and a node that has focus refuses to take it again.
+        val done = last is TagFocus.Focused || (last == TagFocus.Refused && focused()?.viewId == tag)
+        done.also { if (!it) pump.pump() }
+    }
+    if (focused) return
+    throw AkoeEnvironmentError(
+        if (last == TagFocus.Refused) {
+            "The node with testTag '$tag' did not take TalkBack focus within ${config.stepTimeoutMs} ms. TalkBack " +
+                "may still be starting; raise AkoeConfig.stepTimeoutMs on a slow device."
+        } else {
+            "No node has testTag '$tag'. Check the tag: tags are visible to TalkBack only under a root with " +
+                "Modifier.semantics { testTagsAsResourceId = true }, which does not reach Dialog windows."
+        },
+    )
+}
+
 private fun fail(reason: String, visited: List<Stop>): Nothing = throw AkoeAssertionError(
-    "navigateTo found no stop matching its predicate. $reason It visited ${visited.size} stops:\n" +
-        visited.withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.speech}" },
+    "navigateTo found no stop matching its predicate. $reason It visited ${visited.size} stops:\n" + visited.numbered(),
 )
 
 private fun GestureResult.requireCompleted(gesture: String) {

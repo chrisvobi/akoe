@@ -21,6 +21,7 @@ internal class DeviceSetup(
     private val checkDriver: () -> Unit,
     private val driverConnected: () -> Boolean,
     private val timeoutMs: Long,
+    private val apiLevel: Int,
 ) {
     fun snapshot(): Snapshot {
         requireInstalled(TALKBACK, "TalkBack", "Use an emulator image with Google Play, or install TalkBack.")
@@ -44,7 +45,8 @@ internal class DeviceSetup(
         shell("settings put secure $TTS $DRIVER")
         if (!stopTalkBack()) {
             throw AkoeEnvironmentError(
-                "TalkBack did not stop while restarting it to use the Akoe speech engine. (waited $timeoutMs ms)",
+                "TalkBack did not stop while restarting it to use the Akoe speech engine. (waited $timeoutMs ms; " +
+                    "$device)",
             )
         }
         shell("settings put secure $SERVICES $TALKBACK_SERVICE:$DRIVER_SERVICE")
@@ -74,6 +76,14 @@ internal class DeviceSetup(
         if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
     }
 
+    val device: String by lazy {
+        // Why: this goes into error messages, so a failing shell read must not replace the error.
+        val dump = runCatching { shell("dumpsys package $TALKBACK") }.getOrDefault("")
+        val version = dump.lineSequence().map { it.trim() }
+            .firstOrNull { it.startsWith("versionName=") }?.removePrefix("versionName=")
+        "TalkBack ${version ?: "of unknown version"} on API $apiLevel"
+    }
+
     fun talkBackUid(): Int = shell("pm list packages -U $TALKBACK").lines()
         .firstNotNullOfOrNull { it.trim().removePrefix("package:$TALKBACK uid:").toIntOrNull() }
         ?: throw AkoeEnvironmentError("Could not find TalkBack's ($TALKBACK) user id with `pm list packages -U`.")
@@ -91,7 +101,9 @@ internal class DeviceSetup(
     }
 
     private fun await(failure: String, condition: () -> Boolean) {
-        if (!waitUntil(timeoutMs, condition = condition)) throw AkoeEnvironmentError("$failure (waited $timeoutMs ms)")
+        if (!waitUntil(timeoutMs, condition = condition)) {
+            throw AkoeEnvironmentError("$failure (waited $timeoutMs ms; $device)")
+        }
     }
 
     private fun driverBroadcast(action: String) = shell(

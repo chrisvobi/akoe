@@ -102,6 +102,33 @@ class AkoeSessionTest {
 
         assertEquals("The swipe right gesture ended REJECTED, so TalkBack did not get it.", error.message)
         assertEquals(0L, clock.now)
+        assertEquals(
+            TimelineStep("swipe right", 0, 0, false, null, false, emptyList(), error.message),
+            session.timeline.single(),
+        )
+    }
+
+    @Test
+    fun settledFocusIsAStepOfTheTimeline() {
+        driver.focused = node(1)
+
+        assertEquals(SettledFocus(node(1), true), session.settledFocus())
+        assertEquals(
+            TimelineStep("wait for focus", 0, clock.now, false, Stop(node(1), emptyList()), false, emptyList()),
+            session.timeline.single(),
+        )
+    }
+
+    @Test
+    fun settledFocusOutsideTheAppIsAFailedStepOfTheTimeline() {
+        driver.focused = node(1, packageName = "com.android.systemui")
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.settledFocus() }
+
+        assertEquals(
+            TimelineStep("wait for focus", 0, clock.now, false, null, false, emptyList(), error.message),
+            session.timeline.single(),
+        )
     }
 
     @Test
@@ -177,7 +204,7 @@ class AkoeSessionTest {
 
     @Test
     fun focusOnTagReportsAMissingTagAfterTheTimeout() {
-        val error = assertThrows(IllegalStateException::class.java) { session.focusOnTag("nope") }
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.focusOnTag("nope") }
 
         assertTrue(error.message, error.message!!.startsWith("No node has testTag 'nope'."))
         assertEquals(config.stepTimeoutMs, clock.now)
@@ -188,9 +215,13 @@ class AkoeSessionTest {
         driver.nodesByTag = mapOf("tag-2" to node(2))
         driver.refusals = Int.MAX_VALUE
 
-        val error = assertThrows(IllegalStateException::class.java) { session.focusOnTag("tag-2") }
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.focusOnTag("tag-2") }
 
-        assertEquals("The node with testTag 'tag-2' did not take TalkBack focus within 3000 ms.", error.message)
+        assertTrue(
+            error.message,
+            error.message!!.startsWith("The node with testTag 'tag-2' did not take TalkBack focus within 3000 ms."),
+        )
+        assertEquals(error.message, session.timeline.single().error)
     }
 
     @Test

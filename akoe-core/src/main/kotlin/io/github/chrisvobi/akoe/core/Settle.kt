@@ -93,24 +93,20 @@ internal fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump, cloc
     }
 }
 
-/**
- * Waits until TalkBack focus has stayed on one node for [AkoeConfig.quietMs] and, for a Compose node, its id
- * is readable, at most [AkoeConfig.stepTimeoutMs]; returns the latest snapshot of it, or null if nothing has
- * focus. Focus outside [appPackage] is an environment error.
- */
+/** Where TalkBack focus was when the wait ended ([node], or null) and whether it had [settled] there. */
 @InternalAkoeApi
-fun DriverClient.settledFocus(config: AkoeConfig, pump: FramePump, appPackage: String): FocusedNode? =
-    settledFocus(config, pump, appPackage, MonotonicClock)
+data class SettledFocus(val node: FocusedNode?, val settled: Boolean)
 
+// Why: right after a window closes TalkBack has no focus for a moment, so a single read gives wrong answers.
 internal fun DriverClient.settledFocus(
     config: AkoeConfig,
     pump: FramePump,
     appPackage: String,
     clock: Clock,
-): FocusedNode? {
+): SettledFocus {
     var node: FocusedNode? = null
     var since = clock.nowMs()
-    waitUntil(config.stepTimeoutMs, clock) {
+    val settled = waitUntil(config.stepTimeoutMs, clock) {
         val now = clock.nowMs()
         val latest = focused()
         if (latest?.identity != node?.identity) since = now
@@ -120,5 +116,6 @@ internal fun DriverClient.settledFocus(
             (latest.packageName != appPackage || !latest.isCompose || latest.composeId != null)
         (readable && now - since >= config.quietMs).also { if (!it) pump.pump() }
     }
-    return node.also { requireInApp(it, appPackage) }
+    requireInApp(node, appPackage)
+    return SettledFocus(node, settled)
 }
