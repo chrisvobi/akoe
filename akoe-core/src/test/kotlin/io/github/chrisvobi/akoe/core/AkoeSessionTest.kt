@@ -181,7 +181,7 @@ class AkoeSessionTest {
 
     @Test
     fun focusOnTagReportsAMissingTagAfterTheTimeout() {
-        val error = assertThrows(IllegalStateException::class.java) { session.focusOnTag("nope") }
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.focusOnTag("nope") }
 
         assertTrue(error.message, error.message!!.startsWith("No node has testTag 'nope'."))
         assertEquals(config.stepTimeoutMs, clock.now)
@@ -192,9 +192,13 @@ class AkoeSessionTest {
         driver.nodesByTag = mapOf("tag-2" to node(2))
         driver.refusals = Int.MAX_VALUE
 
-        val error = assertThrows(IllegalStateException::class.java) { session.focusOnTag("tag-2") }
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.focusOnTag("tag-2") }
 
-        assertEquals("The node with testTag 'tag-2' did not take TalkBack focus within 3000 ms.", error.message)
+        assertTrue(
+            error.message,
+            error.message!!.startsWith("The node with testTag 'tag-2' did not take TalkBack focus within 3000 ms."),
+        )
+        assertEquals(error.message, session.timeline.single().error)
     }
 
     @Test

@@ -136,11 +136,12 @@ class AkoeSession internal constructor(
 
     /**
      * Moves TalkBack's focus straight to the node with this test tag, to set up a scenario. It bypasses
-     * TalkBack's traversal, so it proves nothing about whether a user can reach the node.
+     * TalkBack's traversal, so it proves nothing about whether a user can reach the node. Throws
+     * `AkoeEnvironmentError` if no node has the tag or the node does not take focus.
      */
     fun focusOnTag(tag: String) {
         if (driver.focused()?.viewId == tag) return
-        record("focus $tag", expectFocusChange = true) { focus(tag) }
+        record("focus $tag", expectFocusChange = true) { driver.focusTag(tag, config, pump, clock) }
     }
 
     private fun warmUp(): Stop {
@@ -157,25 +158,6 @@ class AkoeSession internal constructor(
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }
         return Navigation(step.moved, step.stop)
-    }
-
-    private fun focus(tag: String) {
-        var last: TagFocus = TagFocus.Missing
-        val focused = waitUntil(config.stepTimeoutMs, clock) {
-            last = driver.focusByTestTag(tag)
-            // Why: TalkBack can focus the node itself meanwhile, and a node that has focus refuses to take it again.
-            val done = last is TagFocus.Focused || (last == TagFocus.Refused && driver.focused()?.viewId == tag)
-            done.also { if (!it) pump.pump() }
-        }
-        if (focused) return
-        error(
-            if (last == TagFocus.Refused) {
-                "The node with testTag '$tag' did not take TalkBack focus within ${config.stepTimeoutMs} ms."
-            } else {
-                "No node has testTag '$tag'. Tags are visible to TalkBack only under a root with " +
-                    "Modifier.semantics { testTagsAsResourceId = true }, which does not reach Dialog windows."
-            },
-        )
     }
 
     private fun record(action: String, expectFocusChange: Boolean, gesture: () -> Unit): TimelineStep {
@@ -208,6 +190,26 @@ internal fun requireInApp(node: FocusedNode?, appPackage: String) {
                 "${node.describe()}. A system dialog or another app is covering the screen.",
         )
     }
+}
+
+private fun DriverClient.focusTag(tag: String, config: AkoeConfig, pump: FramePump, clock: Clock) {
+    var last: TagFocus = TagFocus.Missing
+    val focused = waitUntil(config.stepTimeoutMs, clock) {
+        last = focusByTestTag(tag)
+        // Why: TalkBack can focus the node itself meanwhile, and a node that has focus refuses to take it again.
+        val done = last is TagFocus.Focused || (last == TagFocus.Refused && focused()?.viewId == tag)
+        done.also { if (!it) pump.pump() }
+    }
+    if (focused) return
+    throw AkoeEnvironmentError(
+        if (last == TagFocus.Refused) {
+            "The node with testTag '$tag' did not take TalkBack focus within ${config.stepTimeoutMs} ms. TalkBack " +
+                "may still be starting; raise AkoeConfig.stepTimeoutMs on a slow device."
+        } else {
+            "No node has testTag '$tag'. Check the tag: tags are visible to TalkBack only under a root with " +
+                "Modifier.semantics { testTagsAsResourceId = true }, which does not reach Dialog windows."
+        },
+    )
 }
 
 private fun fail(reason: String, visited: List<Stop>): Nothing = throw AkoeAssertionError(
