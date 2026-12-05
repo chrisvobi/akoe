@@ -43,5 +43,16 @@ minor releases may contain breaking changes; they are always listed under **Chan
   same Akoe release.
 - `FocusedNode.isCompose` tells whether Compose created the focused node. When the driver cannot read such a node's
   Compose id, `AkoeRule.matches` throws `AkoeEnvironmentError` instead of reporting no match.
+- When a test fails with an Akoe error, `AkoeRule` saves every TalkBack step of the test as JSON in the app's files
+  dir; the message gives the TalkBack version, the API level and the `adb` command that pulls the file.
+- `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text. Setup errors
+  that depend on the device name the TalkBack version and API level.
+
+### Changed
+
+- `focusOnTag` throws `AkoeEnvironmentError` instead of `IllegalStateException` when no node has the tag or the node
+  does not take focus.
+- `assertFocused` fails when TalkBack's focus keeps moving for the whole step timeout, instead of checking whichever
+  node it was on last.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main

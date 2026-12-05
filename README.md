@@ -25,6 +25,20 @@ val compose = createAndroidComposeRule<MainActivity>()
 - Compose only · minSdk 26 · Apache 2.0
 - Requires a device or emulator with TalkBack installed.
 
+## When a test fails
+
+An Akoe failure says what was expected, where TalkBack's focus went and what it said, and which TalkBack
+version and API level ran the test. `AkoeRule` also saves every TalkBack step of the failed test as JSON in
+the app's files dir, and the message ends with the command that pulls it:
+
+```bash
+adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>.json > <Test>.<method>.json
+```
+
+`run-as` needs a debuggable app (any debug build). In the file, each step's `startMs`/`endMs` are on the
+test's monotonic clock, and each event's `elapsedRealtimeMs` is the device's `SystemClock.elapsedRealtime()`,
+so compare times within one base only.
+
 ## Building
 
 Akoe builds with JDK 17 or newer; the JDK bundled with Android Studio (`jbr`) works.
