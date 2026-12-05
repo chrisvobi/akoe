@@ -1,0 +1,92 @@
+package io.github.chrisvobi.akoe.core
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ReportFailureTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val back = node(1)
+    private val steps = listOf(
+        TimelineStep(
+            "swipe right",
+            10,
+            20,
+            true,
+            Stop(back, listOf("Back")),
+            false,
+            listOf(JournalEvent.Focused(4, 900, back), JournalEvent.Speech(5, 950, "Back", "u")),
+        ),
+    )
+
+    private fun report(failure: Throwable, timelines: List<List<TimelineStep>> = listOf(steps)) = reportFailure(
+        failure,
+        timelines,
+        folder.root.resolve("akoe/Test.method.json"),
+        "TalkBack 16.0 on API 36",
+        "app",
+    )
+
+    @Test
+    fun anAssertionFailureGetsTheDeviceAndTheTimelineFile() {
+        val failure = AkoeAssertionError("Expected X.")
+
+        val report = report(failure)
+
+        val file = folder.root.resolve("akoe/Test.method.json")
+        assertTrue(report is AkoeAssertionError)
+        assertEquals(
+            "Expected X.\nTalkBack 16.0 on API 36.\nFull timeline: ${file.path}\n" +
+                "Pull it with: adb exec-out run-as app cat ${file.path} > Test.method.json",
+            report.message,
+        )
+        assertEquals(failure.stackTrace.toList(), report.stackTrace.toList())
+        val json = JSONObject(file.readText())
+        assertEquals("TalkBack 16.0 on API 36", json.getString("device"))
+        val step = json.getJSONArray("sessions").getJSONArray(0).getJSONObject(0)
+        assertEquals("swipe right", step.getString("action"))
+        assertEquals("Back", step.getJSONObject("stop").getJSONArray("speech").getString(0))
+        assertFalse(step.has("error"))
+        val speech = step.getJSONArray("events").getJSONObject(1)
+        assertEquals("Speech", speech.getString("type"))
+        assertEquals(950, speech.getLong("elapsedRealtimeMs"))
+    }
+
+    @Test
+    fun anEnvironmentErrorStaysOneAndKeepsItsCause() {
+        val cause = IllegalStateException("io")
+
+        val report = report(AkoeEnvironmentError("Driver gone.", cause))
+
+        assertTrue(report is AkoeEnvironmentError)
+        assertSame(cause, report.cause)
+        assertTrue(report.message!!.startsWith("Driver gone.\nTalkBack 16.0 on API 36.\nFull timeline: "))
+    }
+
+    @Test
+    fun otherFailuresAndFailuresWithoutStepsComeBackUnchanged() {
+        val other = AssertionError("plain")
+        val early = AkoeEnvironmentError("TalkBack missing.")
+
+        assertSame(other, report(other))
+        assertSame(early, report(early, listOf(emptyList())))
+        assertFalse(folder.root.resolve("akoe").exists())
+    }
+
+    @Test
+    fun aTimelineThatCannotBeWrittenIsSaidInTheMessage() {
+        folder.root.resolve("akoe").writeText("a file where the folder should be")
+
+        val report = report(AkoeAssertionError("Expected X."))
+
+        assertTrue(report.message, report.message!!.contains("Could not write the timeline to "))
+    }
+}

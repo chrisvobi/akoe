@@ -3,33 +3,52 @@ package io.github.chrisvobi.akoe.compose
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
+import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Stop
+import io.github.chrisvobi.akoe.core.reportFailure
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import java.io.File
 
 /**
  * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
  * declare only this rule as `@get:Rule`. TalkBack is enabled once per run; register `AkoeRunListener` to
  * restore the device afterwards. While Akoe waits for TalkBack it advances the Compose main clock, even with
- * `autoAdvance` off.
+ * `autoAdvance` off. When a test fails with an Akoe error, every TalkBack step of the test is saved as JSON in
+ * the app's files dir and the error message says how to pull it.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
-    private val appPackage = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val appPackage = context.packageName
     private val stopNodes = StopNodes(compose, appPackage)
+    private val sessions = mutableListOf<AkoeSession>()
 
     override fun apply(base: Statement, description: Description): Statement {
         val inner = compose.apply(base, description)
         return object : Statement() {
             override fun evaluate() {
                 AkoeDevice.enable()
-                inner.evaluate()
+                try {
+                    inner.evaluate()
+                } catch (e: AkoeAssertionError) {
+                    throw report(e, description)
+                } catch (e: AkoeEnvironmentError) {
+                    throw report(e, description)
+                }
             }
         }
+    }
+
+    private fun report(failure: Throwable, test: Description): Throwable {
+        val name = "${test.className.substringAfterLast('.')}.${test.methodName}".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(context.filesDir, "akoe/$name.json")
+        return reportFailure(failure, sessions.map { it.timeline }, file, AkoeDevice.description, appPackage)
     }
 
     /**
@@ -57,7 +76,7 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         val driver = AkoeDevice.driver
         val pump = ComposeFramePump(compose.mainClock)
         driver.waitForQuiet(config, pump)
-        val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture)
+        val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture).also(sessions::add)
         return ScreenSession(session, stopNodes::matches, stopNodes::exists, stopNodes::describe)
     }
 }
