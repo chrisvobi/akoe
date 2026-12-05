@@ -51,8 +51,8 @@ private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
 
 /**
  * Writes [timelines], one per session, to [file] as JSON and returns [failure] as the same Akoe error type with
- * [device] and how to pull the file added to its message. Other failures, and failures without steps, come back
- * unchanged.
+ * [device], the file and [pull] (how to get the file off the device) added to its message. Other failures, and
+ * failures without steps, come back unchanged.
  */
 @InternalAkoeApi
 fun reportFailure(
@@ -60,14 +60,14 @@ fun reportFailure(
     timelines: List<List<TimelineStep>>,
     file: File,
     device: String,
-    appPackage: String,
+    pull: String,
 ): Throwable {
     val akoe = failure is AkoeAssertionError || failure is AkoeEnvironmentError
     if (!akoe || timelines.all { it.isEmpty() }) return failure
     val saved = try {
         file.parentFile?.mkdirs()
         file.writeText(timelineJson(timelines, device))
-        "Full timeline: ${file.path}\nPull it with: adb exec-out run-as $appPackage cat ${file.path} > ${file.name}"
+        "Full timeline: ${file.path}\n$pull"
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // Why: any error here (IO, security, JSON) must not replace the test's real failure.
         "Could not write the timeline to ${file.path}: $e"

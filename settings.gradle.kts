@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("akoe-gradle-plugin")
     repositories {
         google()
         mavenCentral()

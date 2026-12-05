@@ -25,6 +25,23 @@ val compose = createAndroidComposeRule<MainActivity>()
 - Compose only · minSdk 26 · Apache 2.0
 - Requires a device or emulator with TalkBack installed.
 
+## Setup
+
+Apply the plugin to your app module:
+
+```kotlin
+plugins {
+    id("com.android.application")
+    id("io.github.chrisvobi.akoe")
+}
+```
+
+It adds `akoe-compose` to your android tests, installs Akoe's driver APK before `connectedAndroidTest` runs, lets
+the app under test see the driver and registers `AkoeRunListener`, which restores the device's TalkBack and
+text-to-speech settings after the run. Only app modules (`com.android.application`) and runs without Android Test
+Orchestrator are supported; the build fails otherwise. Orchestrator runs each test in a new process, which would
+restart TalkBack for every test.
+
 ## Examples
 
 The [sample app's tests](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/) show every feature on
@@ -48,10 +65,14 @@ default filter, so it reports "no tests found" for them.
 ## When a test fails
 
 An Akoe failure says what was expected, where TalkBack's focus went and what it said, and which TalkBack
-version and API level ran the test. `AkoeRule` also saves every TalkBack step of the failed test as JSON in
-the app's files dir, and the message ends with the command that pulls it. When `assertReaches` fails, the message also
+version and API level ran the test. `AkoeRule` also saves every TalkBack step of the failed test as JSON, and the
+message ends with where it is. With `./gradlew connectedAndroidTest` the file lands in
+`<module>/build/outputs/connected_android_test_additional_output/<variant>/connected/<device>/akoe/`. When `assertReaches` fails, the message also
 guesses a likely cause from the Compose semantics (for example a clickable node with no label); it is a heuristic, not
 TalkBack's own reasoning.
+
+Run without Gradle (`adb shell am instrument`), the file stays in the app's files dir and
+the message gives the command that pulls it:
 
 ```bash
 adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>.json > <Test>.<method>.json

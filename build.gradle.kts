@@ -30,3 +30,7 @@ dependencies {
     dokka(project(":akoe-core"))
     dokka(project(":akoe-compose"))
 }
+
+tasks.named("build") {
+    dependsOn(gradle.includedBuild("akoe-gradle-plugin").task(":build"))
+}

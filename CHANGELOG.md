@@ -11,8 +11,12 @@ minor releases may contain breaking changes; they are always listed under **Chan
 
 ### Added
 
+- Gradle plugin `io.github.chrisvobi.akoe`: apply it to the app module and it adds `akoe-compose` to the android
+  tests, installs the driver APK before they run, lets the app see the driver (`<queries>` in the tested build
+  type's manifest) and registers `AkoeRunListener`. It fails the build on any module that is not an Android app
+  and for Android Test Orchestrator, which would restart TalkBack for every test.
 - `AkoeRunListener` restores TalkBack, accessibility and text-to-speech settings when the test run
-  ends. Register it with the instrumentation argument
+  ends. The Gradle plugin registers it; without the plugin, pass the instrumentation argument
   `listener=io.github.chrisvobi.akoe.core.AkoeRunListener`.
 - `AkoeEnvironmentError` reports device setup problems (TalkBack or the driver missing, a driver
   APK from another Akoe version, TalkBack not starting, the app not authorized) separately from
@@ -47,8 +51,10 @@ minor releases may contain breaking changes; they are always listed under **Chan
   same Akoe release.
 - `FocusedNode.isCompose` tells whether Compose created the focused node. When the driver cannot read such a node's
   Compose id, `AkoeRule.matches` throws `AkoeEnvironmentError` instead of reporting no match.
-- When a test fails with an Akoe error, `AkoeRule` saves every TalkBack step of the test as JSON in the app's files
-  dir; the message gives the TalkBack version, the API level and the `adb` command that pulls the file.
+- When a test fails with an Akoe error, `AkoeRule` saves every TalkBack step of the test as JSON and the message gives
+  the TalkBack version, the API level and where the file is. Under Gradle's `connectedAndroidTest` it lands in the
+  module's `build/outputs/connected_android_test_additional_output/`; otherwise it stays in the app's files dir and the
+  message gives the `adb` command that pulls it.
 - `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text. Setup errors
   that depend on the device name the TalkBack version and API level.
 - When `assertReaches` or `assertOrder` fails, the message adds a likely cause guessed from the Compose semantics, such
