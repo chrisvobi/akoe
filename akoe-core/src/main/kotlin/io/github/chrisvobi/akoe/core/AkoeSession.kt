@@ -27,6 +27,7 @@ data class TimelineStep(
 )
 
 private const val WARM_UP_SWIPES = 3
+internal const val WAIT_FOR_FOCUS = "wait for focus"
 
 private const val DEFAULT_MAX_WALK_STEPS = 100
 
@@ -140,12 +141,12 @@ class AkoeSession internal constructor(
         val settled = try {
             driver.settledFocus(config, pump, appPackage, clock)
         } catch (e: AkoeEnvironmentError) {
-            steps += TimelineStep("wait for focus", start, clock.nowMs(), false, null, false, emptyList(), e.message)
+            steps += TimelineStep(WAIT_FOR_FOCUS, start, clock.nowMs(), false, null, false, emptyList(), e.message)
             throw e
         }
         return settled.also { focus ->
             val stop = focus.node?.let { Stop(it, emptyList()) }
-            steps += TimelineStep("wait for focus", start, clock.nowMs(), false, stop, !focus.settled, emptyList())
+            steps += TimelineStep(WAIT_FOR_FOCUS, start, clock.nowMs(), false, stop, !focus.settled, emptyList())
         }
     }
 

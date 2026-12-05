@@ -65,7 +65,8 @@ class ScreenSession internal constructor(
     fun assertFocused(matcher: SemanticsMatcher) {
         val expected = "Expected TalkBack focus on ${matcher.description}"
         val focus = session.settledFocus()
-        val node = focus.node ?: fail("$expected, but nothing has TalkBack focus.")
+        val node = focus.node
+            ?: fail("$expected, but focus did not settle within AkoeConfig.stepTimeoutMs and nothing has it now.")
         if (!focus.settled) {
             fail(
                 "$expected, but focus kept moving and did not settle within AkoeConfig.stepTimeoutMs. It was last on " +

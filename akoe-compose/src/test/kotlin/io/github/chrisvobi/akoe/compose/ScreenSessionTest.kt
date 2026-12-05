@@ -85,8 +85,9 @@ class ScreenSessionTest {
         focus = null
 
         assertEquals(
-            "Expected TalkBack focus on delete, but nothing has TalkBack focus.\nTalkBack steps:\n" +
-                "  1. wait for focus -> nothing has focus (TalkBack did not go quiet in time)",
+            "Expected TalkBack focus on delete, but focus did not settle within AkoeConfig.stepTimeoutMs and " +
+                "nothing has it now.\nTalkBack steps:\n" +
+                "  1. wait for focus -> nothing has focus (focus did not settle)",
             failure { session.assertFocused(tag("delete")) },
         )
     }

@@ -39,7 +39,8 @@ private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
         !moved && action.startsWith("swipe") -> "focus stayed, ${stop.said(describe)}"
         else -> stop.said(describe)
     }
-    return "$action -> $outcome" + if (timedOut) " (TalkBack did not go quiet in time)" else ""
+    val late = if (action == WAIT_FOR_FOCUS) " (focus did not settle)" else " (TalkBack did not go quiet in time)"
+    return "$action -> $outcome" + if (timedOut) late else ""
 }
 
 /**
