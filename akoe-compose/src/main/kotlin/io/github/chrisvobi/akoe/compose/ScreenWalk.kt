@@ -3,10 +3,10 @@ package io.github.chrisvobi.akoe.compose
 import androidx.compose.ui.test.SemanticsMatcher
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
+import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.WalkEnd
-import io.github.chrisvobi.akoe.core.describe
 import io.github.chrisvobi.akoe.core.numbered
 
 /**
@@ -19,6 +19,7 @@ class ScreenWalk internal constructor(
     private val walk: Walk,
     private val matches: (Stop, SemanticsMatcher) -> Boolean,
     private val exists: (SemanticsMatcher) -> Boolean,
+    private val describe: (FocusedNode) -> String,
 ) {
     /** Every stop TalkBack visited, from the top of the window when the walk is complete; see [Walk.stops]. */
     val stops: List<Stop> get() = walk.stops
@@ -69,7 +70,7 @@ class ScreenWalk internal constructor(
     fun assertStaysInWindow(): ScreenWalk = apply {
         exit?.let {
             fail(
-                "Expected TalkBack to stay in the window, it moved to another window: ${it.node.describe()}, " +
+                "Expected TalkBack to stay in the window, it moved to another window: ${describe(it.node)}, " +
                     "saying ${it.speech}.",
             )
         }

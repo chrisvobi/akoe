@@ -109,6 +109,17 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun settledFocusIsAStepOfTheTimeline() {
+        driver.focused = node(1)
+
+        assertEquals(SettledFocus(node(1), true), session.settledFocus())
+        assertEquals(
+            TimelineStep("wait for focus", 0, clock.now, false, Stop(node(1), emptyList()), false, emptyList()),
+            session.timeline.single(),
+        )
+    }
+
+    @Test
     fun focusLandingInAnotherPackageIsAnEnvironmentError() {
         focusOnGesture(node(2, packageName = "com.android.systemui"))
 

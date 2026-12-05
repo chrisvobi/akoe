@@ -1,11 +1,15 @@
 package io.github.chrisvobi.akoe.compose
 
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.junit4.android.ComposeNotIdleException
 import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
+import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Stop
+import io.github.chrisvobi.akoe.core.describe
 
 internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider, private val appPackage: String) {
     private val captured = mutableMapOf<Stop, List<SemanticsNode>>()
@@ -31,6 +35,20 @@ internal class StopNodes(private val compose: SemanticsNodeInteractionsProvider,
         val live = compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false)
         val nodes = if (live.isEmpty()) captured[stop].orEmpty() else live + unmergedNodes(id)
         return nodes.any(matcher::matches)
+    }
+
+    // Why: a Material Button's own accessibility node has no text; its merged Compose node has the label.
+    fun describe(node: FocusedNode): String {
+        val config = node.composeId?.takeIf { node.packageName == appPackage }?.let { id ->
+            compose.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()?.config
+        }
+        return listOfNotNull(
+            config?.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.let { "text \"$it\"" },
+            config?.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+                ?.let { "contentDescription \"$it\"" },
+            config?.getOrNull(SemanticsProperties.Role)?.let { "role $it" },
+            config?.getOrNull(SemanticsProperties.TestTag)?.let { "testTag '$it'" },
+        ).ifEmpty { listOf(node.describe()) }.joinToString(", ")
     }
 
     fun exists(matcher: SemanticsMatcher): Boolean = listOf(false, true).any { unmerged ->

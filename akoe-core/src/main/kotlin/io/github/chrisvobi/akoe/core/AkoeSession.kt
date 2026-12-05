@@ -129,6 +129,20 @@ class AkoeSession internal constructor(
         fail("No match within $maxSteps swipes.", visited)
     }
 
+    /**
+     * Waits until TalkBack's focus has stayed on one node for [AkoeConfig.quietMs] and, for a Compose node, its id is
+     * readable, at most [AkoeConfig.stepTimeoutMs]. The wait is a step of the [timeline]. Focus outside the app is an
+     * environment error.
+     */
+    @InternalAkoeApi
+    fun settledFocus(): SettledFocus {
+        val start = clock.nowMs()
+        return driver.settledFocus(config, pump, appPackage, clock).also { focus ->
+            val stop = focus.node?.let { Stop(it, emptyList()) }
+            steps += TimelineStep("wait for focus", start, clock.nowMs(), false, stop, !focus.settled, emptyList())
+        }
+    }
+
     /** Double-taps: TalkBack activates the focused node. */
     fun activate() {
         record("double tap", expectFocusChange = false) { driver.doubleTap().requireCompleted("double tap") }

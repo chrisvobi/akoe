@@ -8,6 +8,7 @@ import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.WalkEnd
+import io.github.chrisvobi.akoe.core.describe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -34,6 +35,7 @@ class ScreenWalkTest {
         Walk(stops.toList(), end, exit),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { it.description in onScreen + stops.map { stop -> stop.node.viewId } },
+        describe = FocusedNode::describe,
     )
 
     private fun failure(assertion: () -> Unit): String =

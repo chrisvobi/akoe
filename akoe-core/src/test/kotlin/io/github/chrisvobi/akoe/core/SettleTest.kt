@@ -202,7 +202,7 @@ class SettleTest {
         var pumps = 0
         val polls = focusSequence(null, null, node(1), node(2))
 
-        assertEquals(node(2), polls.settledFocus(AkoeConfig(), { pumps++ }, "app", clock))
+        assertEquals(SettledFocus(node(2), true), polls.settledFocus(AkoeConfig(), { pumps++ }, "app", clock))
         assertTrue(clock.now >= AkoeConfig().quietMs)
         assertTrue(pumps > 0)
     }
@@ -213,7 +213,7 @@ class SettleTest {
         val readable = unreadable.copy(composeId = 7)
         val polls = focusSequence(*Array(8) { unreadable }, readable)
 
-        assertEquals(readable, polls.settledFocus(AkoeConfig(), {}, "app", clock))
+        assertEquals(SettledFocus(readable, true), polls.settledFocus(AkoeConfig(), {}, "app", clock))
         assertEquals(800L, clock.now)
     }
 
@@ -227,8 +227,18 @@ class SettleTest {
 
     @Test
     fun settledFocusIsNullWhenNothingGetsFocusInTime() {
-        assertEquals(null, driver.settledFocus(AkoeConfig(), {}, "app", clock))
+        assertEquals(SettledFocus(null, false), driver.settledFocus(AkoeConfig(), {}, "app", clock))
         assertTrue(clock.now >= AkoeConfig().stepTimeoutMs)
+    }
+
+    @Test
+    fun settledFocusSaysWhenFocusKeptMovingUntilTheTimeout() {
+        val polls = focusSequence(*Array(40) { node(it % 2 + 1) })
+
+        val focus = polls.settledFocus(AkoeConfig(), {}, "app", clock)
+
+        assertFalse(focus.settled)
+        assertTrue(focus.node in listOf(node(1), node(2)))
     }
 
     @Test

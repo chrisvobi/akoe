@@ -7,7 +7,6 @@ import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Stop
-import io.github.chrisvobi.akoe.core.settledFocus
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -59,8 +58,6 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         val pump = ComposeFramePump(compose.mainClock)
         driver.waitForQuiet(config, pump)
         val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture)
-        return ScreenSession(session, stopNodes::matches, stopNodes::exists) {
-            driver.settledFocus(config, pump, appPackage)
-        }
+        return ScreenSession(session, stopNodes::matches, stopNodes::exists, stopNodes::describe)
     }
 }
