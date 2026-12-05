@@ -61,7 +61,7 @@ class ScreenSession internal constructor(
     /**
      * Waits until TalkBack's focus stays on one node, then fails unless [matcher] matches it. TalkBack has no focus for
      * a moment after a window closes, so this waits for it to land instead of reading focus once. Focus that keeps
-     * moving for `AkoeConfig.stepTimeoutMs` fails too.
+     * moving for `AkoeConfig.stepTimeoutMs` fails too, and so does focus in the on-screen keyboard.
      */
     fun assertFocused(matcher: SemanticsMatcher) {
         val expected = "Expected TalkBack focus on ${matcher.description}"

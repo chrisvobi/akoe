@@ -152,6 +152,15 @@ class RemoteDriverClientTest {
         assertEquals(34742, node.identity)
         assertNull(node.composeId)
         assertFalse(node.isCompose)
+        assertFalse(node.isKeyboard)
+    }
+
+    @Test
+    fun focusedParsesTheKeyboardFlag() {
+        val keyboard = """"windowId":983,"isKeyboard":true"""
+        reply("focused", json = fixture("focused.json").replace(""""windowId":983""", keyboard))
+
+        assertTrue(client.focused()!!.isKeyboard)
     }
 
     @Test

@@ -24,16 +24,20 @@ minor releases may contain breaking changes; they are always listed under **Chan
   lists TalkBack scrolls keep animating.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
-  why the walk ended (`WalkEnd`). Focus that moves into system UI or another app is an `AkoeEnvironmentError`.
+  why the walk ended (`WalkEnd`). Focus that moves into system UI or another app, or that starts in the on-screen
+  keyboard, is an `AkoeEnvironmentError`.
 - `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
   `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
   `assertSkips`, `assertOrder` and `assertStopsSpeak` fail on a walk that did not cover the whole screen; if it ran
-  out of steps, they throw `AkoeEnvironmentError` and ask you to raise `maxSteps`.
+  out of steps, they throw `AkoeEnvironmentError` and ask you to raise `maxSteps`. `assertSkips` also checks nodes that
+  scrolled away during the walk, such as a row at the top of a list.
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
+  `focusOnTag` throws `AkoeEnvironmentError` when no node has the tag or the node does not take focus.
 - `ScreenSession` assertions: `assertFocused(matcher)` waits for TalkBack's focus to settle on one node before it
-  checks it, `navigateTo { stop -> ... }` swipes "next" until a stop matches, `navigation.assertIs(matcher)` checks
-  where a gesture left focus, and `walkWindow()` walks the window that has focus, such as a dialog. `navigateTo` and
+  checks it, and fails if focus keeps moving for the whole step timeout. `navigateTo { stop -> ... }` swipes "next"
+  until a stop matches, `navigation.assertIs(matcher)` checks where a gesture left focus, and `walkWindow()` walks the
+  window that has focus, such as a dialog. `navigateTo` and
   `walkWindow` first wait for focus to settle, e.g. into a dialog `activate()` just opened.
 - `ScreenWalk.assertStaysInWindow()` fails if TalkBack's focus leaves the walked window, e.g. from a dialog to the
   screen behind it.
@@ -50,14 +54,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - When `assertReaches` or `assertOrder` fails, the message adds a likely cause guessed from the Compose semantics, such
   as a clickable node with no label or a parent that clears its semantics. It is labelled as a guess, not TalkBack's
   own reasoning.
-
-### Changed
-
-- `focusOnTag` throws `AkoeEnvironmentError` instead of `IllegalStateException` when no node has the tag or the node
-  does not take focus.
-- `assertSkips` also checks nodes that scrolled away during the walk, such as a row at the top of a list, instead of
-  failing with "No node matches".
-- `assertFocused` fails when TalkBack's focus keeps moving for the whole step timeout, instead of checking whichever
-  node it was on last.
+- `FocusedNode.isKeyboard` tells whether the node is in the on-screen keyboard. The driver APK must come from the same
+  Akoe release. Focus in the keyboard counts as part of the app: `navigateNext`, `navigatePrevious` and `navigateTo`
+  follow it there, and `assertFocused` fails with `AkoeAssertionError` saying focus is in the keyboard.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main

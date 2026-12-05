@@ -14,6 +14,9 @@ android {
         versionName = version.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["listener"] = "io.github.chrisvobi.akoe.core.AkoeRunListener"
+        // Why: @KnownIssue tests fail on purpose; -PknownIssues runs only them.
+        val knownIssues = if (providers.gradleProperty("knownIssues").isPresent) "annotation" else "notAnnotation"
+        testInstrumentationRunnerArguments[knownIssues] = "io.github.chrisvobi.akoe.sample.KnownIssue"
     }
     buildFeatures { compose = true }
     compileOptions {

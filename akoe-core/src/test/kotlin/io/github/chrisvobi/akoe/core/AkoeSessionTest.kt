@@ -13,7 +13,7 @@ class AkoeSessionTest {
     private val config = AkoeConfig()
     private var pumps = 0
     private val observed = mutableListOf<Stop>()
-    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add) { setOf("keyboard") }
+    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add)
 
     private fun focusOnGesture(node: FocusedNode, vararg speech: String) {
         driver.onGesture = {
@@ -356,7 +356,7 @@ class AkoeSessionTest {
 
     @Test
     fun walkWindowEndsWhenFocusMovesIntoTheKeyboard() {
-        screen(node(1), node(2), node(9, packageName = "keyboard", windowId = 2))
+        screen(node(1), node(2), node(9, packageName = "keyboard", windowId = 2).copy(isKeyboard = true))
         driver.focused = node(1)
 
         val walk = session.walkWindow()
@@ -364,6 +364,16 @@ class AkoeSessionTest {
         assertEquals(WalkEnd.OTHER_WINDOW, walk.end)
         assertEquals(listOf(node(1), node(2)), walk.stops.map { it.node })
         assertEquals("keyboard", walk.exit?.node?.packageName)
+    }
+
+    @Test
+    fun walkWindowStartingInTheKeyboardIsAnEnvironmentError() {
+        driver.focused = node(9, packageName = "keyboard").copy(isKeyboard = true)
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+
+        assertTrue(error.message, "in the on-screen keyboard" in error.message!!)
+        assertTrue(gestures().isEmpty())
     }
 
     @Test

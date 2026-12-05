@@ -40,6 +40,19 @@ class SessionAssertionsTest {
     }
 
     @Test
+    @KnownIssue("When the dialog closes, TalkBack moves focus to the first element, Back, not to Delete")
+    fun cancelingTheDialogReturnsFocusToDelete() {
+        akoe.session {
+            focusOnTag("delete")
+            activate()
+            navigateTo { "Cancel" in it.speech }
+            activate()
+
+            assertFocused(hasTestTag("delete"))
+        }
+    }
+
+    @Test
     fun cancelingTheDialogMovesFocusToBackNotDelete() {
         val error = assertThrows(AkoeAssertionError::class.java) {
             akoe.session {

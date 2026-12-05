@@ -25,6 +25,26 @@ val compose = createAndroidComposeRule<MainActivity>()
 - Compose only · minSdk 26 · Apache 2.0
 - Requires a device or emulator with TalkBack installed.
 
+## Examples
+
+The [sample app's tests](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/) show every feature on
+real screens:
+
+- [WalkAssertionsTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/WalkAssertionsTest.kt):
+  walk a screen and check what TalkBack reaches, skips and says: labeled, unlabeled and cleared icon buttons, a merged
+  card, hidden and decorative content, a disabled button, a dialog.
+- [SessionAssertionsTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/SessionAssertionsTest.kt): step
+  through a dialog gesture by gesture, and where focus goes when it closes.
+- [AkoeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/AkoeRuleTest.kt) and
+  [EmptyComposeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/EmptyComposeRuleTest.kt): a
+  long `LazyColumn` that TalkBack scrolls, with either Compose test rule.
+- [KeyboardTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/KeyboardTest.kt): a text field with the
+  on-screen keyboard open.
+
+Tests marked `@KnownIssue` show a real accessibility bug and fail on purpose. They are excluded by default; run only
+them with `./gradlew :sample:connectedDebugAndroidTest -PknownIssues`. Android Studio's run button applies the same
+default filter, so it reports "no tests found" for them.
+
 ## When a test fails
 
 An Akoe failure says what was expected, where TalkBack's focus went and what it said, and which TalkBack

@@ -27,7 +27,9 @@ class AkoeRuleFailureTest {
         val failing = object : Statement() {
             override fun evaluate() = akoe.session {
                 focusOnTag("item-0")
-                assertFocused(hasTestTag("item-1"))
+                navigateNext()
+                activate()
+                assertFocused(hasTestTag("item-0"))
             }
         }
 
@@ -36,11 +38,15 @@ class AkoeRuleFailureTest {
         }
 
         val message = error.message!!
-        assertTrue(message, message.startsWith("Expected TalkBack focus on TestTag = 'item-1'"))
+        assertTrue(message, message.startsWith("Expected TalkBack focus on TestTag = 'item-0'"))
         assertTrue(message, "\nTalkBack " in message && " on API " in message)
         val pull = "Pull it with: adb exec-out run-as ${context.packageName} cat ${file.path} > ${file.name}"
         assertTrue(message, message.endsWith(pull))
         val steps = JSONObject(file.readText()).getJSONArray("sessions").getJSONArray(0)
-        assertEquals("wait for focus", steps.getJSONObject(steps.length() - 1).getString("action"))
+        val last = List(3) { steps.getJSONObject(steps.length() - 3 + it) }
+        assertEquals(listOf("swipe right", "double tap", "wait for focus"), last.map { it.getString("action") })
+        val events = last[1].getJSONArray("events")
+        val clicked = List(events.length()) { events.getJSONObject(it) }.filter { it.getString("type") == "Clicked" }
+        assertEquals(listOf("item-1"), clicked.map { it.getJSONObject("node").getString("viewId") })
     }
 }

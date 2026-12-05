@@ -187,12 +187,4 @@ class DeviceSetupTest {
 
         assertEquals("TalkBack of unknown version on API 36", setup.device)
     }
-
-    @Test
-    fun keyboardPackagesAreTheEnabledInputMethodsPackages() {
-        val enabled = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME;-1:com.x.ime/.Ime\n"
-
-        assertEquals(setOf("com.google.android.inputmethod.latin", "com.x.ime"), parseKeyboardPackages(enabled))
-        assertEquals(emptySet<String>(), parseKeyboardPackages("null\n"))
-    }
 }

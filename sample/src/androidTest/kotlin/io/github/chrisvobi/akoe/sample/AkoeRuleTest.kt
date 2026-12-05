@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.chrisvobi.akoe.compose.AkoeRule
+import io.github.chrisvobi.akoe.compose.ScreenWalk
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.WalkEnd
 import org.junit.Assert.assertEquals
@@ -26,11 +27,28 @@ class AkoeRuleTest {
 
     @Test
     fun walkScreenReachesEveryRowWhileTalkBackScrollsTheListUnderTheComposeClock() {
-        val walk = akoe.walkScreen()
+        assertWalksEveryRow(akoe.walkScreen())
+    }
 
-        val visited = walk.stops.map { it.node.viewId }
-        assertEquals("$visited", WalkEnd.EDGE_THEN_WRAP, walk.end)
-        assertEquals((0..39).map { "item-$it" }, visited)
+    @Test
+    fun aWalkStartedMidListRewindsToTheTopFirst() {
+        assertWalksEveryRow(
+            akoe.session {
+                focusOnTag("item-5")
+                walkWindow()
+            },
+        )
+    }
+
+    @Test
+    fun aWalkAfterAnEdgePauseAtTheTopStillWalksEveryRow() {
+        assertWalksEveryRow(
+            akoe.session {
+                focusOnTag("item-0")
+                navigatePrevious()
+                walkWindow()
+            },
+        )
     }
 
     @Test
@@ -47,19 +65,30 @@ class AkoeRuleTest {
     fun assertSkipsAndItsCauseCoverARowThatScrolledOffScreenDuringTheWalk() {
         val walk = akoe.walkScreen()
 
-        compose.onNodeWithTag("unlabeled-icon").assertDoesNotExist()
+        compose.onNodeWithTag("item-0").assertDoesNotExist()
         walk.assertSkips(hasTestTag("unlabeled-icon"))
         val error = assertThrows(AkoeAssertionError::class.java) { walk.assertReaches(hasTestTag("unlabeled-icon")) }
         assertTrue(error.message, "it can be clicked but has no text or contentDescription" in error.message!!)
     }
 
     @Test
-    fun sessionDrivesTalkBack() = akoe.session {
-        focusOnTag("item-0")
+    fun swipesMoveTalkBackFocusOneRowAtATime() {
+        akoe.session {
+            focusOnTag("item-0")
 
-        val navigation = navigateNext()
+            val forward = List(3) { navigateNext() }
+            val back = navigatePrevious()
 
-        assertEquals("item-1", navigation.stop?.node?.viewId)
-        assertEquals(listOf("Item 1", "Button"), navigation.stop?.speech?.take(2))
+            assertEquals(listOf(true, true, true, true), (forward + back).map { it.moved })
+            assertEquals(listOf("item-1", "item-2", "item-3"), forward.map { it.stop?.node?.viewId })
+            assertEquals(listOf("Item 1", "Button"), forward[0].stop?.speech?.take(2))
+            back.assertIs(hasTestTag("item-2"))
+        }
     }
+}
+
+internal fun assertWalksEveryRow(walk: ScreenWalk) {
+    val visited = walk.stops.map { it.node.viewId }
+    assertEquals("$visited", WalkEnd.EDGE_THEN_WRAP, walk.end)
+    assertEquals((0..39).map { "item-$it" }, visited)
 }
