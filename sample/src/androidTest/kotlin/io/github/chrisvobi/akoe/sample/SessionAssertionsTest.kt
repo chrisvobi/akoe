@@ -1,0 +1,59 @@
+package io.github.chrisvobi.akoe.sample
+
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.chrisvobi.akoe.compose.AkoeRule
+import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SessionAssertionsTest {
+
+    @get:Rule
+    val akoe = AkoeRule(createAndroidComposeRule<DialogActivity>())
+
+    @Test
+    fun theDeleteDialogKeepsFocusInside() {
+        akoe.session {
+            focusOnTag("delete")
+            activate()
+
+            walkWindow().assertStaysInWindow().assertStopsSpeak("Are you sure?", "Cancel", "Confirm")
+        }
+    }
+
+    @Test
+    fun navigationLandsOnTheDialogButtons() {
+        akoe.session {
+            focusOnTag("delete")
+            activate()
+
+            navigateTo { "Cancel" in it.speech }
+            navigateNext().assertIs(hasText("Confirm"))
+        }
+    }
+
+    @Test
+    fun cancelingTheDialogMovesFocusToBackNotDelete() {
+        val error = assertThrows(AkoeAssertionError::class.java) {
+            akoe.session {
+                focusOnTag("delete")
+                activate()
+                navigateTo { "Cancel" in it.speech }
+                activate()
+                assertFocused(hasTestTag("delete"))
+            }
+        }
+
+        assertEquals(
+            "Expected TalkBack focus on TestTag = 'delete', but it is on testTag 'back'.",
+            error.message,
+        )
+    }
+}

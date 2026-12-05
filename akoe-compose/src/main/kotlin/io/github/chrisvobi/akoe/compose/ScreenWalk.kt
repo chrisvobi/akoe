@@ -60,6 +60,20 @@ class ScreenWalk internal constructor(
         }
     }
 
+    /**
+     * Fails unless TalkBack went round the window and came back without its focus moving to another window, e.g. from
+     * a dialog to the screen behind it.
+     */
+    fun assertStaysInWindow(): ScreenWalk = apply {
+        exit?.let {
+            fail(
+                "Expected TalkBack to stay in the window, it moved to another window: ${it.node.describe()}, " +
+                    "saying ${it.speech}.",
+            )
+        }
+        requireComplete("assertStaysInWindow")
+    }
+
     /** The first stop at a node [matcher] matches; fails if TalkBack never stopped at one. */
     fun stopFor(matcher: SemanticsMatcher): Stop = stops.firstOrNull { matches(it, matcher) } ?: fail(
         "TalkBack never stopped at ${matcher.description}." +
@@ -70,7 +84,7 @@ class ScreenWalk internal constructor(
 
     private fun requireComplete(assertion: String) {
         val needs = "$assertion needs a walk of the whole window"
-        if (end == WalkEnd.MAX_STEPS) throw AkoeEnvironmentError(withStops("$needs; raise walkScreen's maxSteps."))
+        if (end == WalkEnd.MAX_STEPS) throw AkoeEnvironmentError(withStops("$needs; raise maxSteps."))
         if (!complete()) fail("$needs, but this one ended $end.")
     }
 

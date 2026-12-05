@@ -31,7 +31,7 @@ private const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
- * focus in another app is an environment error. Get one from `AkoeRule.session`.
+ * focus in another app is an environment error.
  */
 class AkoeSession internal constructor(
     private val driver: DriverClient,
@@ -62,24 +62,31 @@ class AkoeSession internal constructor(
     fun currentFocus(): FocusedNode? = driver.focused()
 
     /** Swipes right: TalkBack's "next item". */
-    fun navigateNext(): Navigation = swipe(SwipeDirection.RIGHT).also { requireInApp(it.stop?.node) }
+    fun navigateNext(): Navigation = swipe(SwipeDirection.RIGHT).also { requireInApp(it.stop?.node, appPackage) }
 
     /** Swipes left: TalkBack's "previous item". */
-    fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).also { requireInApp(it.stop?.node) }
+    fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).also { requireInApp(it.stop?.node, appPackage) }
 
     /**
      * Swipes "previous" back to the top of the focused window, then "next" until TalkBack wraps, at most [maxSteps]
      * swipes each way plus a few to find and hear the first stop. If it cannot get back to the top, the walk ends
      * [WalkEnd.MAX_STEPS], [WalkEnd.LOOP] or [WalkEnd.FOCUS_LOST] even if it wrapped. With nothing focused, the first
-     * swipe that focuses something starts it. Moving into the keyboard or another window of the app ends the walk
-     * ([WalkEnd.OTHER_WINDOW]); a start or an exit in system UI or another app is an environment error.
+     * swipe that focuses something starts it. Moving into the keyboard or another window of the app, either way, ends
+     * the walk ([WalkEnd.OTHER_WINDOW]); a start or an exit in system UI or another app is an environment error.
      */
     @InternalAkoeApi
     fun walkWindow(maxSteps: Int = DEFAULT_MAX_WALK_STEPS): Walk {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
         val from = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
-        requireInApp(from.node)
+        requireInApp(from.node, appPackage)
+        val requireExitInApp = { exit: Stop ->
+            if (exit.node.packageName !in keyboards()) requireInApp(exit.node, appPackage)
+        }
         val rewound = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) }
+        rewound.exit?.let { exit ->
+            requireExitInApp(exit)
+            return Walk(listOfNotNull(rewound.top), WalkEnd.OTHER_WINDOW, exit)
+        }
         val top = rewound.top ?: warmUp()
         // Why: a top that was focused before the walk has not been spoken; step off it and back to hear it.
         val start = top.takeIf { it.speech.isNotEmpty() }
@@ -87,12 +94,38 @@ class AkoeSession internal constructor(
                 swipe(SwipeDirection.RIGHT)
                 swipe(SwipeDirection.LEFT).stop
             } ?: warmUp()
-        requireInApp(start.node)
+        requireInApp(start.node, appPackage)
         val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
-        val exit = walk.exit?.node
-        if (exit != null && exit.packageName !in keyboards()) requireInApp(exit)
+        walk.exit?.let(requireExitInApp)
         val complete = walk.end == WalkEnd.EDGE_THEN_WRAP || walk.end == WalkEnd.WRAP
         return rewound.missed?.takeIf { complete }?.let { walk.copy(end = it) } ?: walk
+    }
+
+    /**
+     * Swipes "next" until TalkBack stops at a node [predicate] accepts, and returns that stop. Fails with
+     * `AkoeAssertionError` if TalkBack comes back to a node it already visited, is stuck, or [maxSteps] swipes pass.
+     */
+    fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
+        require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
+        var last = driver.focused()?.identity
+        val seen = mutableSetOf<Int>().apply { last?.let(::add) }
+        val visited = mutableListOf<Stop>()
+        var paused = false
+        repeat(maxSteps) {
+            val navigation = navigateNext()
+            val stop = navigation.stop ?: fail("TalkBack focused nothing after a swipe.", visited)
+            if (predicate(stop)) return stop
+            val moved = navigation.moved || stop.node.identity != last
+            if (moved) {
+                if (!seen.add(stop.node.identity)) fail("TalkBack went round the window.", visited)
+                visited += stop
+            } else if (paused) {
+                fail("Two swipes in a row left TalkBack focus where it was.", visited)
+            }
+            paused = !moved
+            last = stop.node.identity
+        }
+        fail("No match within $maxSteps swipes.", visited)
     }
 
     /** Double-taps: TalkBack activates the focused node. */
@@ -123,15 +156,6 @@ class AkoeSession internal constructor(
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }
         return Navigation(step.moved, step.stop)
-    }
-
-    private fun requireInApp(node: FocusedNode?) {
-        if (node != null && node.packageName != appPackage) {
-            throw AkoeEnvironmentError(
-                "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
-                    "$node. A system dialog or another app is covering the screen.",
-            )
-        }
     }
 
     private fun focus(tag: String) {
@@ -170,6 +194,20 @@ class AkoeSession internal constructor(
         }
     }
 }
+
+internal fun requireInApp(node: FocusedNode?, appPackage: String) {
+    if (node != null && node.packageName != appPackage) {
+        throw AkoeEnvironmentError(
+            "TalkBack focus is outside the app under test ($appPackage), in a window of ${node.packageName}: " +
+                "$node. A system dialog or another app is covering the screen.",
+        )
+    }
+}
+
+private fun fail(reason: String, visited: List<Stop>): Nothing = throw AkoeAssertionError(
+    "navigateTo found no stop matching its predicate. $reason It visited ${visited.size} stops:\n" +
+        visited.withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.speech}" },
+)
 
 private fun GestureResult.requireCompleted(gesture: String) {
     if (outcome != GestureOutcome.COMPLETED) {
