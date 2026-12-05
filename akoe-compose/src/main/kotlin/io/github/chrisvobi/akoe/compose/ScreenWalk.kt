@@ -6,6 +6,8 @@ import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.WalkEnd
+import io.github.chrisvobi.akoe.core.describe
+import io.github.chrisvobi.akoe.core.numbered
 
 /**
  * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again. Each assertion
@@ -90,8 +92,8 @@ class ScreenWalk internal constructor(
 
     private fun fail(message: String): Nothing = throw AkoeAssertionError(withStops(message))
 
-    private fun withStops(message: String) = "$message\nThe walk ended $end after ${stops.size} stops:\n" +
-        stops.withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.speech}" }
+    private fun withStops(message: String) =
+        "$message\nThe walk ended $end after ${stops.size} stops:\n" + stops.numbered()
 }
 
 /** Fails unless TalkBack said [utterances] at this stop, in this order; it may have said more around them. */

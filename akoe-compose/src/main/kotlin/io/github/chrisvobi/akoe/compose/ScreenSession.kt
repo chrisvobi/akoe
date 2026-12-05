@@ -6,6 +6,7 @@ import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Navigation
 import io.github.chrisvobi.akoe.core.Stop
+import io.github.chrisvobi.akoe.core.describe
 
 /**
  * Drives real TalkBack one gesture at a time and checks where its focus lands, with Compose matchers. Every
@@ -80,9 +81,3 @@ class ScreenSession internal constructor(
 
     private fun fail(message: String): Nothing = throw AkoeAssertionError(message)
 }
-
-internal fun FocusedNode.describe(): String = listOfNotNull(
-    text?.let { "text \"$it\"" },
-    contentDescription?.let { "contentDescription \"$it\"" },
-    viewId?.let { "testTag '$it'" },
-).ifEmpty { listOf("a $className with no text") }.joinToString(", ")

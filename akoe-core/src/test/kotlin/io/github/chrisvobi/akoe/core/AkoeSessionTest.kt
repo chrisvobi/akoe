@@ -102,6 +102,10 @@ class AkoeSessionTest {
 
         assertEquals("The swipe right gesture ended REJECTED, so TalkBack did not get it.", error.message)
         assertEquals(0L, clock.now)
+        assertEquals(
+            TimelineStep("swipe right", 0, 0, false, null, false, emptyList(), error.message),
+            session.timeline.single(),
+        )
     }
 
     @Test
