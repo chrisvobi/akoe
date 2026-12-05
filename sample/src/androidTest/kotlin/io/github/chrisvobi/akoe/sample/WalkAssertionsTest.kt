@@ -60,6 +60,15 @@ class WalkAssertionsTest {
         assertTrue(error.message, "it reads the parent as \"Cleared card\" instead." in error.message!!)
     }
 
+    @Test
+    fun textHiddenFromAccessibilityIsNotReachable() {
+        val walk = akoe.walkScreen().assertSkips(hasTestTag("hidden-text"))
+
+        val error = assertThrows(AkoeAssertionError::class.java) { walk.assertReaches(hasTestTag("hidden-text")) }
+
+        assertTrue(error.message, "$GUESS it is hidden from accessibility" in error.message!!)
+    }
+
     private companion object {
         const val GUESS = "Likely cause (Akoe's guess from the Compose semantics, not TalkBack's):"
     }
