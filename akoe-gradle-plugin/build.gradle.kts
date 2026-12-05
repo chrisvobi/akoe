@@ -32,6 +32,7 @@ val generateVersion by tasks.registering {
 
 kotlin {
     sourceSets.main { kotlin.srcDir(generateVersion) }
+    coreLibrariesVersion = "1.9.0"
     // Why: Gradle 8.7 (the oldest that runs AGP 8.6) ships Kotlin 1.9 to plugins.
     compilerOptions {
         apiVersion.set(KotlinVersion.KOTLIN_1_9)
