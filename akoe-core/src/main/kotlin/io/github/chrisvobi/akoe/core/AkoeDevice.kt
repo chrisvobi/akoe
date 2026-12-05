@@ -2,6 +2,7 @@ package io.github.chrisvobi.akoe.core
 
 import android.app.UiAutomation
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityManager
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +32,7 @@ object AkoeDevice {
             checkDriver = { client.requireProtocol() },
             driverConnected = ::driverConnected,
             timeoutMs = STARTUP_TIMEOUT_MS,
+            apiLevel = Build.VERSION.SDK_INT,
         )
     }
 
@@ -74,6 +76,9 @@ object AkoeDevice {
         saved?.let(setup::restore)
         saved = null
     }
+
+    /** The TalkBack version and API level, e.g. `TalkBack 16.0.0 on API 36`, for failure reports. */
+    val description: String by lazy { setup.device() }
 
     /** Runs [command] through `UiAutomation` with shell rights. There is no shell: no quoting or pipes. */
     fun shell(command: String): String =

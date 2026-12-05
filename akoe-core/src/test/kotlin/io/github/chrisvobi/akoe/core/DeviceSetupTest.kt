@@ -16,7 +16,8 @@ class DeviceSetupTest {
         "settings get secure enabled_accessibility_services" to "null\n",
         "settings get secure accessibility_enabled" to "0\n",
         "settings get secure tts_default_synth" to "com.google.android.tts\n",
-        "dumpsys package $TALKBACK" to "android.permission.POST_NOTIFICATIONS: granted=false",
+        "dumpsys package $TALKBACK" to
+            "    versionName=16.0.0\n    android.permission.POST_NOTIFICATIONS: granted=false",
         "am broadcast -a $DRIVER.AUTHORIZE" to "Broadcast completed: result=-1, data=\"ok\"",
     )
     private val reads = listOf("pm list", "settings get", "dumpsys")
@@ -36,6 +37,7 @@ class DeviceSetupTest {
         checkDriver = { checkDriver() },
         driverConnected = { driverConnected },
         timeoutMs = 0,
+        apiLevel = 36,
     )
 
     private fun changes() = commands.filterNot { command -> reads.any(command::startsWith) }
@@ -116,7 +118,10 @@ class DeviceSetupTest {
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
 
-        assertEquals("The Akoe driver's accessibility service did not connect. (waited 0 ms)", error.message)
+        assertEquals(
+            "The Akoe driver's accessibility service did not connect. (waited 0 ms; TalkBack 16.0.0 on API 36)",
+            error.message,
+        )
     }
 
     @Test
@@ -169,6 +174,14 @@ class DeviceSetupTest {
     @Test
     fun talkBackUidFailsAsEnvironmentErrorWhenTalkBackIsMissing() {
         assertThrows(AkoeEnvironmentError::class.java) { setup.talkBackUid() }
+    }
+
+    @Test
+    fun deviceNamesTheTalkBackVersionAndApiLevel() {
+        assertEquals("TalkBack 16.0.0 on API 36", setup.device())
+
+        responses.remove("dumpsys package $TALKBACK")
+        assertEquals("TalkBack of unknown version on API 36", setup.device())
     }
 
     @Test
