@@ -49,8 +49,9 @@ internal class Settle(
 
     fun settled(now: Long): Boolean {
         val quiet = now - changedAt
+        // Why: after a double tap or on a new window TalkBack can say a title and a node before the hint.
         return when {
-            moved -> hintHeard() || quiet >= quietMs
+            moved -> (expectFocusChange && hintHeard()) || quiet >= quietMs
             expectFocusChange && activity -> false
             else -> quiet >= quietMs
         }
@@ -73,7 +74,7 @@ internal fun DriverClient.step(
     val cursor = lastSeq()
     action()
     val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs())
-    val settled = settle(settle, cursor, config, pump, clock)
+    val settled = awaitSettled(settle, cursor, config, pump, clock)
     val focused = focused()
     return StepResult(
         // Why: focus can leave the start node and come back within one step.
@@ -85,7 +86,7 @@ internal fun DriverClient.step(
     )
 }
 
-private fun DriverClient.settle(
+private fun DriverClient.awaitSettled(
     settle: Settle,
     from: Long,
     config: AkoeConfig,
@@ -111,7 +112,8 @@ fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump) = waitForQuie
 internal fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump, clock: Clock) {
     val cursor = lastSeq()
     val newest = if (cursor > 0) events(cursor - 1).events.lastOrNull()?.time else null
-    settle(Settle(null, false, config.quietMs, newest ?: (clock.nowMs() - config.quietMs)), cursor, config, pump, clock)
+    val settle = Settle(null, false, config.quietMs, newest ?: (clock.nowMs() - config.quietMs))
+    awaitSettled(settle, cursor, config, pump, clock)
 }
 
 /** Where TalkBack focus was when the wait ended ([node], or null) and whether it had [settled] there. */

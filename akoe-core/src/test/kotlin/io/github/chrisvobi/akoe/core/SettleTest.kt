@@ -103,6 +103,18 @@ class SettleTest {
     }
 
     @Test
+    fun aDoubleTapWaitsForTheQuietWindowEvenAfterTwoUtterances() {
+        driver.focused = node(1)
+        focusAt(100, 2)
+        speechAt(100, "Delete it?")
+        speechAt(300, "Cancel", "talkback_2")
+
+        driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+
+        assertEquals(300 + config.quietMs, clock.now)
+    }
+
+    @Test
     fun withoutAHintTheStepEndsAfterTheQuietWindow() {
         focusAt(100, 2)
         speechAt(100, "Item 2")
