@@ -52,6 +52,9 @@ Checked by running the sample suite on Google Play emulator images:
 | 9 (API 28) | 7.2 | 25–26/30 | Long lists: TalkBack jumps to the last row and back; keyboard |
 | 8.0 (API 26) | 7.2 | 29/30 | Keyboard; long lists now and then |
 
+The sample suite is written for TalkBack 16. The failures on TalkBack 7.2 are tests that expect TalkBack 16's
+behaviour; Akoe reports what TalkBack 7.2 actually does.
+
 What differs on TalkBack 7.2:
 
 - **Speech:** it says "Save, Button" as one text where TalkBack 16 says "Save" and "Button". `assertSpeech`,
