@@ -1,10 +1,10 @@
 comments:
   UndocumentedPublicClass:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/testFixtures/**']
+    excludes: &unpublished ['**/test/**', '**/androidTest/**', '**/testFixtures/**']
   UndocumentedPublicFunction:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/testFixtures/**']
+    excludes: *unpublished
   UndocumentedPublicProperty:
     active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/testFixtures/**']
+    excludes: *unpublished

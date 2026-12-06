@@ -25,7 +25,9 @@ subprojects {
     dependencies {
         "detektPlugins"(rootProject.libs.detekt.ktlint.wrapper)
     }
-    tasks.matching { it.name == "check" }.configureEach { dependsOn("detektMain", "detektTest") }
+    tasks.matching { it.name == "check" }.configureEach {
+        dependsOn(tasks.withType<dev.detekt.gradle.Detekt>().matching { it.name.startsWith("detektDebug") })
+    }
 }
 
 dependencies {
