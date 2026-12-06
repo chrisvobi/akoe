@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "io.github.chrisvobi.akoe.sample"
+    // Why: Compose 1.13 from the BOM needs 37.1; the published libraries stay on 36 so consumers can too.
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }

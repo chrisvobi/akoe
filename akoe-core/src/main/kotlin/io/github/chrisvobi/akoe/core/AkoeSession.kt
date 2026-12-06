@@ -70,7 +70,7 @@ class AkoeSession internal constructor(
         config: AkoeConfig,
         pump: FramePump,
         appPackage: String,
-        onStop: (Stop) -> Unit = {},
+        onStop: (Stop) -> Unit,
     ) : this(driver, config, pump, appPackage, onStop, MonotonicClock)
 
     private val steps = mutableListOf<TimelineStep>()

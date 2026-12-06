@@ -319,9 +319,8 @@ class SettleTest {
     private fun focusSequence(vararg nodes: FocusedNode?): DriverClient {
         val left = nodes.toMutableList()
         val last = nodes.last()
-        return object : DriverClient by driver {
-            override fun focused() = if (left.isEmpty()) last else left.removeAt(0)
-        }
+        driver.read = { if (left.isEmpty()) last else left.removeAt(0) }
+        return driver
     }
 
     @Test
