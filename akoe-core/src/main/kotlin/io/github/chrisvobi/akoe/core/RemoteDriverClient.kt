@@ -6,7 +6,6 @@ import org.json.JSONObject
 internal const val PROTOCOL_VERSION = 5
 
 private const val BOUNDS_EDGES = 4
-private const val MAX_GESTURE_MS = 10_000L
 
 // Why: a UID is userId * 100 000 + appId, and `pm list packages -U` reports the UID of user 0.
 private const val PER_USER_RANGE = 100_000
@@ -46,7 +45,7 @@ internal class RemoteDriverClient(
     }
 
     override fun swipe(direction: SwipeDirection, durationMs: Long): GestureResult {
-        require(durationMs in 1..MAX_GESTURE_MS) { "durationMs must be in 1..$MAX_GESTURE_MS, was $durationMs" }
+        require(durationMs in 1..MAX_SWIPE_MS) { "durationMs must be in 1..$MAX_SWIPE_MS, was $durationMs" }
         val arg = """{"direction":"${direction.name.lowercase()}","durationMs":$durationMs}"""
         return read("swipe", arg) { parseGesture(it) }
     }

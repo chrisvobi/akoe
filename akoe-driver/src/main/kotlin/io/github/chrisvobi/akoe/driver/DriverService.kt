@@ -103,11 +103,11 @@ internal class DriverService :
     }
 
     override fun focused(): Map<String, Any?>? = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let {
-        val keyboards = windows.filter { window -> window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        val keyboard = windows.any { w -> w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD && w.id == it.windowId }
         snapshot(it) +
             ("isCompose" to (COMPOSE_ID_KEY in it.availableExtraData)) +
             ("composeId" to composeId(it)) +
-            ("isKeyboard" to keyboards.any { window -> window.id == it.windowId })
+            ("isKeyboard" to keyboard)
     }
 
     override fun focusByTestTag(tag: String): TagFocus {
