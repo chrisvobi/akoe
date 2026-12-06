@@ -165,8 +165,9 @@ class ControlTest {
         val control = Control(allowlist, journal) { null }
 
         for (method in listOf("swipe", "doubleTap", "focused", "focusByTestTag")) {
-            val error = control.call(APP_UID, APP, method, "x").getString("error")
-            assertEquals("accessibility service is not connected", error)
+            val reply = control.call(APP_UID, APP, method, "x")
+            assertEquals("accessibility service is not connected", reply.getString("error"))
+            assertEquals("not-connected", reply.getString("code"))
         }
     }
 
@@ -180,24 +181,25 @@ class ControlTest {
     }
 
     @Test
-    fun focusByTestTagReturnsTheResultOrAnError() {
+    fun focusByTestTagReturnsTheNodeOrWhyNot() {
         val missing = control.call(APP_UID, APP, "focusByTestTag", "missing")
-        assertEquals("no node with testTag: missing", missing.getString("error"))
+        assertTrue(missing.isNull("node"))
+        assertEquals("missing", missing.getString("reason"))
         assertEquals("missing testTag", control.call(APP_UID, APP, "focusByTestTag", null).getString("error"))
 
         val result = control.call(APP_UID, APP, "focusByTestTag", "search")
 
-        assertTrue(result.getBoolean("ok"))
         assertEquals("search", result.getJSONObject("node").getString("viewId"))
     }
 
     @Test
-    fun focusByTestTagThatCannotTakeFocusIsAnError() {
+    fun focusByTestTagThatCannotTakeFocusIsRefused() {
         device.focusOk = false
 
-        val error = control.call(APP_UID, APP, "focusByTestTag", "search").getString("error")
+        val result = control.call(APP_UID, APP, "focusByTestTag", "search")
 
-        assertEquals("could not focus testTag: search", error)
+        assertTrue(result.isNull("node"))
+        assertEquals("refused", result.getString("reason"))
     }
 
     private class FakeDevice : Device {
@@ -215,8 +217,11 @@ class ControlTest {
 
         override fun focused() = focusedNode
 
-        override fun focusByTestTag(tag: String) =
-            if (tag == "search") mapOf("ok" to focusOk, "node" to mapOf("viewId" to tag)) else null
+        override fun focusByTestTag(tag: String) = when {
+            tag != "search" -> TagFocus.Missing
+            focusOk -> TagFocus.Focused(mapOf("viewId" to tag))
+            else -> TagFocus.Refused
+        }
     }
 
     private companion object {

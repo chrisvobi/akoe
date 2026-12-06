@@ -8,5 +8,13 @@ internal interface Device {
 
     fun focused(): Map<String, Any?>?
 
-    fun focusByTestTag(tag: String): Map<String, Any?>?
+    fun focusByTestTag(tag: String): TagFocus
+}
+
+internal sealed interface TagFocus {
+    data class Focused(val node: Map<String, Any?>) : TagFocus
+
+    data object Missing : TagFocus
+
+    data object Refused : TagFocus
 }

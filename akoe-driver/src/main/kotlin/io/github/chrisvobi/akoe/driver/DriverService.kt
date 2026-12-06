@@ -106,12 +106,13 @@ internal class DriverService :
         snapshot(it) + ("isCompose" to (COMPOSE_ID_KEY in it.availableExtraData)) + ("composeId" to composeId(it))
     }
 
-    override fun focusByTestTag(tag: String): Map<String, Any?>? {
-        val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } } ?: return null
-        return mapOf(
-            "ok" to node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS),
-            "node" to snapshot(node),
-        )
+    override fun focusByTestTag(tag: String): TagFocus {
+        val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } }
+            ?: return TagFocus.Missing
+        // Why: Compose refuses ACTION_ACCESSIBILITY_FOCUS on a node that already has accessibility focus.
+        val focused = node.isAccessibilityFocused ||
+            node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
+        return if (focused) TagFocus.Focused(snapshot(node)) else TagFocus.Refused
     }
 
     private fun find(node: AccessibilityNodeInfo, tag: String): AccessibilityNodeInfo? =

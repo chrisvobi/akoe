@@ -248,9 +248,7 @@ private fun DriverClient.focusTag(tag: String, config: AkoeConfig, pump: FramePu
     var last: TagFocus = TagFocus.Missing
     val focused = waitUntil(config.stepTimeoutMs, clock) {
         last = focusByTestTag(tag)
-        // Why: TalkBack can focus the node itself meanwhile, and a node that has focus refuses to take it again.
-        val done = last is TagFocus.Focused || (last == TagFocus.Refused && focused()?.viewId == tag)
-        done.also { if (!it) pump.pump() }
+        (last is TagFocus.Focused).also { if (!it) pump.pump() }
     }
     if (focused) return
     throw AkoeEnvironmentError(

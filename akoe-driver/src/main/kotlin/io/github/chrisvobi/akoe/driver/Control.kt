@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 4
+internal const val PROTOCOL_VERSION = 5
 
 internal const val MAX_EVENTS_PER_CALL = 500
 
@@ -54,15 +54,14 @@ internal class Control(
     }
 
     private fun withDevice(block: (Device) -> JSONObject): JSONObject =
-        device()?.let(block) ?: failure("accessibility service is not connected")
+        device()?.let(block) ?: failure("accessibility service is not connected").put("code", "not-connected")
 
     private fun focusByTestTag(device: Device, tag: String?): JSONObject {
-        val result = tag?.takeIf { it.isNotEmpty() }?.let(device::focusByTestTag)
-        return when {
-            tag.isNullOrEmpty() -> failure("missing testTag")
-            result == null -> failure("no node with testTag: $tag")
-            result["ok"] != true -> failure("could not focus testTag: $tag")
-            else -> JSONObject(result)
+        if (tag.isNullOrEmpty()) return failure("missing testTag")
+        return when (val result = device.focusByTestTag(tag)) {
+            TagFocus.Missing -> JSONObject().put("node", JSONObject.NULL).put("reason", "missing")
+            TagFocus.Refused -> JSONObject().put("node", JSONObject.NULL).put("reason", "refused")
+            is TagFocus.Focused -> JSONObject().put("node", JSONObject(result.node))
         }
     }
 

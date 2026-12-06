@@ -209,14 +209,14 @@ class RemoteDriverClientTest {
 
     @Test
     fun focusByTestTagIsMissingWhenNoNodeHasTheTag() {
-        reply("focusByTestTag", "nope", """{"error":"no node with testTag: nope"}""")
+        reply("focusByTestTag", "nope", """{"node":null,"reason":"missing"}""")
 
         assertEquals(TagFocus.Missing, client.focusByTestTag("nope"))
     }
 
     @Test
     fun focusByTestTagIsRefusedWhenTheNodeDidNotTakeFocus() {
-        reply("focusByTestTag", "item-0", """{"error":"could not focus testTag: item-0"}""")
+        reply("focusByTestTag", "item-0", """{"node":null,"reason":"refused"}""")
 
         assertEquals(TagFocus.Refused, client.focusByTestTag("item-0"))
     }
@@ -224,7 +224,7 @@ class RemoteDriverClientTest {
     @Test
     fun focusByTestTagReturnsTheFocusedNode() {
         val node = fixture("focused.json").trim().removePrefix("{\"node\":").removeSuffix("}")
-        reply("focusByTestTag", "title", """{"ok":true,"node":$node}""")
+        reply("focusByTestTag", "title", """{"node":$node}""")
 
         assertEquals(34742, (client.focusByTestTag("title") as TagFocus.Focused).node.identity)
     }
@@ -235,6 +235,14 @@ class RemoteDriverClientTest {
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { client.focusByTestTag("title") }
         assertEquals("The Akoe driver failed focusByTestTag: boom", error.message)
+    }
+
+    @Test
+    fun focusByTestTagThrowsOnAReasonItDoesNotKnow() {
+        reply("focusByTestTag", "title", """{"node":null,"reason":"sleepy"}""")
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.focusByTestTag("title") }
+        assertTrue(error.message, error.message!!.contains("malformed reply to focusByTestTag"))
     }
 
     @Test
@@ -250,7 +258,7 @@ class RemoteDriverClientTest {
         reply(
             "swipe",
             """{"direction":"right","durationMs":200}""",
-            """{"error":"accessibility service is not connected"}""",
+            """{"error":"accessibility service is not connected","code":"not-connected"}""",
         )
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { client.swipe(SwipeDirection.RIGHT, 200) }

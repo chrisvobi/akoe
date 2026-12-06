@@ -33,7 +33,7 @@ interface DriverClient {
 /** What [DriverClient.focusByTestTag] did. */
 @InternalAkoeApi
 sealed interface TagFocus {
-    /** [node] has accessibility focus now. */
+    /** [node] has accessibility focus now, or had it already. */
     data class Focused(val node: FocusedNode) : TagFocus
 
     /** No node in any window has the tag. */

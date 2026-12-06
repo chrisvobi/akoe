@@ -3,7 +3,7 @@ package io.github.chrisvobi.akoe.core
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 4
+internal const val PROTOCOL_VERSION = 5
 
 private const val BOUNDS_EDGES = 4
 
@@ -53,18 +53,13 @@ internal class RemoteDriverClient(
 
     override fun focused(): FocusedNode? = read("focused") { it.optJSONObject("node")?.let(::parseNode) }
 
-    override fun focusByTestTag(tag: String): TagFocus {
-        val reply = request("focusByTestTag", tag)
-        val error = reply.optString("error")
-        return when {
-            error.startsWith("no node with testTag") -> TagFocus.Missing
-
-            error.startsWith("could not focus testTag") -> TagFocus.Refused
-
-            else -> parse("focusByTestTag", checked("focusByTestTag", reply)) {
-                TagFocus.Focused(parseNode(reply.getJSONObject("node")))
+    override fun focusByTestTag(tag: String): TagFocus = read("focusByTestTag", tag) { reply ->
+        reply.optJSONObject("node")?.let { TagFocus.Focused(parseNode(it)) }
+            ?: when (val reason = reply.getString("reason")) {
+                "missing" -> TagFocus.Missing
+                "refused" -> TagFocus.Refused
+                else -> throw JSONException("unknown reason: $reason")
             }
-        }
     }
 
     fun request(method: String, arg: String? = null): JSONObject {
@@ -94,7 +89,7 @@ internal class RemoteDriverClient(
     private fun checked(method: String, reply: JSONObject): JSONObject {
         if (reply.isNull("error")) return reply
         val error = reply.getString("error")
-        if (error == "accessibility service is not connected") {
+        if (reply.optString("code") == "not-connected") {
             throw AkoeEnvironmentError(
                 "The Akoe driver's accessibility service is not connected, so it cannot reach TalkBack.",
             )
