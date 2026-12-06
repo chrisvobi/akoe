@@ -174,7 +174,7 @@ class AkoeSession @InternalAkoeApi constructor(
     }
 
     private fun warmUp(): Stop {
-        repeat(WARM_UP_SWIPES) { swipe(SwipeDirection.RIGHT).stop?.let { return it } }
+        repeat(WARM_UP_SWIPES) { swipe(SwipeDirection.RIGHT).stop?.let { stop -> return stop } }
         throw AkoeEnvironmentError(
             "TalkBack focused nothing after $WARM_UP_SWIPES swipes right. It may not be ready, or the app " +
                 "window is not on screen.",

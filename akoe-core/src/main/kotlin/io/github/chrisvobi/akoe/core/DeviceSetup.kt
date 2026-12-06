@@ -14,6 +14,8 @@ private val SETTINGS = listOf(TTS, SERVICES, "accessibility_enabled")
 
 internal data class Snapshot(val settings: Map<String, String>, val notificationsGranted: Boolean)
 
+// Why: each parameter is a device seam the JVM tests replace.
+@Suppress("LongParameterList")
 internal class DeviceSetup(
     private val shell: (String) -> String,
     private val appPackage: String,

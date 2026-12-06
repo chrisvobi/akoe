@@ -70,6 +70,10 @@ class SessionAssertionsTest {
             lines.first(),
         )
         assertEquals("TalkBack steps:", lines[1])
-        assertEquals(error.message, "wait for focus -> text \"Back\", testTag 'back'", lines.last().substringAfter(". "))
+        assertEquals(
+            error.message,
+            "wait for focus -> text \"Back\", testTag 'back'",
+            lines.last().substringAfter(". "),
+        )
     }
 }

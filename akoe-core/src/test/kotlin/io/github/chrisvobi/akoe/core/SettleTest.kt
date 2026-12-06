@@ -128,7 +128,7 @@ class SettleTest {
     fun speechBeforeTheGestureEndsBelongsToTheStopBefore() {
         focusAt(100, 2)
         driver.onGesture = {
-            driver.record { JournalEvent.Speech(it, 0, "Double-tap to activate", "talkback_0") }
+            driver.record { seq -> JournalEvent.Speech(seq, 0, "Double-tap to activate", "talkback_0") }
             driver.focused = node(2)
         }
         speechAt(100, "Item 2")
