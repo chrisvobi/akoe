@@ -74,8 +74,8 @@ fun reportFailure(
             errors += "Could not write the timeline to ${file.path}: $e"
             null
         }
-    } ?: errors.joinToString("\n")
-    val message = "${failure.message}\n$device.\n$saved"
+    }
+    val message = (listOf("${failure.message}", "$device.") + errors + listOfNotNull(saved)).joinToString("\n")
     val report = when (failure) {
         is AkoeAssertionError -> AkoeAssertionError(message)
         else -> AkoeEnvironmentError(message, failure.cause)

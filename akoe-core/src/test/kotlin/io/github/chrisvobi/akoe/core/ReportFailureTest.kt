@@ -103,10 +103,10 @@ class ReportFailureTest {
             "TalkBack 7.2 on API 26",
         )
 
-        assertEquals(
-            "Expected X.\nTalkBack 7.2 on API 26.\nFull timeline: ${fallback.path}\nPull it with: run-as",
-            report.message,
-        )
+        val lines = report.message!!.lines()
+        assertEquals(listOf("Expected X.", "TalkBack 7.2 on API 26."), lines.take(2))
+        assertTrue(lines[2], lines[2].startsWith("Could not write the timeline to "))
+        assertEquals(listOf("Full timeline: ${fallback.path}", "Pull it with: run-as"), lines.drop(3))
         assertTrue(fallback.exists())
     }
 }

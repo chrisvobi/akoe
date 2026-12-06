@@ -53,7 +53,9 @@ class DriverGestureTest {
 
             val swipe = control("swipe", """{"direction":"right"}""")
 
-            val speech = awaitEvent(swipe.getLong("startSeq"), "speech") { it.optString("text").substringBefore(",") == "Item 1" }
+            val speech = awaitEvent(swipe.getLong("startSeq"), "speech") {
+                it.optString("text").substringBefore(",") == "Item 1"
+            }
             assertTrue(speech.toString(), speech.optString("utteranceId").isNotEmpty())
         }
     }
@@ -77,7 +79,9 @@ class DriverGestureTest {
             (0 until all.length()).map(all::getJSONObject)
         }
         return try {
-            poll("no $type event after seq $afterSeq") { events().firstOrNull { it.getString("type") == type && matches(it) } }
+            poll("no $type event after seq $afterSeq") {
+                events().firstOrNull { it.getString("type") == type && matches(it) }
+            }
         } catch (e: AssertionError) {
             throw AssertionError("${e.message}; the journal had: ${events()}", e)
         }
