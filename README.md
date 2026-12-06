@@ -50,7 +50,7 @@ Checked by running the sample suite on Google Play emulator images:
 | --- | --- | --- | --- |
 | 16 (API 36) | 16.0 | 29–30/30 | — (the version the suite is written for; a list walk rarely skips a page of rows) |
 | 9 (API 28) | 7.2 | 25–26/30 | Long lists: TalkBack jumps to the last row and back; keyboard |
-| 8.0 (API 26) | 7.2 | 29/30 | Keyboard; long lists now and then |
+| 8.0 (API 26) | 7.2 | 27/30 | Keyboard; long lists (TalkBack jumps to the last row and back) |
 
 The sample suite is written for TalkBack 16. The failures on TalkBack 7.2 are tests that expect TalkBack 16's
 behaviour; Akoe reports what TalkBack 7.2 actually does.
