@@ -1,6 +1,6 @@
 package io.github.chrisvobi.akoe.core
 
-private const val MAX_SWIPE_MS = 10_000L
+internal const val MAX_SWIPE_MS = 10_000L
 
 /**
  * How Akoe times its TalkBack gestures and waits. After each gesture Akoe waits until TalkBack has said a node and

@@ -53,7 +53,9 @@ class FakeDriverClient : DriverClient {
         return when {
             node == null -> TagFocus.Missing
 
-            node == focused() || refusals-- > 0 -> TagFocus.Refused
+            refusals-- > 0 -> TagFocus.Refused
+
+            node == focused() -> TagFocus.Focused(node)
 
             else -> {
                 focused = node

@@ -19,8 +19,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   ends. The Gradle plugin registers it; without the plugin, pass the instrumentation argument
   `listener=io.github.chrisvobi.akoe.core.AkoeRunListener`.
 - `AkoeEnvironmentError` reports device setup problems (TalkBack or the driver missing, a driver
-  APK from another Akoe version, TalkBack not starting, the app not authorized) separately from
-  accessibility failures.
+  APK from another Akoe version, TalkBack not starting, the app not authorized, the driver crashing or restarting
+  during the run) separately from accessibility failures.
 - `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
   step counts as finished (700 ms) and the longest a step may take (3 s). A step ends as soon as TalkBack has said
   the node and its usage hint, and a swipe TalkBack does not react to (its pause at the end of a screen) ends after

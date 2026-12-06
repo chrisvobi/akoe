@@ -58,16 +58,6 @@ class JournalTest {
     }
 
     @Test
-    fun clearKeepsSequenceRunning() {
-        journal.record("a")
-        journal.clear()
-        journal.record("b")
-
-        assertEquals(listOf(2L), journal.since(0).map { it.seq })
-        assertEquals(2, journal.lastSeq())
-    }
-
-    @Test
     fun concurrentRecordsGetUniqueSequenceNumbers() {
         val big = Journal(capacity = 10_000) { 0 }
         val pool = Executors.newFixedThreadPool(8)

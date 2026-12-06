@@ -3,7 +3,7 @@ package io.github.chrisvobi.akoe.core
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 4
+internal const val PROTOCOL_VERSION = 5
 
 private const val BOUNDS_EDGES = 4
 
@@ -31,13 +31,13 @@ internal class RemoteDriverClient(
     override fun events(afterSeq: Long): Events {
         val events = mutableListOf<JournalEvent>()
         var cursor = afterSeq
-        val page = read("events", afterSeq.toString()) { it.getJSONArray("events") }
-        parse("events", page) {
+        read("events", afterSeq.toString()) { reply ->
+            // Why: a restarted driver numbers its journal from 1 again, so reads after the old cursor find nothing.
+            if (reply.getLong("lastSeq") < afterSeq) throw driverRestarted()
+            val page = reply.getJSONArray("events")
             for (i in 0 until page.length()) {
                 val json = page.getJSONObject(i)
-                val seq = json.getLong("seq")
-                if (seq > cursor + 1) throw journalGap(cursor, seq)
-                cursor = seq
+                cursor = next(cursor, json.getLong("seq"))
                 parseEvent(json, talkBackUid)?.let(events::add)
             }
         }
@@ -45,6 +45,7 @@ internal class RemoteDriverClient(
     }
 
     override fun swipe(direction: SwipeDirection, durationMs: Long): GestureResult {
+        require(durationMs in 1..MAX_SWIPE_MS) { "durationMs must be in 1..$MAX_SWIPE_MS, was $durationMs" }
         val arg = """{"direction":"${direction.name.lowercase()}","durationMs":$durationMs}"""
         return read("swipe", arg) { parseGesture(it) }
     }
@@ -53,18 +54,13 @@ internal class RemoteDriverClient(
 
     override fun focused(): FocusedNode? = read("focused") { it.optJSONObject("node")?.let(::parseNode) }
 
-    override fun focusByTestTag(tag: String): TagFocus {
-        val reply = request("focusByTestTag", tag)
-        val error = reply.optString("error")
-        return when {
-            error.startsWith("no node with testTag") -> TagFocus.Missing
-
-            error.startsWith("could not focus testTag") -> TagFocus.Refused
-
-            else -> parse("focusByTestTag", checked("focusByTestTag", reply)) {
-                TagFocus.Focused(parseNode(reply.getJSONObject("node")))
+    override fun focusByTestTag(tag: String): TagFocus = read("focusByTestTag", tag) { reply ->
+        reply.optJSONObject("node")?.let { TagFocus.Focused(parseNode(it)) }
+            ?: when (val reason = reply.getString("reason")) {
+                "missing" -> TagFocus.Missing
+                "refused" -> TagFocus.Refused
+                else -> throw JSONException("unknown reason: $reason")
             }
-        }
     }
 
     fun request(method: String, arg: String? = null): JSONObject {
@@ -83,7 +79,7 @@ internal class RemoteDriverClient(
                 e,
             )
         }
-        return parse(method, json) { JSONObject(json.orEmpty()) }
+        return parse(method, json) { JSONObject(json ?: driverStopped(method)) }
     }
 
     private fun <T> read(method: String, arg: String? = null, read: (JSONObject) -> T): T {
@@ -94,7 +90,7 @@ internal class RemoteDriverClient(
     private fun checked(method: String, reply: JSONObject): JSONObject {
         if (reply.isNull("error")) return reply
         val error = reply.getString("error")
-        if (error == "accessibility service is not connected") {
+        if (reply.optString("code") == "not-connected") {
             throw AkoeEnvironmentError(
                 "The Akoe driver's accessibility service is not connected, so it cannot reach TalkBack.",
             )
@@ -114,6 +110,22 @@ internal fun journalGap(cursor: Long, seq: Long) = AkoeEnvironmentError(
     "The Akoe driver's journal discarded events ${cursor + 1} to ${seq - 1} before Akoe read them, so the " +
         "record of TalkBack's focus and speech is incomplete. More than the driver's 10 000-event journal " +
         "happened since Akoe last read it.",
+)
+
+private fun next(cursor: Long, seq: Long): Long = when {
+    seq > cursor + 1 -> throw journalGap(cursor, seq)
+    seq <= cursor -> throw JSONException("event $seq is not after $cursor")
+    else -> seq
+}
+
+// Why: ContentResolver.call returns null when the provider's process dies during the call.
+private fun driverStopped(method: String): Nothing = throw AkoeEnvironmentError(
+    "The Akoe driver did not answer $method: its process stopped, e.g. it crashed. Check logcat for $DRIVER.",
+)
+
+private fun driverRestarted() = AkoeEnvironmentError(
+    "The Akoe driver restarted during the run: its journal starts again below where Akoe last read it, so " +
+        "TalkBack's focus and speech since then are lost. Check logcat for a crash of $DRIVER.",
 )
 
 private fun parseGesture(reply: JSONObject) =

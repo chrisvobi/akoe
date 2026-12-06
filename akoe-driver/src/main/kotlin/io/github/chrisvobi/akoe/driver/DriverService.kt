@@ -103,15 +103,20 @@ internal class DriverService :
     }
 
     override fun focused(): Map<String, Any?>? = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let {
-        snapshot(it) + ("isCompose" to (COMPOSE_ID_KEY in it.availableExtraData)) + ("composeId" to composeId(it))
+        val keyboard = windows.any { w -> w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD && w.id == it.windowId }
+        snapshot(it) +
+            ("isCompose" to (COMPOSE_ID_KEY in it.availableExtraData)) +
+            ("composeId" to composeId(it)) +
+            ("isKeyboard" to keyboard)
     }
 
-    override fun focusByTestTag(tag: String): Map<String, Any?>? {
-        val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } } ?: return null
-        return mapOf(
-            "ok" to node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS),
-            "node" to snapshot(node),
-        )
+    override fun focusByTestTag(tag: String): TagFocus {
+        val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } }
+            ?: return TagFocus.Missing
+        // Why: Compose refuses focus for a node that has it; refresh() so a stale cached flag does not count.
+        val focused = (node.refresh() && node.isAccessibilityFocused) ||
+            node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
+        return if (focused) TagFocus.Focused(snapshot(node)) else TagFocus.Refused
     }
 
     private fun find(node: AccessibilityNodeInfo, tag: String): AccessibilityNodeInfo? =
@@ -132,7 +137,6 @@ internal class DriverService :
             "contentDescription" to node.contentDescription?.toString(),
             "bounds" to listOf(bounds.left, bounds.top, bounds.right, bounds.bottom),
             "windowId" to node.windowId,
-            "isKeyboard" to (node.window?.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD),
         )
     }
 

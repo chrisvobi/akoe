@@ -15,10 +15,11 @@ class ControlTest {
 
     @Test
     fun unauthorizedCallerIsRefusedBeforeAnythingRuns() {
-        journal.record("speech")
-
-        assertThrows(SecurityException::class.java) { control.call(OTHER_UID, APP, "clear", null) }
-        assertEquals(1, journal.since(0).size)
+        assertThrows(SecurityException::class.java) {
+            control.call(OTHER_UID, APP, "swipe", """{"direction":"right"}""")
+        }
+        assertTrue(device.dispatched.isEmpty())
+        assertTrue(journal.since(0).isEmpty())
     }
 
     @Test
@@ -39,6 +40,7 @@ class ControlTest {
         val events = control.call(APP_UID, APP, "events", "1").getJSONArray("events")
 
         assertEquals(1, events.length())
+        assertEquals(2, control.call(APP_UID, APP, "events", "1").getLong("lastSeq"))
         val event = events.getJSONObject(0)
         assertEquals(2, event.getLong("seq"))
         assertEquals(500, event.getLong("time"))
@@ -103,14 +105,6 @@ class ControlTest {
     }
 
     @Test
-    fun clearEmptiesTheJournal() {
-        journal.record("a")
-
-        assertTrue(control.call(APP_UID, APP, "clear", null).getBoolean("ok"))
-        assertEquals(0, journal.since(0).size)
-    }
-
-    @Test
     fun unknownMethodReturnsAnError() {
         assertEquals("unknown method: fly", control.call(APP_UID, APP, "fly", null).getString("error"))
     }
@@ -165,8 +159,9 @@ class ControlTest {
         val control = Control(allowlist, journal) { null }
 
         for (method in listOf("swipe", "doubleTap", "focused", "focusByTestTag")) {
-            val error = control.call(APP_UID, APP, method, "x").getString("error")
-            assertEquals("accessibility service is not connected", error)
+            val reply = control.call(APP_UID, APP, method, "x")
+            assertEquals("accessibility service is not connected", reply.getString("error"))
+            assertEquals("not-connected", reply.getString("code"))
         }
     }
 
@@ -180,24 +175,25 @@ class ControlTest {
     }
 
     @Test
-    fun focusByTestTagReturnsTheResultOrAnError() {
+    fun focusByTestTagReturnsTheNodeOrWhyNot() {
         val missing = control.call(APP_UID, APP, "focusByTestTag", "missing")
-        assertEquals("no node with testTag: missing", missing.getString("error"))
+        assertTrue(missing.isNull("node"))
+        assertEquals("missing", missing.getString("reason"))
         assertEquals("missing testTag", control.call(APP_UID, APP, "focusByTestTag", null).getString("error"))
 
         val result = control.call(APP_UID, APP, "focusByTestTag", "search")
 
-        assertTrue(result.getBoolean("ok"))
         assertEquals("search", result.getJSONObject("node").getString("viewId"))
     }
 
     @Test
-    fun focusByTestTagThatCannotTakeFocusIsAnError() {
+    fun focusByTestTagThatCannotTakeFocusIsRefused() {
         device.focusOk = false
 
-        val error = control.call(APP_UID, APP, "focusByTestTag", "search").getString("error")
+        val result = control.call(APP_UID, APP, "focusByTestTag", "search")
 
-        assertEquals("could not focus testTag: search", error)
+        assertTrue(result.isNull("node"))
+        assertEquals("refused", result.getString("reason"))
     }
 
     private class FakeDevice : Device {
@@ -215,8 +211,11 @@ class ControlTest {
 
         override fun focused() = focusedNode
 
-        override fun focusByTestTag(tag: String) =
-            if (tag == "search") mapOf("ok" to focusOk, "node" to mapOf("viewId" to tag)) else null
+        override fun focusByTestTag(tag: String) = when {
+            tag != "search" -> TagFocus.Missing
+            focusOk -> TagFocus.Focused(mapOf("viewId" to tag))
+            else -> TagFocus.Refused
+        }
     }
 
     private companion object {

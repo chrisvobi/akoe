@@ -9,7 +9,8 @@ interface DriverClient {
     /**
      * The next page of journal events after [afterSeq], oldest first; read again from [Events.lastSeq] for
      * more. Speech from apps other than TalkBack is dropped. Throws [AkoeEnvironmentError] if the journal
-     * discarded events after [afterSeq] before they were read.
+     * discarded events after [afterSeq] before they were read, if the driver restarted, or if it sent events
+     * out of order.
      */
     fun events(afterSeq: Long): Events
 
@@ -33,7 +34,7 @@ interface DriverClient {
 /** What [DriverClient.focusByTestTag] did. */
 @InternalAkoeApi
 sealed interface TagFocus {
-    /** [node] has accessibility focus now. */
+    /** [node] has accessibility focus now, or had it already. */
     data class Focused(val node: FocusedNode) : TagFocus
 
     /** No node in any window has the tag. */
@@ -85,7 +86,7 @@ data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
  * the Compose semantics node id, unique within the app process. It is read only for the focused node (a [Stop],
  * `currentFocus`); it is null elsewhere, and for a node that Compose did not create. [isCompose] is true when
  * Compose created the node, even if its id could not be read. [isKeyboard] is true for a node in the on-screen
- * keyboard.
+ * keyboard; like [composeId] it is read only for the focused node.
  */
 // Why: the other fields mirror AccessibilityNodeInfo's getters of the same name.
 @Suppress("UndocumentedPublicProperty")
