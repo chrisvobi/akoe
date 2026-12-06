@@ -9,6 +9,7 @@ android {
     namespace = "io.github.chrisvobi.akoe.core"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
+    testFixtures { enable = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

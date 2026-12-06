@@ -1,6 +1,6 @@
 package io.github.chrisvobi.akoe.core
 
-class FakeClock : Clock {
+internal class FakeClock : Clock {
     var now = 0L
 
     override fun nowMs() = now
@@ -16,6 +16,7 @@ fun node(identity: Int, packageName: String = "app", windowId: Int = 1) =
 class FakeDriverClient : DriverClient {
     val journal = mutableListOf<JournalEvent>()
     var focused: FocusedNode? = null
+    var read: () -> FocusedNode? = { focused }
     var nodesByTag = mapOf<String, FocusedNode>()
     var onGesture: (FakeDriverClient) -> Unit = {}
     var outcome = GestureOutcome.COMPLETED
@@ -44,7 +45,7 @@ class FakeDriverClient : DriverClient {
 
     override fun doubleTap() = gesture("double-tap")
 
-    override fun focused() = focused
+    override fun focused() = read()
 
     override fun focusByTestTag(tag: String): TagFocus {
         onFocusByTestTag(this)
@@ -69,3 +70,5 @@ class FakeDriverClient : DriverClient {
         return GestureResult(outcome, start.seq, end.seq)
     }
 }
+
+fun testSession(driver: DriverClient, config: AkoeConfig) = AkoeSession(driver, config, {}, "app", {}, FakeClock())

@@ -4,13 +4,9 @@ import android.os.SystemClock
 
 private const val POLL_INTERVAL_MS = 100L
 
-/** The clock Akoe's waits run on, in ms. On a device it is `SystemClock.elapsedRealtime()`, like journal times. */
-@InternalAkoeApi
-interface Clock {
-    /** Now, in ms. */
+internal interface Clock {
     fun nowMs(): Long
 
-    /** Waits [ms]. */
     fun sleep(ms: Long)
 }
 

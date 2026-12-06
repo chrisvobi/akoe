@@ -3,14 +3,12 @@ package io.github.chrisvobi.akoe.compose
 import androidx.compose.ui.test.SemanticsMatcher
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.AkoeConfig
-import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Bounds
-import io.github.chrisvobi.akoe.core.Clock
-import io.github.chrisvobi.akoe.core.DriverClient
+import io.github.chrisvobi.akoe.core.FakeDriverClient
 import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Navigation
 import io.github.chrisvobi.akoe.core.Stop
-import io.github.chrisvobi.akoe.core.SwipeDirection
+import io.github.chrisvobi.akoe.core.testSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -18,40 +16,15 @@ import org.junit.Test
 
 class ScreenSessionTest {
 
-    private var focus: FocusedNode? = null
-    private var read: () -> FocusedNode? = { focus }
-
-    private val driver = object : DriverClient {
-        override fun lastSeq() = error("unused")
-
-        override fun events(afterSeq: Long) = error("unused")
-
-        override fun swipe(direction: SwipeDirection, durationMs: Long) = error("unused")
-
-        override fun doubleTap() = error("unused")
-
-        override fun focused() = read()
-
-        override fun focusByTestTag(tag: String) = error("unused")
-    }
+    private val driver = FakeDriverClient()
 
     private val back = FocusedNode(1, null, "app", "android.widget.Button", null, "Back", Bounds(0, 0, 1, 1), 0)
     private val delete = FocusedNode(2, "delete", "app", "android.view.View", "Delete", null, Bounds(0, 0, 1, 1), 0)
 
-    private val clock = object : Clock {
-        var now = 0L
-
-        override fun nowMs() = now
-
-        override fun sleep(ms: Long) {
-            now += ms
-        }
-    }
-
     private val fast = AkoeConfig(quietMs = 1, stepTimeoutMs = 300)
 
     private val session = ScreenSession(
-        AkoeSession(driver, fast, {}, "app", clock = clock),
+        testSession(driver, fast),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { _, _ -> false },
         describe = { "node ${it.identity}" },
@@ -65,14 +38,14 @@ class ScreenSessionTest {
 
     @Test
     fun assertFocusedPassesOnTheSettledFocus() {
-        focus = delete
+        driver.focused = delete
 
         session.assertFocused(tag("delete"))
     }
 
     @Test
     fun assertFocusedNamesWhereFocusIsAndListsTheSteps() {
-        focus = back
+        driver.focused = back
 
         assertEquals(
             "Expected TalkBack focus on delete, but it is on node 1.\n" +
@@ -85,7 +58,7 @@ class ScreenSessionTest {
     @Test
     fun assertFocusedFailsWhenFocusKeepsMoving() {
         val moving = generateSequence(back) { if (it == back) delete else back }.iterator()
-        read = { moving.next() }
+        driver.read = { moving.next() }
 
         val message = failure { session.assertFocused(tag("delete")) }
 
@@ -94,7 +67,7 @@ class ScreenSessionTest {
 
     @Test
     fun assertFocusedFailsWhenNothingHasFocus() {
-        focus = null
+        driver.focused = null
 
         assertEquals(
             "Expected TalkBack focus on delete, but focus did not settle within AkoeConfig.stepTimeoutMs and " +
@@ -106,7 +79,7 @@ class ScreenSessionTest {
 
     @Test
     fun navigateToAndWalkWindowWaitForFocusToSettleFirst() {
-        read = { error("settled") }
+        driver.read = { error("settled") }
 
         val settledFirst = { call: () -> Unit -> assertThrows(IllegalStateException::class.java, call).message }
         assertEquals("settled", settledFirst { session.navigateTo { true } })

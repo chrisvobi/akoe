@@ -55,14 +55,23 @@ private const val DEFAULT_MAX_WALK_STEPS = 100
  * focus in another app is an environment error; the on-screen keyboard counts as part of the app. [onStop] sees every
  * step's stop as soon as TalkBack has settled on it.
  */
-class AkoeSession @InternalAkoeApi constructor(
+class AkoeSession internal constructor(
     private val driver: DriverClient,
     private val config: AkoeConfig,
     private val pump: FramePump,
     private val appPackage: String,
-    private val onStop: (Stop) -> Unit = {},
-    private val clock: Clock = MonotonicClock,
+    private val onStop: (Stop) -> Unit,
+    private val clock: Clock,
 ) {
+
+    @InternalAkoeApi
+    constructor(
+        driver: DriverClient,
+        config: AkoeConfig,
+        pump: FramePump,
+        appPackage: String,
+        onStop: (Stop) -> Unit = {},
+    ) : this(driver, config, pump, appPackage, onStop, MonotonicClock)
 
     private val steps = mutableListOf<TimelineStep>()
 
