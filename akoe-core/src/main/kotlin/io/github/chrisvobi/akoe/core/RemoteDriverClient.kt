@@ -6,6 +6,7 @@ import org.json.JSONObject
 internal const val PROTOCOL_VERSION = 5
 
 private const val BOUNDS_EDGES = 4
+private const val MAX_GESTURE_MS = 10_000L
 
 // Why: a UID is userId * 100 000 + appId, and `pm list packages -U` reports the UID of user 0.
 private const val PER_USER_RANGE = 100_000
@@ -31,13 +32,13 @@ internal class RemoteDriverClient(
     override fun events(afterSeq: Long): Events {
         val events = mutableListOf<JournalEvent>()
         var cursor = afterSeq
-        val page = read("events", afterSeq.toString()) { it.getJSONArray("events") }
-        parse("events", page) {
+        read("events", afterSeq.toString()) { reply ->
+            // Why: a restarted driver numbers its journal from 1 again, so reads after the old cursor find nothing.
+            if (reply.getLong("lastSeq") < afterSeq) throw driverRestarted()
+            val page = reply.getJSONArray("events")
             for (i in 0 until page.length()) {
                 val json = page.getJSONObject(i)
-                val seq = json.getLong("seq")
-                if (seq > cursor + 1) throw journalGap(cursor, seq)
-                cursor = seq
+                cursor = next(cursor, json.getLong("seq"))
                 parseEvent(json, talkBackUid)?.let(events::add)
             }
         }
@@ -45,6 +46,7 @@ internal class RemoteDriverClient(
     }
 
     override fun swipe(direction: SwipeDirection, durationMs: Long): GestureResult {
+        require(durationMs in 1..MAX_GESTURE_MS) { "durationMs must be in 1..$MAX_GESTURE_MS, was $durationMs" }
         val arg = """{"direction":"${direction.name.lowercase()}","durationMs":$durationMs}"""
         return read("swipe", arg) { parseGesture(it) }
     }
@@ -109,6 +111,17 @@ internal fun journalGap(cursor: Long, seq: Long) = AkoeEnvironmentError(
     "The Akoe driver's journal discarded events ${cursor + 1} to ${seq - 1} before Akoe read them, so the " +
         "record of TalkBack's focus and speech is incomplete. More than the driver's 10 000-event journal " +
         "happened since Akoe last read it.",
+)
+
+private fun next(cursor: Long, seq: Long): Long = when {
+    seq > cursor + 1 -> throw journalGap(cursor, seq)
+    seq <= cursor -> throw JSONException("event $seq is not after $cursor")
+    else -> seq
+}
+
+private fun driverRestarted() = AkoeEnvironmentError(
+    "The Akoe driver restarted during the run: its journal starts again below where Akoe last read it, so " +
+        "TalkBack's focus and speech since then are lost. Check logcat for a crash of $DRIVER.",
 )
 
 private fun parseGesture(reply: JSONObject) =

@@ -27,7 +27,8 @@ class RemoteDriverClientTest {
 
     private fun fixture(name: String) = javaClass.getResource("/driver/$name")!!.readText()
 
-    private fun page(vararg events: String) = """{"events":[${events.joinToString(",")}]}"""
+    private fun page(vararg events: String, lastSeq: Int = 1_000) =
+        """{"events":[${events.joinToString(",")}],"lastSeq":$lastSeq}"""
 
     @Test
     fun eventsParsesARecordedJournal() {
@@ -117,6 +118,31 @@ class RemoteDriverClientTest {
         reply("events", "9", page())
 
         assertEquals(Events(emptyList(), 9), client.events(9))
+    }
+
+    @Test
+    fun aJournalThatEndsBeforeTheCursorMeansTheDriverRestarted() {
+        reply("events", "500", page(lastSeq = 3))
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.events(500) }
+
+        assertTrue(error.message, error.message!!.startsWith("The Akoe driver restarted during the run"))
+    }
+
+    @Test
+    fun anEventAtOrBeforeTheCursorIsAMalformedReply() {
+        reply("events", "5", page(event(6), event(6)))
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.events(5) }
+
+        assertTrue(error.message, error.message!!.contains("malformed reply to events"))
+    }
+
+    @Test
+    fun swipeRejectsADurationTheDriverWouldRefuse() {
+        assertThrows(IllegalArgumentException::class.java) { client.swipe(SwipeDirection.RIGHT, 0) }
+        assertThrows(IllegalArgumentException::class.java) { client.swipe(SwipeDirection.RIGHT, 10_001) }
+        assertTrue(calls.isEmpty())
     }
 
     @Test

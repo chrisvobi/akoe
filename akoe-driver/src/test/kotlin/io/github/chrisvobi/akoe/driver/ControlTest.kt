@@ -17,7 +17,7 @@ class ControlTest {
     fun unauthorizedCallerIsRefusedBeforeAnythingRuns() {
         journal.record("speech")
 
-        assertThrows(SecurityException::class.java) { control.call(OTHER_UID, APP, "clear", null) }
+        assertThrows(SecurityException::class.java) { control.call(OTHER_UID, APP, "events", null) }
         assertEquals(1, journal.since(0).size)
     }
 
@@ -39,6 +39,7 @@ class ControlTest {
         val events = control.call(APP_UID, APP, "events", "1").getJSONArray("events")
 
         assertEquals(1, events.length())
+        assertEquals(2, control.call(APP_UID, APP, "events", "1").getLong("lastSeq"))
         val event = events.getJSONObject(0)
         assertEquals(2, event.getLong("seq"))
         assertEquals(500, event.getLong("time"))
@@ -100,14 +101,6 @@ class ControlTest {
     @Test
     fun eventsWithInvalidArgReturnsAnError() {
         assertTrue(control.call(APP_UID, APP, "events", "abc").has("error"))
-    }
-
-    @Test
-    fun clearEmptiesTheJournal() {
-        journal.record("a")
-
-        assertTrue(control.call(APP_UID, APP, "clear", null).getBoolean("ok"))
-        assertEquals(0, journal.since(0).size)
     }
 
     @Test

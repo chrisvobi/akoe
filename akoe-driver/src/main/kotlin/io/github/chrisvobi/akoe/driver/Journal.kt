@@ -24,7 +24,4 @@ internal class Journal(private val capacity: Int, private val clock: () -> Long)
 
     @Synchronized
     fun lastSeq(): Long = lastSeq
-
-    @Synchronized
-    fun clear() = events.clear()
 }

@@ -31,11 +31,6 @@ internal class Control(
 
             "events" -> events(arg)
 
-            "clear" -> {
-                journal.clear()
-                JSONObject().put("ok", true)
-            }
-
             "swipe" -> withDevice { swipe(it, arg) }
 
             "doubleTap" -> withDevice { gesture(it, "double-tap", doubleTapStrokes(it.screenWidth, it.screenHeight)) }
@@ -99,7 +94,7 @@ internal class Control(
             if (chars > MAX_CHARS_PER_CALL && events.length() > 0) break
             events.put(json)
         }
-        return JSONObject().put("events", events)
+        return JSONObject().put("events", events).put("lastSeq", journal.lastSeq())
     }
 
     // Why: Android's JSONObject(Map) accepts a NaN and its toString() then returns null instead of throwing.
