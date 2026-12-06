@@ -9,6 +9,7 @@ import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Navigation
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.testSession
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -30,6 +31,9 @@ class ScreenSessionTest {
         describe = { "node ${it.identity}" },
         skipCause = { _, _ -> null },
     )
+
+    @After
+    fun assertionsSendNoGestures() = assertTrue(driver.journal.toString(), driver.journal.isEmpty())
 
     private fun tag(tag: String) = SemanticsMatcher(tag) { false }
 
