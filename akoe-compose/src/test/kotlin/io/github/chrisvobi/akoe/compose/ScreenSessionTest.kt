@@ -17,7 +17,7 @@ import org.junit.Test
 
 class ScreenSessionTest {
 
-    private val driver = FakeDriverClient()
+    private val driver = FakeDriverClient().apply { onFocusByTestTag = { error("assertions must not move focus") } }
 
     private val back = FocusedNode(1, null, "app", "android.widget.Button", null, "Back", Bounds(0, 0, 1, 1), 0)
     private val delete = FocusedNode(2, "delete", "app", "android.view.View", "Delete", null, Bounds(0, 0, 1, 1), 0)
