@@ -215,6 +215,13 @@ class WalkTest {
     }
 
     @Test
+    fun rewindTakesASecondBusyNonMoveAtTheSameStopAsTheTop() {
+        val busy = step(moved = false, stop(1, "Slide 2"), timedOut = true)
+
+        assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), busy, busy))
+    }
+
+    @Test
     fun rewindTakesASilentPauseOnABusyScreenAsTheTop() {
         val busy = step(moved = false, stop(1), timedOut = true)
 

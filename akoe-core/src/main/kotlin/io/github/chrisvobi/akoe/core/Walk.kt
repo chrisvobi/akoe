@@ -72,6 +72,7 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
     // Why: a leftover edge pause at the top makes the first "previous" wrap, so the rewind climbs back to its start.
     val seen = mutableSetOf<Int>()
     var top = from
+    var stalled = false
     var result: Rewind? = null
     var steps = 0
     while (result == null && steps++ < maxSteps) {
@@ -79,10 +80,18 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
         val stop = back.stop
         result = when {
             stop == null -> Rewind(null, WalkEnd.FOCUS_LOST)
+
             stop.node.windowId != from.node.windowId -> Rewind(top, WalkEnd.OTHER_WINDOW, stop)
-            !back.moved && stop.node.identity == top.node.identity -> if (back.isPause()) Rewind(top, null) else null
+
+            !back.moved && stop.node.identity == top.node.identity ->
+                if (back.isPause() || stalled) Rewind(top, null) else null.also { stalled = true }
+
             !seen.add(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
-            else -> null.also { top = stop }
+
+            else -> null.also {
+                top = stop
+                stalled = false
+            }
         }
     }
     return result ?: Rewind(top, WalkEnd.MAX_STEPS)
