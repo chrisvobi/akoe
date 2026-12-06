@@ -67,14 +67,14 @@ internal fun DriverClient.step(
     config: AkoeConfig,
     pump: FramePump,
     expectFocusChange: Boolean,
-    clock: Clock = MonotonicClock,
+    clock: Clock,
     action: () -> Unit,
 ): StepResult {
     val from = focused()?.identity
     val cursor = lastSeq()
     action()
     val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs())
-    val settled = awaitSettled(settle, cursor, config, pump, clock)
+    val settled = awaitSettled(settle, cursor, config.stepTimeoutMs, pump, clock)
     val focused = focused()
     return StepResult(
         // Why: focus can leave the start node and come back within one step.
@@ -89,12 +89,12 @@ internal fun DriverClient.step(
 private fun DriverClient.awaitSettled(
     settle: Settle,
     from: Long,
-    config: AkoeConfig,
+    timeoutMs: Long,
     pump: FramePump,
     clock: Clock,
 ): Boolean {
     var cursor = from
-    return waitUntil(config.stepTimeoutMs, clock) {
+    return waitUntil(timeoutMs, clock) {
         val page = events(cursor)
         cursor = page.lastSeq
         settle.add(page.events)
@@ -113,7 +113,7 @@ internal fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump, cloc
     val cursor = lastSeq()
     val newest = if (cursor > 0) events(cursor - 1).events.lastOrNull()?.time else null
     val settle = Settle(null, false, config.quietMs, newest ?: (clock.nowMs() - config.quietMs))
-    awaitSettled(settle, cursor, config, pump, clock)
+    awaitSettled(settle, cursor, config.stepTimeoutMs, pump, clock)
 }
 
 /** Where TalkBack focus was when the wait ended ([node], or null) and whether it had [settled] there. */

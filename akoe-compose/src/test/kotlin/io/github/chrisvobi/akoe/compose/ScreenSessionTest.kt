@@ -51,7 +51,7 @@ class ScreenSessionTest {
     private val fast = AkoeConfig(quietMs = 1, stepTimeoutMs = 300)
 
     private val session = ScreenSession(
-        AkoeSession(driver, fast, {}, "app", clock, {}),
+        AkoeSession(driver, fast, {}, "app", clock = clock),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { _, _ -> false },
         describe = { "node ${it.identity}" },
