@@ -15,10 +15,11 @@ class ControlTest {
 
     @Test
     fun unauthorizedCallerIsRefusedBeforeAnythingRuns() {
-        journal.record("speech")
-
-        assertThrows(SecurityException::class.java) { control.call(OTHER_UID, APP, "events", null) }
-        assertEquals(1, journal.since(0).size)
+        assertThrows(SecurityException::class.java) {
+            control.call(OTHER_UID, APP, "swipe", """{"direction":"right"}""")
+        }
+        assertTrue(device.dispatched.isEmpty())
+        assertTrue(journal.since(0).isEmpty())
     }
 
     @Test
