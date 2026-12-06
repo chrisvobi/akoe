@@ -54,8 +54,9 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
             File(it, "akoe/$name.json") to
                 "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
         }
-        val files = File(context.filesDir, "akoe/$name.json")
-        val local = files to "Pull it with: adb exec-out run-as $appPackage cat ${files.path} > ${files.name}"
+        val local = File(context.filesDir, "akoe/$name.json").let {
+            it to "Pull it with: adb exec-out run-as $appPackage cat ${it.path} > ${it.name}"
+        }
         return reportFailure(
             failure,
             sessions.map { it.timeline },

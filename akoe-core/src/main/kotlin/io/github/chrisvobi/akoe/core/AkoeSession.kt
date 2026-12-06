@@ -15,26 +15,11 @@ data class Stop(val node: FocusedNode, val speech: List<String>) {
         val said = speech.joinToString(", ")
         var from = 0
         return texts.all { text ->
-            val end = pieceEnd(said, text, from)
-            end?.also { from = it } != null
+            val piece = Regex("""(?<=^|[,.] )${Regex.escape(text)}(?=[,.]( |$)|$)""").find(said, from)
+            piece?.also { from = it.range.last + 1 } != null
         }
     }
 }
-
-private fun pieceEnd(said: String, text: String, from: Int): Int? {
-    var at = said.indexOf(text, from)
-    while (at >= 0) {
-        val end = at + text.length
-        if (startsPiece(said, at) && endsPiece(said, end)) return end
-        at = said.indexOf(text, at + 1)
-    }
-    return null
-}
-
-private fun startsPiece(said: String, at: Int) = at == 0 || (at >= 2 && said[at - 1] == ' ' && said[at - 2] in ",.")
-
-private fun endsPiece(said: String, end: Int) =
-    end == said.length || (said[end] in ",." && (end + 1 == said.length || said[end + 1] == ' '))
 
 /**
  * One navigation gesture. [moved] is false when TalkBack kept focus where it was, e.g. its pause at the

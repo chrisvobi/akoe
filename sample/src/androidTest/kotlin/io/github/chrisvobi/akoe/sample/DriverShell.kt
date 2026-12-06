@@ -21,19 +21,6 @@ fun control(method: String, arg: String? = null): JSONObject {
     return JSONObject(result!!.getString("json")!!)
 }
 
-fun awaitQuiet(quietMs: Long = 1_000) {
-    var last = control("status").getLong("lastSeq")
-    var since = SystemClock.elapsedRealtime()
-    poll("the driver journal never went quiet for $quietMs ms", timeoutMs = 10_000) {
-        val seq = control("status").getLong("lastSeq")
-        if (seq != last) {
-            last = seq
-            since = SystemClock.elapsedRealtime()
-        }
-        Unit.takeIf { SystemClock.elapsedRealtime() - since >= quietMs }
-    }
-}
-
 fun <T : Any> poll(failure: String, timeoutMs: Long = 5_000, attempt: () -> T?): T {
     val deadline = SystemClock.elapsedRealtime() + timeoutMs
     while (SystemClock.elapsedRealtime() < deadline) {

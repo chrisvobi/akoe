@@ -63,12 +63,11 @@ fun reportFailure(
 ): Throwable {
     val akoe = failure is AkoeAssertionError || failure is AkoeEnvironmentError
     if (!akoe || timelines.all { it.isEmpty() }) return failure
-    val json by lazy { timelineJson(timelines, device) }
     val errors = mutableListOf<String>()
     val saved = targets.firstNotNullOfOrNull { (file, pull) ->
         try {
             file.parentFile?.mkdirs()
-            file.writeText(json)
+            file.writeText(timelineJson(timelines, device))
             "Full timeline: ${file.path}\n$pull"
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // Why: any error here (IO, security, JSON) must not replace the test's real failure.
