@@ -1,7 +1,26 @@
 package io.github.chrisvobi.akoe.core
 
-/** Where TalkBack's focus is after a step: the [node], and the [speech] TalkBack said during the step, in order. */
-data class Stop(val node: FocusedNode, val speech: List<String>)
+/**
+ * Where TalkBack's focus is after a step: the [node], and the [speech] TalkBack said during the step, in order, as
+ * TalkBack sent it to the speech engine. How TalkBack splits a stop's speech into texts differs between versions.
+ */
+data class Stop(val node: FocusedNode, val speech: List<String>) {
+    /**
+     * True if TalkBack said [texts] at this stop, in this order, each as a whole piece of its speech: between the
+     * start, the end, or ", " / ". ". Works whichever TalkBack version grouped it, e.g. `says("Save", "Button")`
+     * matches both `["Save", "Button"]` and `["Save, Button"]`; `says("Save")` does not match "Save draft".
+     * A label with its own commas or full stops matches by part: `says("Smith")` matches "Smith, John".
+     */
+    fun says(vararg texts: String): Boolean {
+        require(texts.isNotEmpty() && texts.none { it.isEmpty() }) { "says needs at least one non-empty text" }
+        val said = speech.joinToString(", ")
+        var from = 0
+        return texts.all { text ->
+            val piece = Regex("""(?<=^|[,.] )${Regex.escape(text)}(?=[,.]( |$)|$)""").find(said, from)
+            piece?.also { from = it.range.last + 1 } != null
+        }
+    }
+}
 
 /**
  * One navigation gesture. [moved] is false when TalkBack kept focus where it was, e.g. its pause at the

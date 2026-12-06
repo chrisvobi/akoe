@@ -2,7 +2,9 @@ package io.github.chrisvobi.akoe.sample
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeDevice
+import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,10 +48,14 @@ class DriverGestureTest {
     fun talkBackSpeaksTheNewlyFocusedItemThroughTheDriverEngine() {
         ActivityScenario.launch(ListActivity::class.java).use {
             focusItem0()
+            // Why: TalkBack 7.2 says the list and window title up to ~1 s after focus and drops a swipe meanwhile.
+            AkoeDevice.driver.waitForQuiet(AkoeConfig()) {}
 
             val swipe = control("swipe", """{"direction":"right"}""")
 
-            val speech = awaitEvent(swipe.getLong("startSeq"), "speech") { it.optString("text") == "Item 1" }
+            val speech = awaitEvent(swipe.getLong("startSeq"), "speech") {
+                it.optString("text").substringBefore(",") == "Item 1"
+            }
             assertTrue(speech.toString(), speech.optString("utteranceId").isNotEmpty())
         }
     }
@@ -68,9 +74,17 @@ class DriverGestureTest {
         afterSeq: Long,
         type: String,
         matches: (JSONObject) -> Boolean = { true },
-    ): JSONObject = poll("no $type event after seq $afterSeq") {
-        val events = control("events", afterSeq.toString()).getJSONArray("events")
-        (0 until events.length()).map(events::getJSONObject).firstOrNull { it.getString("type") == type && matches(it) }
+    ): JSONObject {
+        fun events() = control("events", afterSeq.toString()).getJSONArray("events").let { all ->
+            (0 until all.length()).map(all::getJSONObject)
+        }
+        return try {
+            poll("no $type event after seq $afterSeq") {
+                events().firstOrNull { it.getString("type") == type && matches(it) }
+            }
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}; the journal had: ${events()}", e)
+        }
     }
 
     companion object {

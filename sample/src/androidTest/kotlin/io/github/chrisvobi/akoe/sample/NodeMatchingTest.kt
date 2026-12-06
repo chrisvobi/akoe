@@ -33,7 +33,7 @@ class NodeMatchingTest {
     fun matchesATaggedNode() {
         val stop = akoe.walkScreen().onlyStop(hasTestTag("save"))
 
-        assertTrue(stop.speech.toString(), "Save" in stop.speech)
+        assertTrue(stop.speech.toString(), stop.says("Save"))
     }
 
     @Test

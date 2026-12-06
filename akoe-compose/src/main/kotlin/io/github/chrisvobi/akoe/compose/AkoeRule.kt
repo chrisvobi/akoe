@@ -22,7 +22,8 @@ import java.io.File
  * registers it) restores the device afterwards. While Akoe waits for TalkBack it advances the Compose main clock,
  * even with `autoAdvance` off. When a test fails with an Akoe error, every TalkBack step of the test is saved as JSON
  * and the message says where: Gradle's `connectedAndroidTest` copies it to the module's
- * `build/outputs/connected_android_test_additional_output/`; otherwise it stays in the app's files dir.
+ * `build/outputs/connected_android_test_additional_output/`; otherwise, or if that folder cannot be written, it stays
+ * in the app's files dir.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -49,13 +50,19 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
 
     private fun report(failure: Throwable, test: Description): Throwable {
         val name = "${test.className}.${test.methodName}".replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val file = File(outputDir ?: context.filesDir.path, "akoe/$name.json")
-        val pull = if (outputDir != null) {
-            "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
-        } else {
-            "Pull it with: adb exec-out run-as $appPackage cat ${file.path} > ${file.name}"
+        val gradle = outputDir?.let {
+            File(it, "akoe/$name.json") to
+                "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
         }
-        return reportFailure(failure, sessions.map { it.timeline }, file, AkoeDevice.description, pull)
+        val local = File(context.filesDir, "akoe/$name.json").let {
+            it to "Pull it with: adb exec-out run-as $appPackage cat ${it.path} > ${it.name}"
+        }
+        return reportFailure(
+            failure,
+            sessions.map { it.timeline },
+            listOfNotNull(gradle, local),
+            AkoeDevice.description,
+        )
     }
 
     /**

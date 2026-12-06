@@ -34,7 +34,7 @@ class SessionAssertionsTest {
             focusOnTag("delete")
             activate()
 
-            navigateTo { "Cancel" in it.speech }
+            navigateTo { it.says("Cancel") }
             navigateNext().assertIs(hasText("Confirm"))
         }
     }
@@ -45,7 +45,7 @@ class SessionAssertionsTest {
         akoe.session {
             focusOnTag("delete")
             activate()
-            navigateTo { "Cancel" in it.speech }
+            navigateTo { it.says("Cancel") }
             activate()
 
             assertFocused(hasTestTag("delete"))
@@ -58,7 +58,7 @@ class SessionAssertionsTest {
             akoe.session {
                 focusOnTag("delete")
                 activate()
-                navigateTo { "Cancel" in it.speech }
+                navigateTo { it.says("Cancel") }
                 activate()
                 assertFocused(hasTestTag("delete"))
             }

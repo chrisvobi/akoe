@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.compose.ScreenWalk
+import io.github.chrisvobi.akoe.compose.assertSpeech
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.WalkEnd
 import org.junit.Assert.assertEquals
@@ -81,7 +82,7 @@ class AkoeRuleTest {
 
             assertEquals(listOf(true, true, true, true), (forward + back).map { it.moved })
             assertEquals(listOf("item-1", "item-2", "item-3"), forward.map { it.stop?.node?.viewId })
-            assertEquals(listOf("Item 1", "Button"), forward[0].stop?.speech?.take(2))
+            forward[0].stop!!.assertSpeech("Item 1", "Button")
             back.assertIs(hasTestTag("item-2"))
         }
     }

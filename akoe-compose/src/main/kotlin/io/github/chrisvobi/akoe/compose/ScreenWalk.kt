@@ -62,10 +62,10 @@ class ScreenWalk internal constructor(
         }
     }
 
-    /** Fails unless the walk has exactly one stop per text, each saying its text as one utterance. */
+    /** Fails unless the walk has exactly one stop per text, each saying its text as a whole piece (see [Stop.says]). */
     fun assertStopsSpeak(vararg texts: String): ScreenWalk = apply {
         requireComplete("assertStopsSpeak")
-        if (stops.size != texts.size || stops.zip(texts).any { (stop, text) -> text !in stop.speech }) {
+        if (stops.size != texts.size || stops.zip(texts).any { (stop, text) -> !stop.says(text) }) {
             fail("Expected the walk's stops to say ${texts.toList()}, one text per stop.")
         }
     }
@@ -109,11 +109,13 @@ class ScreenWalk internal constructor(
         "$message\nThe walk ended $end after ${stops.size} stops:\n" + stops.numbered(describe)
 }
 
-/** Fails unless TalkBack said [utterances] at this stop, in this order; it may have said more around them. */
+/**
+ * Fails unless TalkBack said [utterances] at this stop, in this order, each as a whole piece (see [Stop.says]); it may
+ * have said more around them.
+ */
 fun Stop.assertSpeech(vararg utterances: String): Stop = apply {
     require(utterances.isNotEmpty()) { "assertSpeech needs at least one utterance" }
-    val said = speech.iterator()
-    if (!utterances.all { expected -> said.asSequence().any { it == expected } }) {
+    if (!says(*utterances)) {
         throw AkoeAssertionError("Expected TalkBack to say ${utterances.toList()} in this order, it said $speech.")
     }
 }
