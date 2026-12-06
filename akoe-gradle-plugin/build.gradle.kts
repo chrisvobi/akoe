@@ -24,7 +24,8 @@ val generateVersion = tasks.register("generateVersion") {
     inputs.property("version", akoeVersion)
     outputs.dir(out)
     doLast {
-        val file = out.get().file("io/github/chrisvobi/akoe/gradle/AkoeVersion.kt").asFile
+        out.get().asFile.deleteRecursively()
+        val file =out.get().file("io/github/chrisvobi/akoe/gradle/AkoeVersion.kt").asFile
         file.parentFile.mkdirs()
         file.writeText("package io.github.chrisvobi.akoe.gradle\n\ninternal const val AKOE_VERSION = \"$akoeVersion\"\n")
     }
