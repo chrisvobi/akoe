@@ -24,9 +24,9 @@ val generateVersion = tasks.register("generateVersion") {
     inputs.property("version", akoeVersion)
     outputs.dir(out)
     doLast {
-        out.get().file("AkoeVersion.kt").asFile.writeText(
-            "package io.github.chrisvobi.akoe.gradle\n\ninternal const val AKOE_VERSION = \"$akoeVersion\"\n",
-        )
+        val file = out.get().file("io/github/chrisvobi/akoe/gradle/AkoeVersion.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText("package io.github.chrisvobi.akoe.gradle\n\ninternal const val AKOE_VERSION = \"$akoeVersion\"\n")
     }
 }
 
@@ -61,3 +61,5 @@ detekt {
     buildUponDefaultConfig.set(true)
     config.setFrom(file("../config/detekt/detekt.yml"))
 }
+
+tasks.check { dependsOn("detektMain", "detektTest") }

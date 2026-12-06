@@ -20,10 +20,12 @@ subprojects {
     extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {
         buildUponDefaultConfig.set(true)
         config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+        source.from("src/androidTest/kotlin")
     }
     dependencies {
         "detektPlugins"(rootProject.libs.detekt.ktlint.wrapper)
     }
+    tasks.matching { it.name == "check" }.configureEach { dependsOn("detektMain", "detektTest") }
 }
 
 dependencies {
