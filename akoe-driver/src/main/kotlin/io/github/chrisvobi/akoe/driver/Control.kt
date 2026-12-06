@@ -40,7 +40,12 @@ internal class Control(
 
             "doubleTap" -> withDevice { gesture(it, "double-tap", doubleTapStrokes(it.screenWidth, it.screenHeight)) }
 
-            "focused" -> withDevice { JSONObject().put("node", it.focused()?.let(::JSONObject) ?: JSONObject.NULL) }
+            "focused" -> withDevice {
+                JSONObject().put(
+                    "node",
+                    it.focused()?.let { node -> JSONObject(node) } ?: JSONObject.NULL,
+                )
+            }
 
             "focusByTestTag" -> withDevice { focusByTestTag(it, arg) }
 

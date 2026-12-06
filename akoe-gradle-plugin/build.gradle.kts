@@ -19,24 +19,24 @@ gradlePlugin {
 }
 
 val akoeVersion = version.toString()
-val generateVersion by tasks.registering {
+val generateVersion = tasks.register("generateVersion") {
     val out = layout.buildDirectory.dir("generated/akoe-version")
     inputs.property("version", akoeVersion)
     outputs.dir(out)
     doLast {
-        out.get().file("AkoeVersion.kt").asFile.writeText(
-            "package io.github.chrisvobi.akoe.gradle\n\ninternal const val AKOE_VERSION = \"$akoeVersion\"\n",
-        )
+        val dir = out.get().asFile.apply { deleteRecursively() }
+        val file = dir.resolve("io/github/chrisvobi/akoe/gradle/AkoeVersion.kt").apply { parentFile.mkdirs() }
+        file.writeText("package io.github.chrisvobi.akoe.gradle\n\ninternal const val AKOE_VERSION = \"$akoeVersion\"\n")
     }
 }
 
 kotlin {
     sourceSets.main { kotlin.srcDir(generateVersion) }
-    coreLibrariesVersion = "1.9.0"
-    // Why: Gradle 8.7 (the oldest that runs AGP 8.6) ships Kotlin 1.9 to plugins.
+    coreLibrariesVersion = "2.0.20"
+    // Why: Gradle 8.11, the oldest the plugin supports, ships Kotlin 2.0 to plugins.
     compilerOptions {
-        apiVersion.set(KotlinVersion.KOTLIN_1_9)
-        languageVersion.set(KotlinVersion.KOTLIN_1_9)
+        apiVersion.set(KotlinVersion.KOTLIN_2_0)
+        languageVersion.set(KotlinVersion.KOTLIN_2_0)
         jvmTarget.set(JvmTarget.JVM_17)
     }
 }
@@ -46,7 +46,7 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-val testedAgp: Configuration by configurations.creating
+val testedAgp = configurations.create("testedAgp")
 
 dependencies {
     compileOnly(libs.android.gradle.api)
@@ -61,3 +61,5 @@ detekt {
     buildUponDefaultConfig.set(true)
     config.setFrom(file("../config/detekt/detekt.yml"))
 }
+
+tasks.check { dependsOn("detektMain", "detektTest") }

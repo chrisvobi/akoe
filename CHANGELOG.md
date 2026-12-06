@@ -14,7 +14,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - Gradle plugin `io.github.chrisvobi.akoe`: apply it to the app module and it adds `akoe-compose` to the android
   tests, installs the driver APK before they run, lets the app see the driver (`<queries>` in the tested build
   type's manifest) and registers `AkoeRunListener`. It fails the build on any module that is not an Android app
-  and for Android Test Orchestrator, which would restart TalkBack for every test.
+  and for Android Test Orchestrator, which would restart TalkBack for every test. It needs Gradle 8.11 or newer.
 - `AkoeRunListener` restores TalkBack, accessibility and text-to-speech settings when the test run
   ends. The Gradle plugin registers it; without the plugin, pass the instrumentation argument
   `listener=io.github.chrisvobi.akoe.core.AkoeRunListener`.
