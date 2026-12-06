@@ -16,7 +16,7 @@ class RemoteDriverClientTest {
     private val client = RemoteDriverClient(
         transport = { method, arg ->
             calls += method to arg
-            replies[method to arg]?.invoke() ?: error("unexpected call $method($arg)")
+            (replies[method to arg] ?: error("unexpected call $method($arg)")).invoke()
         },
         talkBackUid = { TALKBACK_UID },
     )
@@ -305,6 +305,14 @@ class RemoteDriverClientTest {
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { client.lastSeq() }
         assertTrue(error.message, error.message!!.contains("<queries>"))
+    }
+
+    @Test
+    fun noReplyIsAnEnvironmentErrorThatSaysTheDriverStopped() {
+        replies["status" to null] = { null }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { client.lastSeq() }
+        assertTrue(error.message, error.message!!.startsWith("The Akoe driver did not answer status"))
     }
 
     @Test

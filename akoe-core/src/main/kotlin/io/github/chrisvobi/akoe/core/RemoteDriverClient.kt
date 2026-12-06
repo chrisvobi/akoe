@@ -80,7 +80,7 @@ internal class RemoteDriverClient(
                 e,
             )
         }
-        return parse(method, json) { JSONObject(json.orEmpty()) }
+        return parse(method, json) { JSONObject(json ?: driverStopped(method)) }
     }
 
     private fun <T> read(method: String, arg: String? = null, read: (JSONObject) -> T): T {
@@ -118,6 +118,11 @@ private fun next(cursor: Long, seq: Long): Long = when {
     seq <= cursor -> throw JSONException("event $seq is not after $cursor")
     else -> seq
 }
+
+// Why: ContentResolver.call returns null when the provider's process dies during the call.
+private fun driverStopped(method: String): Nothing = throw AkoeEnvironmentError(
+    "The Akoe driver did not answer $method: its process stopped, e.g. it crashed. Check logcat for $DRIVER.",
+)
 
 private fun driverRestarted() = AkoeEnvironmentError(
     "The Akoe driver restarted during the run: its journal starts again below where Akoe last read it, so " +
