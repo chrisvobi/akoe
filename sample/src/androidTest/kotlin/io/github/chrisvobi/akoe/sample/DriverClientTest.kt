@@ -34,7 +34,7 @@ class DriverClientTest {
             val events = poll("no focus on item-1 and speech \"Item 1\" after the swipe") {
                 driver.events(swipe.startSeq).events.takeIf { events ->
                     events.any { it is JournalEvent.Focused && it.node.viewId == "item-1" } &&
-                        events.any { it is JournalEvent.Speech && it.text == "Item 1" }
+                        events.any { it is JournalEvent.Speech && it.text?.startsWith("Item 1") == true }
                 }
             }
             assertEquals(swipe.endSeq, events.filterIsInstance<JournalEvent.GestureEnded>().single().seq)

@@ -1,7 +1,40 @@
 package io.github.chrisvobi.akoe.core
 
-/** Where TalkBack's focus is after a step: the [node], and the [speech] TalkBack said during the step, in order. */
-data class Stop(val node: FocusedNode, val speech: List<String>)
+/**
+ * Where TalkBack's focus is after a step: the [node], and the [speech] TalkBack said during the step, in order, as
+ * TalkBack sent it to the speech engine. How TalkBack splits a stop's speech into texts differs between versions.
+ */
+data class Stop(val node: FocusedNode, val speech: List<String>) {
+    /**
+     * True if TalkBack said [texts] at this stop, in this order, each as a whole piece of its speech: between the
+     * start, the end, or ", " / ". ". Works whichever TalkBack version grouped it, e.g. `says("Save", "Button")`
+     * matches both `["Save", "Button"]` and `["Save, Button"]`; `says("Save")` does not match "Save draft".
+     */
+    fun says(vararg texts: String): Boolean {
+        require(texts.isNotEmpty() && texts.none { it.isEmpty() }) { "says needs at least one non-empty text" }
+        val said = speech.joinToString(", ")
+        var from = 0
+        return texts.all { text ->
+            val end = pieceEnd(said, text, from)
+            end?.also { from = it } != null
+        }
+    }
+}
+
+private fun pieceEnd(said: String, text: String, from: Int): Int? {
+    var at = said.indexOf(text, from)
+    while (at >= 0) {
+        val end = at + text.length
+        if (startsPiece(said, at) && endsPiece(said, end)) return end
+        at = said.indexOf(text, at + 1)
+    }
+    return null
+}
+
+private fun startsPiece(said: String, at: Int) = at == 0 || (at >= 2 && said[at - 1] == ' ' && said[at - 2] in ",.")
+
+private fun endsPiece(said: String, end: Int) =
+    end == said.length || (said[end] in ",." && (end + 1 == said.length || said[end + 1] == ' '))
 
 /**
  * One navigation gesture. [moved] is false when TalkBack kept focus where it was, e.g. its pause at the

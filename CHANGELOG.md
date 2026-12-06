@@ -36,7 +36,10 @@ minor releases may contain breaking changes; they are always listed under **Chan
   `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
   `assertSkips`, `assertOrder` and `assertStopsSpeak` fail on a walk that did not cover the whole screen; if it ran
   out of steps, they throw `AkoeEnvironmentError` and ask you to raise `maxSteps`. `assertSkips` also checks nodes that
-  scrolled away during the walk, such as a row at the top of a list.
+  scrolled away during the walk, such as a row at the top of a list. `assertSpeech` and `assertStopsSpeak` match
+  whole pieces of what TalkBack said (`Stop.says`), so `assertSpeech("Save", "Button")` passes whether a TalkBack
+  version says "Save" and "Button" or "Save, Button".
+- `Stop.says(...)` checks a stop's speech the same way, e.g. `navigateTo { it.says("Cancel") }`.
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
   `focusOnTag` throws `AkoeEnvironmentError` when no node has the tag or the node does not take focus.

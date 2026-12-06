@@ -182,6 +182,14 @@ class ScreenWalkTest {
     }
 
     @Test
+    fun speechAssertionsPassWhenAnOlderTalkBackSaysTheSameWordsInFewerTexts() {
+        val olderBack = stop("back", "Back, Button", "Double-tap to activate.")
+
+        walkOf(olderBack, title).assertStopsSpeak("Back", "Cart")
+        olderBack.assertSpeech("Back", "Button")
+    }
+
+    @Test
     fun assertSpeechNeedsTheUtterancesInOrder() {
         assertEquals(
             "Expected TalkBack to say [Button, Search] in this order, " +
