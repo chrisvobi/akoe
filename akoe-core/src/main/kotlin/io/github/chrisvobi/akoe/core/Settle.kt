@@ -113,8 +113,13 @@ fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump) = waitForQuie
 
 internal fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump, clock: Clock) {
     val cursor = lastSeq()
-    val newest = if (cursor > 0) events(cursor - 1).events.lastOrNull()?.time else null
-    val settle = Settle(null, false, config.quietMs, newest ?: (clock.nowMs() - config.quietMs))
+    // Why: the newest event can be another app's speech, which events() drops, so its time is unknown.
+    val changedAt = if (cursor > 0) {
+        events(cursor - 1).events.lastOrNull()?.time ?: clock.nowMs()
+    } else {
+        clock.nowMs() - config.quietMs
+    }
+    val settle = Settle(null, false, config.quietMs, changedAt)
     awaitSettled(settle, cursor, config.stepTimeoutMs, pump, clock)
 }
 

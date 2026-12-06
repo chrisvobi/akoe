@@ -276,6 +276,19 @@ class SettleTest {
     }
 
     @Test
+    fun waitForQuietWaitsAFullWindowWhenTheNewestEventIsHidden() {
+        window()
+        clock.now = config.quietMs
+        val foreign = object : DriverClient by driver {
+            override fun events(afterSeq: Long) = Events(emptyList(), maxOf(afterSeq, lastSeq()))
+        }
+
+        foreign.waitForQuiet(config, { pumps++ }, clock)
+
+        assertEquals(2 * config.quietMs, clock.now)
+    }
+
+    @Test
     fun waitForQuietGivesUpAfterTheStepTimeoutOnABusyScreen() {
         window()
         driver.waitForQuiet(config, { window() }, clock)
