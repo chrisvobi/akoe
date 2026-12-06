@@ -15,8 +15,6 @@ internal class StepResult(
     val timedOut: Boolean,
 )
 
-private const val AFTER_HINT_QUIET_MS = 100L
-
 internal class Settle(
     private val from: Int?,
     private val expectFocusChange: Boolean,
@@ -52,7 +50,7 @@ internal class Settle(
     fun settled(now: Long): Boolean {
         val quiet = now - changedAt
         return when {
-            moved -> quiet >= if (hintHeard()) AFTER_HINT_QUIET_MS else quietMs
+            moved -> hintHeard() || quiet >= quietMs
             expectFocusChange && activity -> false
             else -> quiet >= quietMs
         }

@@ -99,7 +99,7 @@ class SettleTest {
         val result = swipe()
 
         assertEquals(listOf("Item 2", "Button", "Double-tap to activate"), result.speech)
-        assertEquals(700L, clock.now)
+        assertEquals(600L, clock.now)
     }
 
     @Test
