@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "io.github.chrisvobi.akoe.sample"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "io.github.chrisvobi.akoe.sample"
         minSdk = 26
