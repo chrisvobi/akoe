@@ -30,9 +30,8 @@ class ReportFailureTest {
     private fun report(failure: Throwable, timelines: List<List<TimelineStep>> = listOf(steps)) = reportFailure(
         failure,
         timelines,
-        folder.root.resolve("akoe/Test.method.json"),
+        listOf(folder.root.resolve("akoe/Test.method.json") to "Pull it with: adb pull"),
         "TalkBack 16.0 on API 36",
-        "Pull it with: adb pull",
     )
 
     @Test
@@ -87,5 +86,27 @@ class ReportFailureTest {
         val report = report(AkoeAssertionError("Expected X."))
 
         assertTrue(report.message, report.message!!.contains("Could not write the timeline to "))
+    }
+
+    @Test
+    fun aTimelineThatCannotBeWrittenGoesToTheNextPlace() {
+        folder.root.resolve("blocked").writeText("a file where the folder should be")
+        val fallback = folder.root.resolve("files/akoe/Test.method.json")
+
+        val report = reportFailure(
+            AkoeAssertionError("Expected X."),
+            listOf(steps),
+            listOf(
+                folder.root.resolve("blocked/akoe/Test.method.json") to "Gradle copies it.",
+                fallback to "Pull it with: run-as",
+            ),
+            "TalkBack 7.2 on API 26",
+        )
+
+        assertEquals(
+            "Expected X.\nTalkBack 7.2 on API 26.\nFull timeline: ${fallback.path}\nPull it with: run-as",
+            report.message,
+        )
+        assertTrue(fallback.exists())
     }
 }

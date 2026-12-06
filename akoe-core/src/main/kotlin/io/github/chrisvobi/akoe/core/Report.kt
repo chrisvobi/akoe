@@ -50,28 +50,32 @@ private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
 }
 
 /**
- * Writes [timelines], one per session, to [file] as JSON and returns [failure] as the same Akoe error type with
- * [device], the file and [pull] (how to get the file off the device) added to its message. Other failures, and
- * failures without steps, come back unchanged.
+ * Writes [timelines], one per session, as JSON to the first of [targets] that can be written, and returns [failure] as
+ * the same Akoe error type with [device], the file and its target's text (how to get the file off the device) added to
+ * its message. Other failures, and failures without steps, come back unchanged.
  */
 @InternalAkoeApi
 fun reportFailure(
     failure: Throwable,
     timelines: List<List<TimelineStep>>,
-    file: File,
+    targets: List<Pair<File, String>>,
     device: String,
-    pull: String,
 ): Throwable {
     val akoe = failure is AkoeAssertionError || failure is AkoeEnvironmentError
     if (!akoe || timelines.all { it.isEmpty() }) return failure
-    val saved = try {
-        file.parentFile?.mkdirs()
-        file.writeText(timelineJson(timelines, device))
-        "Full timeline: ${file.path}\n$pull"
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // Why: any error here (IO, security, JSON) must not replace the test's real failure.
-        "Could not write the timeline to ${file.path}: $e"
-    }
+    val json by lazy { timelineJson(timelines, device) }
+    val errors = mutableListOf<String>()
+    val saved = targets.firstNotNullOfOrNull { (file, pull) ->
+        try {
+            file.parentFile?.mkdirs()
+            file.writeText(json)
+            "Full timeline: ${file.path}\n$pull"
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // Why: any error here (IO, security, JSON) must not replace the test's real failure.
+            errors += "Could not write the timeline to ${file.path}: $e"
+            null
+        }
+    } ?: errors.joinToString("\n")
     val message = "${failure.message}\n$device.\n$saved"
     val report = when (failure) {
         is AkoeAssertionError -> AkoeAssertionError(message)
