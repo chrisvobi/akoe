@@ -15,6 +15,8 @@ internal class StepResult(
     val timedOut: Boolean,
 )
 
+private const val AFTER_HINT_QUIET_MS = 100L
+
 internal class Settle(
     private val from: Int?,
     private val expectFocusChange: Boolean,
@@ -26,21 +28,40 @@ internal class Settle(
     var moved = false
         private set
 
-    private var effect = false
+    private var activity = false
+    private var focusedAt = 0
 
-    fun add(new: List<JournalEvent>, now: Long) {
-        if (new.isEmpty()) return
-        events += new
-        changedAt = now
-        // Why: a late focus event for the node focused before the action can land after the cursor.
-        val fresh = new.filterNot { it.isGesture() || (it is JournalEvent.Focused && it.node.identity == from) }
-        moved = moved || fresh.any { it is JournalEvent.Focused }
-        effect = effect || fresh.isNotEmpty()
+    fun add(new: List<JournalEvent>) {
+        for (event in new) {
+            events += event
+            changedAt = maxOf(changedAt, event.time)
+            // Why: a late focus event for the node focused before the action can land after the cursor.
+            val stale = event is JournalEvent.Focused && event.node.identity == from
+            if (stale || event is JournalEvent.GestureStarted || event is JournalEvent.GestureEnded) continue
+            if (event is JournalEvent.Focused && !moved) {
+                moved = true
+                focusedAt = events.lastIndex
+            }
+            // Why: a late hint from the stop before can land in TalkBack's edge pause, so speech alone is no activity.
+            if (event !is JournalEvent.Speech) activity = true
+        }
     }
 
-    fun settled(now: Long): Boolean = (if (expectFocusChange) moved else effect) && now - changedAt >= quietMs
+    val speech: List<String> get() = spoken().mapNotNull { it.text }
 
-    private fun JournalEvent.isGesture() = this is JournalEvent.GestureStarted || this is JournalEvent.GestureEnded
+    fun settled(now: Long): Boolean {
+        val quiet = now - changedAt
+        return when {
+            moved -> quiet >= if (hintHeard()) AFTER_HINT_QUIET_MS else quietMs
+            expectFocusChange && activity -> false
+            else -> quiet >= quietMs
+        }
+    }
+
+    private fun spoken() = events.drop(focusedAt).filterIsInstance<JournalEvent.Speech>()
+
+    // Why: TalkBack says a node in one utterance and its usage hint ~500 ms later in another; nothing follows a hint.
+    private fun hintHeard() = spoken().filterNot { it.text.isNullOrEmpty() }.distinctBy { it.utteranceId }.size >= 2
 }
 
 internal fun DriverClient.step(
@@ -51,46 +72,48 @@ internal fun DriverClient.step(
     action: () -> Unit,
 ): StepResult {
     val from = focused()?.identity
-    var cursor = lastSeq()
+    val cursor = lastSeq()
     action()
     val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs())
-    val settled = waitUntil(config.stepTimeoutMs, clock) {
-        val page = events(cursor)
-        cursor = page.lastSeq
-        val now = clock.nowMs()
-        settle.add(page.events, now)
-        settle.settled(now).also { if (!it) pump.pump() }
-    }
+    val settled = settle(settle, cursor, config, pump, clock)
     val focused = focused()
     return StepResult(
         // Why: focus can leave the start node and come back within one step.
         moved = settle.moved && (from == null || focused?.identity != from),
         focused = focused,
-        speech = settle.events.filterIsInstance<JournalEvent.Speech>().mapNotNull { it.text },
+        speech = settle.speech,
         events = settle.events,
         timedOut = !settled,
     )
 }
 
+private fun DriverClient.settle(
+    settle: Settle,
+    from: Long,
+    config: AkoeConfig,
+    pump: FramePump,
+    clock: Clock,
+): Boolean {
+    var cursor = from
+    return waitUntil(config.stepTimeoutMs, clock) {
+        val page = events(cursor)
+        cursor = page.lastSeq
+        settle.add(page.events)
+        settle.settled(clock.nowMs()).also { if (!it) pump.pump() }
+    }
+}
+
 /**
- * Waits until the journal has been quiet for [AkoeConfig.quietMs], at most [AkoeConfig.stepTimeoutMs]. A screen
- * that never goes quiet is not an error: the steps have their own timeouts.
+ * Waits until the journal has been quiet for [AkoeConfig.quietMs] since its newest event, at most
+ * [AkoeConfig.stepTimeoutMs]. A screen that never goes quiet is not an error: the steps have their own timeouts.
  */
 @InternalAkoeApi
 fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump) = waitForQuiet(config, pump, MonotonicClock)
 
 internal fun DriverClient.waitForQuiet(config: AkoeConfig, pump: FramePump, clock: Clock) {
-    var seq = lastSeq()
-    var quietSince = clock.nowMs()
-    waitUntil(config.stepTimeoutMs, clock) {
-        val now = clock.nowMs()
-        val latest = lastSeq()
-        if (latest != seq) {
-            seq = latest
-            quietSince = now
-        }
-        (now - quietSince >= config.quietMs).also { if (!it) pump.pump() }
-    }
+    val cursor = lastSeq()
+    val newest = if (cursor > 0) events(cursor - 1).events.lastOrNull()?.time else null
+    settle(Settle(null, false, config.quietMs, newest ?: (clock.nowMs() - config.quietMs)), cursor, config, pump, clock)
 }
 
 /** Where TalkBack focus was when the wait ended ([node], or null) and whether it had [settled] there. */

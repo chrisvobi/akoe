@@ -38,7 +38,7 @@ enum class WalkEnd {
  */
 data class Walk(val stops: List<Stop>, val end: WalkEnd, val exit: Stop? = null)
 
-internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
+internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
     require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
     val stops = mutableListOf(start)
     var edgeAt = 0
@@ -47,18 +47,19 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
     var exit: Stop? = null
     var steps = 0
     while (end == null && steps++ < maxSteps) {
-        val navigation = next()
-        val stop = navigation.stop
+        val step = next()
+        val stop = step.stop
         if (stop == null) {
             end = WalkEnd.FOCUS_LOST
-        } else if (navigation.moved || stop.node.identity != stops.last().node.identity) {
+        } else if (step.moved || stop.node.identity != stops.last().node.identity) {
             paused = false
             end = stops.arrive(stop, edgeAt)
             if (end == WalkEnd.OTHER_WINDOW) exit = stop
         } else {
             if (paused) end = WalkEnd.STUCK
             paused = true
-            if (stop.speech.isEmpty()) edgeAt = stops.size
+            // Why: TalkBack's edge pause is silent; a step that timed out was busy, e.g. scrolling, and is no edge.
+            if (!step.timedOut) edgeAt = stops.size
         }
     }
     if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
@@ -68,7 +69,7 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> Navigation): Walk {
 internal class Rewind(val top: Stop?, val missed: WalkEnd?, val exit: Stop? = null)
 
 // Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
-internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewind {
+internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Rewind {
     // Why: a leftover edge pause at the top makes the first "previous" wrap, so the rewind climbs back to its start.
     val seen = mutableSetOf<Int>()
     var top = from
@@ -79,14 +80,9 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> Navigation): Rewi
         val stop = back.stop
         result = when {
             stop == null -> Rewind(null, WalkEnd.FOCUS_LOST)
-
             stop.node.windowId != from.node.windowId -> Rewind(top, WalkEnd.OTHER_WINDOW, stop)
-
-            // Why: a late hint from the previous stop can land in the edge pause, so its speech is no signal.
-            !back.moved && stop.node.identity == top.node.identity -> Rewind(top, null)
-
+            !back.moved && stop.node.identity == top.node.identity -> if (back.timedOut) null else Rewind(top, null)
             !seen.add(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
-
             else -> null.also { top = stop }
         }
     }

@@ -38,6 +38,7 @@ class DeviceSetupTest {
         driverConnected = { driverConnected },
         timeoutMs = 0,
         apiLevel = 36,
+        clock = FakeClock(),
     )
 
     private fun changes() = commands.filterNot { command -> reads.any(command::startsWith) }

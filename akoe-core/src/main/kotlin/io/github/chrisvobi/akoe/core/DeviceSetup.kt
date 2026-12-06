@@ -22,6 +22,7 @@ internal class DeviceSetup(
     private val driverConnected: () -> Boolean,
     private val timeoutMs: Long,
     private val apiLevel: Int,
+    private val clock: Clock = MonotonicClock,
 ) {
     fun snapshot(): Snapshot {
         requireInstalled(TALKBACK, "TalkBack", "Use an emulator image with Google Play, or install TalkBack.")
@@ -91,7 +92,7 @@ internal class DeviceSetup(
     // Why: TalkBack picks its speech engine when it starts, so a running TalkBack must stop first.
     private fun stopTalkBack(): Boolean {
         shell("settings delete secure $SERVICES")
-        return waitUntil(timeoutMs) { !touchExploration() }
+        return waitUntil(timeoutMs, clock) { !touchExploration() }
     }
 
     private fun requireInstalled(packageName: String, name: String, fix: String) {
@@ -101,7 +102,7 @@ internal class DeviceSetup(
     }
 
     private fun await(failure: String, condition: () -> Boolean) {
-        if (!waitUntil(timeoutMs, condition = condition)) {
+        if (!waitUntil(timeoutMs, clock, condition)) {
             throw AkoeEnvironmentError("$failure (waited $timeoutMs ms; $device)")
         }
     }

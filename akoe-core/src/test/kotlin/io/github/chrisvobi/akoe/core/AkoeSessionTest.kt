@@ -91,7 +91,7 @@ class AkoeSessionTest {
         val navigation = session.navigateNext()
 
         assertEquals(Navigation(moved = false, Stop(node(1), emptyList())), navigation)
-        assertTrue(session.timeline.single().timedOut)
+        assertFalse(session.timeline.single().timedOut)
     }
 
     @Test
