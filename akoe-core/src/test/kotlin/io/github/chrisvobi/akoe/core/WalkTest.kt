@@ -63,11 +63,18 @@ class WalkTest {
     }
 
     @Test
-    fun aNonMoveThatTimedOutIsNotAnEdge() {
-        val walk = walkOver(2, to(3), step(moved = false, stop(3), timedOut = true), to(1), to(2))
+    fun aNonMoveThatTimedOutWithSpeechIsNotAnEdge() {
+        val walk = walkOver(2, to(3), step(moved = false, stop(3, "Loading"), timedOut = true), to(1), to(2))
 
         assertEquals(WalkEnd.WRAP, walk.end)
         assertEquals(listOf(2, 3, 1), walk.ids())
+    }
+
+    @Test
+    fun aSilentPauseThatTimedOutOnABusyScreenIsStillAnEdge() {
+        val walk = walkOver(1, to(2), step(moved = false, stop(2), timedOut = true), to(1))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
     }
 
     @Test
@@ -205,6 +212,13 @@ class WalkTest {
         val busy = step(moved = false, stop(2, "Two"), timedOut = true)
 
         assertEquals(stop(1, "One") to null, rewindFrom(3, to(2, "Two"), busy, to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindTakesASilentPauseOnABusyScreenAsTheTop() {
+        val busy = step(moved = false, stop(1), timedOut = true)
+
+        assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), busy))
     }
 
     @Test

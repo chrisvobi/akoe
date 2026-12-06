@@ -27,18 +27,20 @@ internal class Settle(
         private set
 
     private var activity = false
-    private var focusedAt = 0
+    private var saidFrom: Int? = null
 
     fun add(new: List<JournalEvent>) {
         for (event in new) {
             events += event
             changedAt = maxOf(changedAt, event.time)
+            // Why: TalkBack reacts once the gesture ends; speech before that and before the focus is the stop before's.
+            if (saidFrom == null && event is JournalEvent.GestureEnded) saidFrom = events.size
             // Why: a late focus event for the node focused before the action can land after the cursor.
             val stale = event is JournalEvent.Focused && event.node.identity == from
             if (stale || event is JournalEvent.GestureStarted || event is JournalEvent.GestureEnded) continue
-            if (event is JournalEvent.Focused && !moved) {
+            if (event is JournalEvent.Focused) {
                 moved = true
-                focusedAt = events.lastIndex
+                if (saidFrom == null) saidFrom = events.lastIndex
             }
             // Why: a late hint from the stop before can land in TalkBack's edge pause, so speech alone is no activity.
             if (event !is JournalEvent.Speech) activity = true
@@ -57,7 +59,7 @@ internal class Settle(
         }
     }
 
-    private fun spoken() = events.drop(focusedAt).filterIsInstance<JournalEvent.Speech>()
+    private fun spoken() = events.drop(saidFrom ?: 0).filterIsInstance<JournalEvent.Speech>()
 
     // Why: TalkBack says a node in one utterance and its usage hint ~500 ms later in another; nothing follows a hint.
     private fun hintHeard() = spoken().filterNot { it.text.isNullOrEmpty() }.distinctBy { it.utteranceId }.size >= 2

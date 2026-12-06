@@ -58,8 +58,7 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
         } else {
             if (paused) end = WalkEnd.STUCK
             paused = true
-            // Why: TalkBack's edge pause is silent; a step that timed out was busy, e.g. scrolling, and is no edge.
-            if (!step.timedOut) edgeAt = stops.size
+            if (step.isPause()) edgeAt = stops.size
         }
     }
     if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
@@ -81,13 +80,16 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
         result = when {
             stop == null -> Rewind(null, WalkEnd.FOCUS_LOST)
             stop.node.windowId != from.node.windowId -> Rewind(top, WalkEnd.OTHER_WINDOW, stop)
-            !back.moved && stop.node.identity == top.node.identity -> if (back.timedOut) null else Rewind(top, null)
+            !back.moved && stop.node.identity == top.node.identity -> if (back.isPause()) Rewind(top, null) else null
             !seen.add(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
             else -> null.also { top = stop }
         }
     }
     return result ?: Rewind(top, WalkEnd.MAX_STEPS)
 }
+
+// Why: the edge pause is silent (a late hint may land in it); a busy step that says something is only slow.
+private fun TimelineStep.isPause() = !timedOut || stop?.speech.isNullOrEmpty()
 
 private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int): WalkEnd? {
     val start = first().node

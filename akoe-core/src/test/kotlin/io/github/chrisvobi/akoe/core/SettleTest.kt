@@ -125,15 +125,30 @@ class SettleTest {
     }
 
     @Test
-    fun speechBeforeTheFocusMoveBelongsToTheStopBefore() {
-        speechAt(0, "Double-tap to activate", "talkback_0")
+    fun speechBeforeTheGestureEndsBelongsToTheStopBefore() {
         focusAt(100, 2)
+        driver.onGesture = {
+            driver.record { JournalEvent.Speech(it, 0, "Double-tap to activate", "talkback_0") }
+            driver.focused = node(2)
+        }
         speechAt(100, "Item 2")
 
         val result = swipe()
 
         assertEquals(listOf("Item 2"), result.speech)
         assertEquals(100 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun speechJournaledJustBeforeTheFocusEventIsKept() {
+        speechAt(100, "Item 2")
+        focusAt(100, 2)
+        speechAt(600, "Double-tap to activate", "talkback_2")
+
+        val result = swipe()
+
+        assertEquals(listOf("Item 2", "Double-tap to activate"), result.speech)
+        assertEquals(600L, clock.now)
     }
 
     @Test
