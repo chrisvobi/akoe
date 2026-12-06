@@ -42,6 +42,35 @@ text-to-speech settings after the run. Only app modules (`com.android.applicatio
 Orchestrator are supported; the build fails otherwise. Orchestrator runs each test in a new process, which would
 restart TalkBack for every test.
 
+## Supported devices
+
+Checked by running the sample suite on Google Play emulator images:
+
+| Android | TalkBack | Sample suite | Differences |
+| --- | --- | --- | --- |
+| 16 (API 36) | 16.0 | 29–30/30 | — (the version the suite is written for; a list walk rarely skips a page of rows) |
+| 9 (API 28) | 7.2 | 25–26/30 | Long lists: TalkBack jumps to the last row and back; keyboard |
+| 8.0 (API 26) | 7.2 | 29/30 | Keyboard; long lists now and then |
+
+What differs on TalkBack 7.2:
+
+- **Speech:** it says "Save, Button" as one text where TalkBack 16 says "Save" and "Button". `assertSpeech`,
+  `assertStopsSpeak` and `Stop.says` match whole pieces of speech, so the same test passes on both.
+- **Keyboard:** swiping "next" from a text field does not move into the on-screen keyboard; TalkBack wraps inside the
+  app instead.
+- **Long lists:** after scrolling a `LazyColumn`, TalkBack sometimes focuses the newly shown last row, then goes on
+  from the row after the one it left (…, 25, 39, 26, …). A walk sees the last row twice and ends `LOOP`. Most walks on
+  Android 9, some on Android 8.0. Real users of TalkBack 7.2 hear the same order.
+- **Tutorial:** the first time TalkBack 7.2 is turned on it opens its tutorial; when Akoe turns TalkBack off at the
+  end of a run, the tutorial says "TalkBack Disabled". It goes away when TalkBack is turned on again.
+- **Crash when turned off:** TalkBack 7.2 sometimes crashes as Akoe turns it off after a run. Android then does not
+  start it again until the device restarts, and the next run fails with "TalkBack did not turn on touch exploration".
+  Restart the emulator and run again.
+
+The Play Store images for API 26 and 28 do not ship TalkBack; install "Android Accessibility Suite" from the Play
+Store first. Keep the emulator's screen on during a run (`adb shell svc power stayon true` and
+`adb emu power ac on`): with the screen off TalkBack does not start.
+
 ## Examples
 
 The [sample app's tests](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/) show every feature on
