@@ -8,8 +8,12 @@ class WalkTest {
     private fun stop(identity: Int, vararg speech: String, windowId: Int = 1) =
         Stop(node(identity, windowId = windowId), speech.toList())
 
-    private fun step(moved: Boolean, stop: Stop?, timedOut: Boolean = false) =
-        TimelineStep("swipe", 0, 0, moved, stop, timedOut, emptyList())
+    private fun step(
+        moved: Boolean,
+        stop: Stop?,
+        timedOut: Boolean = false,
+        events: List<JournalEvent> = emptyList(),
+    ) = TimelineStep("swipe", 0, 0, moved, stop, timedOut, events)
 
     private fun to(identity: Int, vararg speech: String) = step(moved = true, stop(identity, *speech))
 
@@ -65,6 +69,17 @@ class WalkTest {
     @Test
     fun aNonMoveThatTimedOutWithSpeechIsNotAnEdge() {
         val walk = walkOver(2, to(3), step(moved = false, stop(3, "Loading"), timedOut = true), to(1), to(2))
+
+        assertEquals(WalkEnd.WRAP, walk.end)
+        assertEquals(listOf(2, 3, 1), walk.ids())
+    }
+
+    @Test
+    fun focusThatLeftAndCameBackInOneStepIsNotAnEdge() {
+        val away = JournalEvent.Focused(1, 0, node(4))
+        val back = step(moved = false, stop(3, "Three"), events = listOf(away, JournalEvent.Focused(2, 0, node(3))))
+
+        val walk = walkOver(2, to(3), back, to(1), to(2))
 
         assertEquals(WalkEnd.WRAP, walk.end)
         assertEquals(listOf(2, 3, 1), walk.ids())

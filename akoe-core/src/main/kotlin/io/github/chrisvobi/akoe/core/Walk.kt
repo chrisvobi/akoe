@@ -98,7 +98,9 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
 }
 
 // Why: the edge pause is silent (a late hint may land in it); a busy step that says something is only slow.
-private fun TimelineStep.isPause() = !timedOut || stop?.speech.isNullOrEmpty()
+private fun TimelineStep.isPause() =
+    events.none { it is JournalEvent.Focused && it.node.identity != stop?.node?.identity } &&
+        (!timedOut || stop?.speech.isNullOrEmpty())
 
 private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int): WalkEnd? {
     val start = first().node
