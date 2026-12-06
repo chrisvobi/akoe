@@ -85,7 +85,7 @@ data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
  * the Compose semantics node id, unique within the app process. It is read only for the focused node (a [Stop],
  * `currentFocus`); it is null elsewhere, and for a node that Compose did not create. [isCompose] is true when
  * Compose created the node, even if its id could not be read. [isKeyboard] is true for a node in the on-screen
- * keyboard.
+ * keyboard; like [composeId] it is read only for the focused node.
  */
 // Why: the other fields mirror AccessibilityNodeInfo's getters of the same name.
 @Suppress("UndocumentedPublicProperty")
