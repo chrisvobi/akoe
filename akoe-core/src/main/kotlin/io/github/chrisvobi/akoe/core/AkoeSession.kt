@@ -9,6 +9,7 @@ data class Stop(val node: FocusedNode, val speech: List<String>) {
      * True if TalkBack said [texts] at this stop, in this order, each as a whole piece of its speech: between the
      * start, the end, or ", " / ". ". Works whichever TalkBack version grouped it, e.g. `says("Save", "Button")`
      * matches both `["Save", "Button"]` and `["Save, Button"]`; `says("Save")` does not match "Save draft".
+     * A label with its own commas or full stops matches by part: `says("Smith")` matches "Smith, John".
      */
     fun says(vararg texts: String): Boolean {
         require(texts.isNotEmpty() && texts.none { it.isEmpty() }) { "says needs at least one non-empty text" }
