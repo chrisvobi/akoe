@@ -113,8 +113,8 @@ internal class DriverService :
     override fun focusByTestTag(tag: String): TagFocus {
         val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } }
             ?: return TagFocus.Missing
-        // Why: Compose refuses ACTION_ACCESSIBILITY_FOCUS on a node that already has accessibility focus.
-        val focused = node.isAccessibilityFocused ||
+        // Why: Compose refuses focus for a node that has it; refresh() so a stale cached flag does not count.
+        val focused = (node.refresh() && node.isAccessibilityFocused) ||
             node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
         return if (focused) TagFocus.Focused(snapshot(node)) else TagFocus.Refused
     }
