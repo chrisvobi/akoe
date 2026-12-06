@@ -31,7 +31,8 @@ class SettleTest {
         driver.onGesture = { driver.focused = node(identity) }
     }
 
-    private fun speechAt(ms: Long, text: String) = at(ms) { JournalEvent.Speech(it, ms, text, "talkback_1") }
+    private fun speechAt(ms: Long, text: String, utterance: String = "talkback_1") =
+        at(ms) { JournalEvent.Speech(it, ms, text, utterance) }
 
     private fun swipe(expectFocusChange: Boolean = true) = driver.step(config, { pumps++ }, expectFocusChange, clock) {
         driver.swipe(SwipeDirection.RIGHT, config.swipeMs)
@@ -53,27 +54,101 @@ class SettleTest {
     }
 
     @Test
-    fun noFocusMoveWaitsUntilTheTimeout() {
+    fun aSwipeTalkBackIgnoresEndsSilentAfterTheQuietWindow() {
         driver.focused = node(1)
 
         val result = swipe()
 
         assertFalse(result.moved)
-        assertTrue(result.timedOut)
+        assertFalse(result.timedOut)
         assertEquals(node(1), result.focused)
+        assertEquals(config.quietMs, clock.now)
+    }
+
+    @Test
+    fun speechAloneDoesNotMakeAPauseBusy() {
+        driver.focused = node(1)
+        speechAt(100, "Double-tap to activate", "talkback_2")
+
+        val result = swipe()
+
+        assertFalse(result.timedOut)
+        assertEquals(listOf("Double-tap to activate"), result.speech)
+        assertEquals(100 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun activityWithoutAMoveWaitsForTheMoveUntilTheTimeout() {
+        driver.focused = node(1)
+        at(100) { JournalEvent.Other(it, 100, "scrolled") }
+
+        val result = swipe()
+
+        assertFalse(result.moved)
+        assertTrue(result.timedOut)
         assertEquals(config.stepTimeoutMs, clock.now)
     }
 
     @Test
-    fun lateSpeechExtendsTheQuietWindowAndIsKept() {
+    fun theUsageHintEndsTheStepWithoutTheQuietWindow() {
         focusAt(100, 2)
         speechAt(100, "Item 2")
-        speechAt(500, "Double-tap to activate")
+        speechAt(150, "Button")
+        speechAt(600, "Double-tap to activate", "talkback_2")
+
+        val result = swipe()
+
+        assertEquals(listOf("Item 2", "Button", "Double-tap to activate"), result.speech)
+        assertEquals(600L, clock.now)
+    }
+
+    @Test
+    fun aDoubleTapWaitsForTheQuietWindowEvenAfterTwoUtterances() {
+        driver.focused = node(1)
+        focusAt(100, 2)
+        speechAt(100, "Delete it?")
+        speechAt(300, "Cancel", "talkback_2")
+
+        driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+
+        assertEquals(300 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun withoutAHintTheStepEndsAfterTheQuietWindow() {
+        focusAt(100, 2)
+        speechAt(100, "Item 2")
+
+        swipe()
+
+        assertEquals(100 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun speechBeforeTheGestureEndsBelongsToTheStopBefore() {
+        focusAt(100, 2)
+        driver.onGesture = {
+            driver.record { JournalEvent.Speech(it, 0, "Double-tap to activate", "talkback_0") }
+            driver.focused = node(2)
+        }
+        speechAt(100, "Item 2")
+
+        val result = swipe()
+
+        assertEquals(listOf("Item 2"), result.speech)
+        assertEquals(100 + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun speechJournaledJustBeforeTheFocusEventIsKept() {
+        speechAt(100, "Item 2")
+        focusAt(100, 2)
+        speechAt(600, "Double-tap to activate", "talkback_2")
 
         val result = swipe()
 
         assertEquals(listOf("Item 2", "Double-tap to activate"), result.speech)
-        assertEquals(500 + config.quietMs, clock.now)
+        assertEquals(600L, clock.now)
     }
 
     @Test
@@ -106,7 +181,8 @@ class SettleTest {
         val result = swipe()
 
         assertFalse(result.moved)
-        assertTrue(result.timedOut)
+        assertFalse(result.timedOut)
+        assertEquals(config.quietMs, clock.now)
     }
 
     @Test
@@ -143,20 +219,11 @@ class SettleTest {
     }
 
     @Test
-    fun aLateFocusEventForThePreviousNodeIsNotAnEffect() {
-        driver.focused = node(1)
-        at(0) { JournalEvent.Focused(it, 0, node(1)) }
-
+    fun withoutAnExpectedMoveNoEffectEndsAfterTheQuietWindow() {
         val result = driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
 
-        assertTrue(result.timedOut)
-    }
-
-    @Test
-    fun theGestureAloneIsNotAnEffect() {
-        val result = swipe(expectFocusChange = false)
-
-        assertTrue(result.timedOut)
+        assertFalse(result.timedOut)
+        assertEquals(config.quietMs, clock.now)
     }
 
     @Test
@@ -178,21 +245,53 @@ class SettleTest {
         AkoeConfig(swipeMs = 10_000, stepTimeoutMs = 20_000)
     }
 
+    private fun window() = driver.record { seq -> JournalEvent.Other(seq, clock.now, "window") }
+
+    @Test
+    fun waitForQuietReturnsAtOnceWhenTheNewestEventIsOlderThanQuietMs() {
+        window()
+        clock.now = config.quietMs
+
+        driver.waitForQuiet(config, { pumps++ }, clock)
+
+        assertEquals(config.quietMs, clock.now)
+        assertEquals(0, pumps)
+    }
+
     @Test
     fun waitForQuietReturnsOnceTheJournalHasBeenQuietForQuietMs() {
+        window()
         var busy = 0
-        val busyThreeTimes = FramePump {
-            if (++busy <= 3) driver.record { seq -> JournalEvent.Other(seq, 0, "window") }
+
+        driver.waitForQuiet(config, { if (++busy <= 3) window() }, clock)
+
+        assertEquals(2 * 100L + config.quietMs, clock.now)
+    }
+
+    @Test
+    fun waitForQuietReturnsAtOnceOnAnEmptyJournal() {
+        driver.waitForQuiet(config, { pumps++ }, clock)
+
+        assertEquals(0L, clock.now)
+    }
+
+    @Test
+    fun waitForQuietWaitsAFullWindowWhenTheNewestEventIsHidden() {
+        window()
+        clock.now = config.quietMs
+        val foreign = object : DriverClient by driver {
+            override fun events(afterSeq: Long) = Events(emptyList(), maxOf(afterSeq, lastSeq()))
         }
 
-        driver.waitForQuiet(config, busyThreeTimes, clock)
+        foreign.waitForQuiet(config, { pumps++ }, clock)
 
-        assertEquals(3 * 100L + config.quietMs, clock.now)
+        assertEquals(2 * config.quietMs, clock.now)
     }
 
     @Test
     fun waitForQuietGivesUpAfterTheStepTimeoutOnABusyScreen() {
-        driver.waitForQuiet(config, { driver.record { seq -> JournalEvent.Other(seq, 0, "window") } }, clock)
+        window()
+        driver.waitForQuiet(config, { window() }, clock)
 
         assertEquals(config.stepTimeoutMs, clock.now)
     }

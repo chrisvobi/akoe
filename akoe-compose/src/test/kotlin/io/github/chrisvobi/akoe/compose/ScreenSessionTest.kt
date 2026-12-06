@@ -5,6 +5,7 @@ import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.AkoeConfig
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Bounds
+import io.github.chrisvobi.akoe.core.Clock
 import io.github.chrisvobi.akoe.core.DriverClient
 import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Navigation
@@ -37,10 +38,20 @@ class ScreenSessionTest {
     private val back = FocusedNode(1, null, "app", "android.widget.Button", null, "Back", Bounds(0, 0, 1, 1), 0)
     private val delete = FocusedNode(2, "delete", "app", "android.view.View", "Delete", null, Bounds(0, 0, 1, 1), 0)
 
+    private val clock = object : Clock {
+        var now = 0L
+
+        override fun nowMs() = now
+
+        override fun sleep(ms: Long) {
+            now += ms
+        }
+    }
+
     private val fast = AkoeConfig(quietMs = 1, stepTimeoutMs = 300)
 
     private val session = ScreenSession(
-        AkoeSession(driver, fast, {}, "app"),
+        AkoeSession(driver, fast, {}, "app", clock = clock),
         matches = { stop, matcher -> stop.node.viewId == matcher.description },
         exists = { _, _ -> false },
         describe = { "node ${it.identity}" },

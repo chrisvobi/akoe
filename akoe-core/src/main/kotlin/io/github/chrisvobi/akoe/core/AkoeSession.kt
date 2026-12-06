@@ -33,25 +33,17 @@ private const val DEFAULT_MAX_WALK_STEPS = 100
 
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
- * focus in another app is an environment error; the on-screen keyboard counts as part of the app.
+ * focus in another app is an environment error; the on-screen keyboard counts as part of the app. [onStop] sees every
+ * step's stop as soon as TalkBack has settled on it.
  */
-class AkoeSession internal constructor(
+class AkoeSession @InternalAkoeApi constructor(
     private val driver: DriverClient,
     private val config: AkoeConfig,
     private val pump: FramePump,
     private val appPackage: String,
-    private val clock: Clock,
-    private val onStop: (Stop) -> Unit,
+    private val onStop: (Stop) -> Unit = {},
+    private val clock: Clock = MonotonicClock,
 ) {
-    /** [onStop] sees every step's stop as soon as TalkBack has settled on it. */
-    @InternalAkoeApi
-    constructor(
-        driver: DriverClient,
-        config: AkoeConfig,
-        pump: FramePump,
-        appPackage: String,
-        onStop: (Stop) -> Unit = {},
-    ) : this(driver, config, pump, appPackage, MonotonicClock, onStop)
 
     private val steps = mutableListOf<TimelineStep>()
 
@@ -63,10 +55,10 @@ class AkoeSession internal constructor(
     fun currentFocus(): FocusedNode? = driver.focused()
 
     /** Swipes right: TalkBack's "next item". */
-    fun navigateNext(): Navigation = swipe(SwipeDirection.RIGHT).also { requireInApp(it.stop?.node, appPackage) }
+    fun navigateNext(): Navigation = swipe(SwipeDirection.RIGHT).navigation(appPackage)
 
     /** Swipes left: TalkBack's "previous item". */
-    fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).also { requireInApp(it.stop?.node, appPackage) }
+    fun navigatePrevious(): Navigation = swipe(SwipeDirection.LEFT).navigation(appPackage)
 
     /**
      * Swipes "previous" back to the top of the focused window, then "next" until TalkBack wraps, at most [maxSteps]
@@ -170,12 +162,11 @@ class AkoeSession internal constructor(
         )
     }
 
-    private fun swipe(direction: SwipeDirection): Navigation {
+    private fun swipe(direction: SwipeDirection): TimelineStep {
         val gesture = "swipe ${direction.name.lowercase()}"
-        val step = record(gesture, expectFocusChange = true) {
+        return record(gesture, expectFocusChange = true) {
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }
-        return Navigation(step.moved, step.stop)
     }
 
     private fun record(action: String, expectFocusChange: Boolean, gesture: () -> Unit): TimelineStep {
@@ -199,6 +190,11 @@ class AkoeSession internal constructor(
             step.stop?.let(onStop)
         }
     }
+}
+
+private fun TimelineStep.navigation(appPackage: String): Navigation {
+    requireInApp(stop?.node, appPackage)
+    return Navigation(moved, stop)
 }
 
 internal fun requireInApp(node: FocusedNode?, appPackage: String) {

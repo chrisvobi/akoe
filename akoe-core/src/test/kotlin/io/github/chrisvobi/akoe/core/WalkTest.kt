@@ -8,11 +8,18 @@ class WalkTest {
     private fun stop(identity: Int, vararg speech: String, windowId: Int = 1) =
         Stop(node(identity, windowId = windowId), speech.toList())
 
-    private fun to(identity: Int, vararg speech: String) = Navigation(moved = true, stop(identity, *speech))
+    private fun step(
+        moved: Boolean,
+        stop: Stop?,
+        timedOut: Boolean = false,
+        events: List<JournalEvent> = emptyList(),
+    ) = TimelineStep("swipe", 0, 0, moved, stop, timedOut, events)
 
-    private fun pauseAt(identity: Int) = Navigation(moved = false, stop(identity))
+    private fun to(identity: Int, vararg speech: String) = step(moved = true, stop(identity, *speech))
 
-    private fun walkOver(start: Int, vararg script: Navigation, maxSteps: Int = 100): Walk {
+    private fun pauseAt(identity: Int) = step(moved = false, stop(identity))
+
+    private fun walkOver(start: Int, vararg script: TimelineStep, maxSteps: Int = 100): Walk {
         val steps = script.iterator()
         return walk(stop(start), maxSteps) { steps.next() }
     }
@@ -53,18 +60,36 @@ class WalkTest {
 
     @Test
     fun focusOnANewNodeAfterAStepTimedOutCountsAsAMove() {
-        val walk = walkOver(1, to(2), Navigation(moved = false, stop(3)), pauseAt(3), to(1))
+        val walk = walkOver(1, to(2), step(moved = false, stop(3), timedOut = true), pauseAt(3), to(1))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3), walk.ids())
     }
 
     @Test
-    fun aNonMoveWithSpeechIsNotAnEdge() {
-        val walk = walkOver(2, to(3), Navigation(moved = false, stop(3, "End of list")), to(1), to(2))
+    fun aNonMoveThatTimedOutWithSpeechIsNotAnEdge() {
+        val walk = walkOver(2, to(3), step(moved = false, stop(3, "Loading"), timedOut = true), to(1), to(2))
 
         assertEquals(WalkEnd.WRAP, walk.end)
         assertEquals(listOf(2, 3, 1), walk.ids())
+    }
+
+    @Test
+    fun focusThatLeftAndCameBackInOneStepIsNotAnEdge() {
+        val away = JournalEvent.Focused(1, 0, node(4))
+        val back = step(moved = false, stop(3, "Three"), events = listOf(away, JournalEvent.Focused(2, 0, node(3))))
+
+        val walk = walkOver(2, to(3), back, to(1), to(2))
+
+        assertEquals(WalkEnd.WRAP, walk.end)
+        assertEquals(listOf(2, 3, 1), walk.ids())
+    }
+
+    @Test
+    fun aSilentPauseThatTimedOutOnABusyScreenIsStillAnEdge() {
+        val walk = walkOver(1, to(2), step(moved = false, stop(2), timedOut = true), to(1))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
     }
 
     @Test
@@ -109,7 +134,7 @@ class WalkTest {
 
     @Test
     fun focusInAnotherWindowEndsTheWalkWithThatStopAsTheExit() {
-        val keyboard = Navigation(moved = true, stop(9, "Q", windowId = 2))
+        val keyboard = step(moved = true, stop(9, "Q", windowId = 2))
 
         val walk = walkOver(1, to(2), pauseAt(2), keyboard)
 
@@ -120,7 +145,7 @@ class WalkTest {
 
     @Test
     fun aWalkThatEndsWithoutAWrapKeepsTheVisitedOrderAfterAnEdge() {
-        val keyboard = Navigation(moved = true, stop(9, windowId = 2))
+        val keyboard = step(moved = true, stop(9, windowId = 2))
 
         val walk = walkOver(3, to(4), pauseAt(4), to(1), keyboard)
 
@@ -130,7 +155,7 @@ class WalkTest {
 
     @Test
     fun aMoveToNoFocusIsFocusLost() {
-        val walk = walkOver(1, to(2), Navigation(moved = true, stop = null))
+        val walk = walkOver(1, to(2), step(moved = true, stop = null))
 
         assertEquals(WalkEnd.FOCUS_LOST, walk.end)
         assertEquals(listOf(1, 2), walk.ids())
@@ -138,12 +163,12 @@ class WalkTest {
 
     @Test
     fun focusClearedWithoutAFocusEventIsFocusLostNotAnEdge() {
-        val walk = walkOver(1, to(2), Navigation(moved = false, stop = null), to(1))
+        val walk = walkOver(1, to(2), step(moved = false, stop = null), to(1))
 
         assertEquals(WalkEnd.FOCUS_LOST, walk.end)
     }
 
-    private fun rewindFrom(start: Int, vararg script: Navigation, maxSteps: Int = 100): Pair<Stop?, WalkEnd?> {
+    private fun rewindFrom(start: Int, vararg script: TimelineStep, maxSteps: Int = 100): Pair<Stop?, WalkEnd?> {
         val steps = script.iterator()
         val rewound = rewind(stop(start, "Start"), maxSteps) { steps.next() }
         return rewound.top to rewound.missed
@@ -161,7 +186,7 @@ class WalkTest {
 
     @Test
     fun rewindKeepsGoingAfterALateFocus() {
-        val late = Navigation(moved = false, stop(2, "Two"))
+        val late = step(moved = false, stop(2, "Two"), timedOut = true)
 
         assertEquals(stop(1, "One") to null, rewindFrom(3, late, to(1, "One"), pauseAt(1)))
     }
@@ -182,7 +207,7 @@ class WalkTest {
         val rewound = rewind(
             stop(3, "Start"),
             100,
-            listOf(to(2, "Two"), Navigation(moved = true, behind)).iterator()::next,
+            listOf(to(2, "Two"), step(moved = true, behind)).iterator()::next,
         )
 
         assertEquals(stop(2, "Two"), rewound.top)
@@ -192,14 +217,35 @@ class WalkTest {
 
     @Test
     fun rewindTakesAPauseWithALateHintAsTheTop() {
-        val pause = Navigation(moved = false, stop(1, "Double-tap to activate"))
+        val pause = step(moved = false, stop(1, "Double-tap to activate"))
 
         assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), pause))
     }
 
     @Test
+    fun rewindKeepsGoingAfterABusyStepThatDidNotMove() {
+        val busy = step(moved = false, stop(2, "Two"), timedOut = true)
+
+        assertEquals(stop(1, "One") to null, rewindFrom(3, to(2, "Two"), busy, to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindTakesASecondBusyNonMoveAtTheSameStopAsTheTop() {
+        val busy = step(moved = false, stop(1, "Slide 2"), timedOut = true)
+
+        assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), busy, busy))
+    }
+
+    @Test
+    fun rewindTakesASilentPauseOnABusyScreenAsTheTop() {
+        val busy = step(moved = false, stop(1), timedOut = true)
+
+        assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), busy))
+    }
+
+    @Test
     fun rewindReportsLostFocus() {
-        assertEquals(null to WalkEnd.FOCUS_LOST, rewindFrom(2, Navigation(moved = true, stop = null)))
+        assertEquals(null to WalkEnd.FOCUS_LOST, rewindFrom(2, step(moved = true, stop = null)))
     }
 
     @Test

@@ -13,7 +13,7 @@ class AkoeSessionTest {
     private val config = AkoeConfig()
     private var pumps = 0
     private val observed = mutableListOf<Stop>()
-    private val session = AkoeSession(driver, config, { pumps++ }, "app", clock, observed::add)
+    private val session = AkoeSession(driver, config, { pumps++ }, "app", observed::add, clock)
 
     private fun focusOnGesture(node: FocusedNode, vararg speech: String) {
         driver.onGesture = {
@@ -91,7 +91,7 @@ class AkoeSessionTest {
         val navigation = session.navigateNext()
 
         assertEquals(Navigation(moved = false, Stop(node(1), emptyList())), navigation)
-        assertTrue(session.timeline.single().timedOut)
+        assertFalse(session.timeline.single().timedOut)
     }
 
     @Test

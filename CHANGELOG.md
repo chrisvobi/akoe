@@ -22,7 +22,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   APK from another Akoe version, TalkBack not starting, the app not authorized) separately from
   accessibility failures.
 - `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
-  step counts as finished (500 ms) and the longest a step may take (3 s).
+  step counts as finished (700 ms) and the longest a step may take (3 s). A step ends as soon as TalkBack has said
+  the node and its usage hint, and a swipe TalkBack does not react to (its pause at the end of a screen) ends after
+  the quiet time instead of the step timeout.
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule with it and declare only
   `AkoeRule` as the `@get:Rule`. While Akoe waits for TalkBack it advances the Compose test clock, so
   lists TalkBack scrolls keep animating.
