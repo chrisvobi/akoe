@@ -64,15 +64,23 @@ fun reportFailure(
     val akoe = failure is AkoeAssertionError || failure is AkoeEnvironmentError
     if (!akoe || timelines.all { it.isEmpty() }) return failure
     val errors = mutableListOf<String>()
-    val saved = targets.firstNotNullOfOrNull { (file, pull) ->
-        try {
-            file.parentFile?.mkdirs()
-            file.writeText(timelineJson(timelines, device))
-            "Full timeline: ${file.path}\n$pull"
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // Why: any error here (IO, security, JSON) must not replace the test's real failure.
-            errors += "Could not write the timeline to ${file.path}: $e"
-            null
+    // Why: any error here (IO, security, JSON) must not replace the test's real failure.
+    val json = try {
+        timelineJson(timelines, device)
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        errors += "Could not build the timeline: $e"
+        null
+    }
+    val saved = json?.let { text ->
+        targets.firstNotNullOfOrNull { (file, pull) ->
+            try {
+                file.parentFile?.mkdirs()
+                file.writeText(text)
+                "Full timeline: ${file.path}\n$pull"
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                errors += "Could not write the timeline to ${file.path}: $e"
+                null
+            }
         }
     }
     val message = (listOf("${failure.message}", "$device.") + errors + listOfNotNull(saved)).joinToString("\n")
