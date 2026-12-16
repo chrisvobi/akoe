@@ -139,6 +139,25 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun aLocalizedTalkBackLabelIsNotTakenForAnUnboundTalkBack() {
+        responses["dumpsys accessibility"] = "     Bound services:{Service[label=Talkback-Assistent]}\n"
+        talkBackStarts = false
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
+
+        assertTrue(error.message, "Check that TalkBack starts on this device." in error.message!!)
+    }
+
+    @Test
+    fun aDumpWithoutAServicesLineSaysToCheckTalkBack() {
+        talkBackStarts = false
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
+
+        assertTrue(error.message, "Check that TalkBack starts on this device." in error.message!!)
+    }
+
+    @Test
     fun aDriverThatNeverConnectsIsAnEnvironmentError() {
         driverConnected = false
 

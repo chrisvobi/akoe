@@ -96,19 +96,18 @@ internal class DeviceSetup(
     }
 
     private fun touchExplorationFailure(): String {
-        val fix = if (talkBackBound()) {
-            "Check that TalkBack starts on this device."
-        } else {
+        val fix = if (nothingBound()) {
             "Android did not start TalkBack although it is enabled. TalkBack can crash when it is turned off, " +
                 "and Android then does not start it again until the device restarts: restart the device."
+        } else {
+            "Check that TalkBack starts on this device."
         }
         return "TalkBack did not turn on touch exploration. $fix"
     }
 
-    // Why: the line is "Bound services:{...}" on new API levels and "services:{...}" on API 26.
-    private fun talkBackBound(): Boolean = shell("dumpsys accessibility").lines()
-        .firstOrNull { it.trim().removePrefix("Bound ").startsWith("services:{") }
-        ?.contains("label=TalkBack") ?: true
+    // Why: the line is "Bound services:{...}" on new API levels and "services:{...}" on API 26; labels are localized.
+    private fun nothingBound(): Boolean = shell("dumpsys accessibility").lines()
+        .any { it.trim().removePrefix("Bound ") == "services:{}" }
 
     private fun requireInstalled(packageName: String, name: String, fix: String) {
         if (shell("pm list packages $packageName").lines().none { it.trim() == "package:$packageName" }) {
