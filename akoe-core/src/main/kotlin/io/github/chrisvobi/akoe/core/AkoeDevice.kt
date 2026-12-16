@@ -1,10 +1,13 @@
 package io.github.chrisvobi.akoe.core
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 
 private const val STARTUP_TIMEOUT_MS = 30_000L
@@ -19,7 +22,11 @@ object AkoeDevice {
 
     // Why: the first UiAutomation in a process fixes its flags, and the default ones turn TalkBack off.
     private val uiAutomation: UiAutomation by lazy {
-        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).apply {
+            serviceInfo = serviceInfo.apply {
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            }
+        }
     }
 
     private val setup by lazy {
@@ -65,10 +72,37 @@ object AkoeDevice {
         }
     }
 
-    /** Enables TalkBack and the driver, authorizes the app under test, and waits until both are ready. */
+    /**
+     * Enables TalkBack and the driver, authorizes the app under test, and waits until both are ready. Throws
+     * [AkoeEnvironmentError] if the screen is off.
+     */
     fun enable() {
+        if (!instrumentation.targetContext.getSystemService(PowerManager::class.java).isInteractive) {
+            throw AkoeEnvironmentError(
+                "The device screen is off, so TalkBack does not turn on touch exploration. Keep the screen on while " +
+                    "tests run: `adb shell svc power stayon true`; on an emulator also `adb emu power ac on`.",
+            )
+        }
         failure?.let { throw it }
     }
+
+    /**
+     * Closes the on-screen keyboard if it is open, then waits until it is gone and TalkBack is quiet. Akoe's test rule
+     * calls it at the end of each test: TalkBack would announce the hidden keyboard during the next test.
+     */
+    fun closeKeyboard(config: AkoeConfig, pump: FramePump) {
+        if (!keyboardOpen()) return
+        shell("input keyevent KEYCODE_BACK")
+        waitUntil(config.stepTimeoutMs, MonotonicClock) { !keyboardOpen() }
+        driver.waitForQuiet(config, pump)
+    }
+
+    /** Waits until a window of [appPackage] has input focus; throws [AkoeEnvironmentError] after [timeoutMs]. */
+    fun awaitAppInFront(appPackage: String, timeoutMs: Long) = awaitAppInFront(appPackage, timeoutMs, MonotonicClock) {
+        uiAutomation.windows.firstOrNull { it.isFocused }?.root?.packageName?.toString()
+    }
+
+    private fun keyboardOpen() = uiAutomation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
 
     /** Restores the settings [enable] changed. Does nothing if [enable] never ran. */
     @Synchronized
