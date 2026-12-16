@@ -22,13 +22,14 @@ class DeviceSetupTest {
     )
     private val reads = listOf("pm list", "settings get", "dumpsys")
     private var touchExploration = false
+    private var talkBackStarts = true
     private var driverConnected = true
     private var checkDriver: () -> Unit = {}
 
     private val setup = DeviceSetup(
         shell = { command ->
             commands += command
-            if (command.startsWith("settings put secure accessibility_enabled 1")) touchExploration = true
+            if (command.startsWith("settings put secure accessibility_enabled 1")) touchExploration = talkBackStarts
             if (command == "settings delete secure enabled_accessibility_services") touchExploration = false
             responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty()
         },
@@ -116,7 +117,7 @@ class DeviceSetupTest {
     @Test
     fun touchExplorationThatNeverTurnsOnWithTalkBackBoundSaysToCheckTalkBack() {
         responses["dumpsys accessibility"] = "     Bound services:{Service[label=TalkBack, feedbackType[]]}\n"
-        val setup = setupWithoutTouchExploration()
+        talkBackStarts = false
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
 
@@ -130,23 +131,12 @@ class DeviceSetupTest {
     @Test
     fun talkBackEnabledButNotBoundSaysToRestartTheDevice() {
         responses["dumpsys accessibility"] = "     services:{}\n     Enabled services:{{$TALKBACK/x}}\n"
-        val setup = setupWithoutTouchExploration()
+        talkBackStarts = false
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
 
         assertTrue(error.message, "restart the device. (waited 0 ms;" in error.message!!)
     }
-
-    private fun setupWithoutTouchExploration() = DeviceSetup(
-        shell = { command -> responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty() },
-        appPackage = "com.example.app",
-        touchExploration = { false },
-        checkDriver = {},
-        driverConnected = { true },
-        timeoutMs = 0,
-        apiLevel = 36,
-        clock = FakeClock(),
-    )
 
     @Test
     fun aDriverThatNeverConnectsIsAnEnvironmentError() {

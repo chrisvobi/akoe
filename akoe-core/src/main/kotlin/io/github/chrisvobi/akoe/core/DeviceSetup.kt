@@ -54,7 +54,7 @@ internal class DeviceSetup(
         }
         shell("settings put secure $SERVICES $TALKBACK_SERVICE:$DRIVER_SERVICE")
         shell("settings put secure accessibility_enabled 1")
-        awaitTouchExploration()
+        await(::touchExplorationFailure, touchExploration)
         // Why: the driver clears its allowlist when its service unbinds, so authorize after enabling it.
         val authorize = driverBroadcast("AUTHORIZE")
         if (!authorize.contains("result=-1")) {
@@ -64,7 +64,7 @@ internal class DeviceSetup(
         }
         // Why: a driver from another version may never look connected, so check it before waiting.
         checkDriver()
-        await("The Akoe driver's accessibility service did not connect.") { driverConnected() }
+        await({ "The Akoe driver's accessibility service did not connect." }, driverConnected)
     }
 
     fun restore(saved: Snapshot) {
@@ -95,15 +95,14 @@ internal class DeviceSetup(
         return waitUntil(timeoutMs, clock) { !touchExploration() }
     }
 
-    private fun awaitTouchExploration() {
-        if (waitUntil(timeoutMs, clock, touchExploration)) return
+    private fun touchExplorationFailure(): String {
         val fix = if (talkBackBound()) {
             "Check that TalkBack starts on this device."
         } else {
             "Android did not start TalkBack although it is enabled. TalkBack can crash when it is turned off, " +
                 "and Android then does not start it again until the device restarts: restart the device."
         }
-        throw AkoeEnvironmentError("TalkBack did not turn on touch exploration. $fix (waited $timeoutMs ms; $device)")
+        return "TalkBack did not turn on touch exploration. $fix"
     }
 
     // Why: the line is "Bound services:{...}" on new API levels and "services:{...}" on API 26.
@@ -117,9 +116,9 @@ internal class DeviceSetup(
         }
     }
 
-    private fun await(failure: String, condition: () -> Boolean) {
+    private fun await(failure: () -> String, condition: () -> Boolean) {
         if (!waitUntil(timeoutMs, clock, condition)) {
-            throw AkoeEnvironmentError("$failure (waited $timeoutMs ms; $device)")
+            throw AkoeEnvironmentError("${failure()} (waited $timeoutMs ms; $device)")
         }
     }
 
