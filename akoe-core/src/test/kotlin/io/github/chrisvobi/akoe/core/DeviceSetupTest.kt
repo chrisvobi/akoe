@@ -114,6 +114,41 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun touchExplorationThatNeverTurnsOnWithTalkBackBoundSaysToCheckTalkBack() {
+        responses["dumpsys accessibility"] = "     Bound services:{Service[label=TalkBack, feedbackType[]]}\n"
+        val setup = setupWithoutTouchExploration()
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
+
+        assertEquals(
+            "TalkBack did not turn on touch exploration. Check that TalkBack starts on this device. " +
+                "(waited 0 ms; TalkBack 16.0.0 on API 36)",
+            error.message,
+        )
+    }
+
+    @Test
+    fun talkBackEnabledButNotBoundSaysToRestartTheDevice() {
+        responses["dumpsys accessibility"] = "     services:{}\n     Enabled services:{{$TALKBACK/x}}\n"
+        val setup = setupWithoutTouchExploration()
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
+
+        assertTrue(error.message, "restart the device. (waited 0 ms;" in error.message!!)
+    }
+
+    private fun setupWithoutTouchExploration() = DeviceSetup(
+        shell = { command -> responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty() },
+        appPackage = "com.example.app",
+        touchExploration = { false },
+        checkDriver = {},
+        driverConnected = { true },
+        timeoutMs = 0,
+        apiLevel = 36,
+        clock = FakeClock(),
+    )
+
+    @Test
     fun aDriverThatNeverConnectsIsAnEnvironmentError() {
         driverConnected = false
 

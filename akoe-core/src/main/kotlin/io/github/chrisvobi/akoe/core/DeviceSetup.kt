@@ -54,9 +54,7 @@ internal class DeviceSetup(
         }
         shell("settings put secure $SERVICES $TALKBACK_SERVICE:$DRIVER_SERVICE")
         shell("settings put secure accessibility_enabled 1")
-        await("TalkBack did not turn on touch exploration. Check that TalkBack starts on this device.") {
-            touchExploration()
-        }
+        awaitTouchExploration()
         // Why: the driver clears its allowlist when its service unbinds, so authorize after enabling it.
         val authorize = driverBroadcast("AUTHORIZE")
         if (!authorize.contains("result=-1")) {
@@ -96,6 +94,22 @@ internal class DeviceSetup(
         shell("settings delete secure $SERVICES")
         return waitUntil(timeoutMs, clock) { !touchExploration() }
     }
+
+    private fun awaitTouchExploration() {
+        if (waitUntil(timeoutMs, clock, touchExploration)) return
+        val fix = if (talkBackBound()) {
+            "Check that TalkBack starts on this device."
+        } else {
+            "Android did not start TalkBack although it is enabled. TalkBack can crash when it is turned off, " +
+                "and Android then does not start it again until the device restarts: restart the device."
+        }
+        throw AkoeEnvironmentError("TalkBack did not turn on touch exploration. $fix (waited $timeoutMs ms; $device)")
+    }
+
+    // Why: the line is "Bound services:{...}" on new API levels and "services:{...}" on API 26.
+    private fun talkBackBound(): Boolean = shell("dumpsys accessibility").lines()
+        .firstOrNull { it.trim().removePrefix("Bound ").startsWith("services:{") }
+        ?.contains("label=TalkBack") ?: true
 
     private fun requireInstalled(packageName: String, name: String, fix: String) {
         if (shell("pm list packages $packageName").lines().none { it.trim() == "package:$packageName" }) {
