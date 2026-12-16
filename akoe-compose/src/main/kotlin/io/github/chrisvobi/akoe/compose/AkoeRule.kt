@@ -23,7 +23,7 @@ import java.io.File
  * even with `autoAdvance` off. When a test fails with an Akoe error, every TalkBack step of the test is saved as JSON
  * and the message says where: Gradle's `connectedAndroidTest` copies it to the module's
  * `build/outputs/connected_android_test_additional_output/`; otherwise, or if that folder cannot be written, it stays
- * in the app's files dir.
+ * in the app's files dir. At the end of each test it closes the on-screen keyboard if the test left it open.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -33,7 +33,7 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private val sessions = mutableListOf<AkoeSession>()
 
     override fun apply(base: Statement, description: Description): Statement {
-        val inner = compose.apply(base, description)
+        val inner = compose.apply(closingKeyboard(base), description)
         return object : Statement() {
             override fun evaluate() {
                 AkoeDevice.enable()
@@ -44,6 +44,21 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
                 } catch (e: AkoeEnvironmentError) {
                     throw report(e, description)
                 }
+            }
+        }
+    }
+
+    // Why: runs inside the Compose rule, while the activity that opened the keyboard is still there.
+    private fun closingKeyboard(base: Statement) = object : Statement() {
+        override fun evaluate() {
+            val close = { AkoeDevice.closeKeyboard(config, ComposeFramePump(compose.mainClock)) }
+            var passed = false
+            try {
+                base.evaluate()
+                passed = true
+            } finally {
+                // Why: after a failure, an error closing the keyboard must not replace the test's own.
+                if (passed) close() else runCatching(close)
             }
         }
     }
@@ -66,7 +81,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     }
 
     /**
-     * Runs [block] against TalkBack, after the screen has gone quiet, and returns its result. As a test's expression
+     * Runs [block] against TalkBack, after the screen has gone quiet, and returns its result. A test's first session
+     * throws `AkoeEnvironmentError` if another app or a system dialog stays in front of the app. As a test's expression
      * body (`fun test() = akoe.session { }`), the block must end in `Unit`: JUnit rejects a test that returns a value.
      */
     fun <T> session(block: ScreenSession.() -> T): T = newSession().block()
@@ -75,7 +91,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
      * Swipes TalkBack's "previous" back to the top of the focused window, then "next" through it until TalkBack
      * wraps, at most [maxSteps] (100 by default) swipes each way plus a few to find and hear the first stop; check
      * [ScreenWalk.end] for why it stopped. Focus that moves into system UI or another app, or that starts in the
-     * on-screen keyboard, is an `AkoeEnvironmentError`.
+     * on-screen keyboard, is an `AkoeEnvironmentError`, and so is another app or a system dialog in front of the app
+     * when this is the test's first session.
      */
     fun walkScreen(maxSteps: Int = 100): ScreenWalk = newSession().walkWindow(maxSteps)
 
@@ -90,6 +107,7 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private fun newSession(): ScreenSession {
         val driver = AkoeDevice.driver
         val pump = ComposeFramePump(compose.mainClock)
+        if (sessions.isEmpty()) AkoeDevice.awaitAppInFront(appPackage, config.stepTimeoutMs)
         driver.waitForQuiet(config, pump)
         val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture).also(sessions::add)
         return ScreenSession(session, stopNodes::matches, stopNodes::exists, stopNodes::describe, stopNodes::skipCause)

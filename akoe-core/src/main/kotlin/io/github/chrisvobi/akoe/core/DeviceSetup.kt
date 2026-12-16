@@ -54,9 +54,7 @@ internal class DeviceSetup(
         }
         shell("settings put secure $SERVICES $TALKBACK_SERVICE:$DRIVER_SERVICE")
         shell("settings put secure accessibility_enabled 1")
-        await("TalkBack did not turn on touch exploration. Check that TalkBack starts on this device.") {
-            touchExploration()
-        }
+        await(::touchExplorationFailure, touchExploration)
         // Why: the driver clears its allowlist when its service unbinds, so authorize after enabling it.
         val authorize = driverBroadcast("AUTHORIZE")
         if (!authorize.contains("result=-1")) {
@@ -66,7 +64,7 @@ internal class DeviceSetup(
         }
         // Why: a driver from another version may never look connected, so check it before waiting.
         checkDriver()
-        await("The Akoe driver's accessibility service did not connect.") { driverConnected() }
+        await({ "The Akoe driver's accessibility service did not connect." }, driverConnected)
     }
 
     fun restore(saved: Snapshot) {
@@ -97,15 +95,29 @@ internal class DeviceSetup(
         return waitUntil(timeoutMs, clock) { !touchExploration() }
     }
 
+    private fun touchExplorationFailure(): String {
+        val fix = if (nothingBound()) {
+            "Android did not start TalkBack although it is enabled. TalkBack can crash when it is turned off, " +
+                "and Android then does not start it again until the device restarts: restart the device."
+        } else {
+            "Check that TalkBack starts on this device."
+        }
+        return "TalkBack did not turn on touch exploration. $fix"
+    }
+
+    // Why: the line is "Bound services:{...}" on new API levels and "services:{...}" on API 26; labels are localized.
+    private fun nothingBound(): Boolean = shell("dumpsys accessibility").lines()
+        .any { it.trim().removePrefix("Bound ") == "services:{}" }
+
     private fun requireInstalled(packageName: String, name: String, fix: String) {
         if (shell("pm list packages $packageName").lines().none { it.trim() == "package:$packageName" }) {
             throw AkoeEnvironmentError("$name ($packageName) is not installed on this device. $fix")
         }
     }
 
-    private fun await(failure: String, condition: () -> Boolean) {
+    private fun await(failure: () -> String, condition: () -> Boolean) {
         if (!waitUntil(timeoutMs, clock, condition)) {
-            throw AkoeEnvironmentError("$failure (waited $timeoutMs ms; $device)")
+            throw AkoeEnvironmentError("${failure()} (waited $timeoutMs ms; $device)")
         }
     }
 

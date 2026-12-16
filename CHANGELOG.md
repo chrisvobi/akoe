@@ -20,14 +20,16 @@ minor releases may contain breaking changes; they are always listed under **Chan
   `listener=io.github.chrisvobi.akoe.core.AkoeRunListener`.
 - `AkoeEnvironmentError` reports device setup problems (TalkBack or the driver missing, a driver
   APK from another Akoe version, TalkBack not starting, the app not authorized, the driver crashing or restarting
-  during the run) separately from accessibility failures.
+  during the run, the screen off, another app or a system dialog in front of the app) separately from accessibility
+  failures. When Android does not start TalkBack again after it crashed, the error says to restart the device.
 - `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
   step counts as finished (700 ms) and the longest a step may take (3 s). A step ends as soon as TalkBack has said
   the node and its usage hint, and a swipe TalkBack does not react to (its pause at the end of a screen) ends after
   the quiet time instead of the step timeout.
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule with it and declare only
   `AkoeRule` as the `@get:Rule`. While Akoe waits for TalkBack it advances the Compose test clock, so
-  lists TalkBack scrolls keep animating.
+  lists TalkBack scrolls keep animating. At the end of each test it closes the on-screen keyboard if the test left it
+  open, so TalkBack does not announce it in the next test, or fails with `AkoeEnvironmentError` if it stays open.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
   why the walk ended (`WalkEnd`). Focus that moves into system UI or another app, or that starts in the on-screen
