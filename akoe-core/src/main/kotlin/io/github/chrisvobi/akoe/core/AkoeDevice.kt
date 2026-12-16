@@ -92,7 +92,8 @@ object AkoeDevice {
      */
     fun closeKeyboard(config: AkoeConfig, pump: FramePump) {
         if (!keyboardOpen()) return
-        shell("input keyevent KEYCODE_BACK")
+        // Why: the window stays listed while it animates out; a Back sent then would reach the app.
+        if ("mInputShown=true" in shell("dumpsys input_method")) shell("input keyevent KEYCODE_BACK")
         waitUntil(config.stepTimeoutMs, MonotonicClock) { !keyboardOpen() }
         driver.waitForQuiet(config, pump)
     }
