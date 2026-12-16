@@ -88,13 +88,19 @@ object AkoeDevice {
 
     /**
      * Closes the on-screen keyboard if it is open, then waits until it is gone and TalkBack is quiet. Akoe's test rule
-     * calls it at the end of each test: TalkBack would announce the hidden keyboard during the next test.
+     * calls it at the end of each test: TalkBack would announce the hidden keyboard during the next test. Throws
+     * [AkoeEnvironmentError] if it stays open.
      */
     fun closeKeyboard(config: AkoeConfig, pump: FramePump) {
         if (!keyboardOpen()) return
         // Why: the window stays listed while it animates out; a Back sent then would reach the app.
         if ("mInputShown=true" in shell("dumpsys input_method")) shell("input keyevent KEYCODE_BACK")
-        waitUntil(config.stepTimeoutMs, MonotonicClock) { !keyboardOpen() }
+        if (!waitUntil(config.stepTimeoutMs, MonotonicClock) { !keyboardOpen() }) {
+            throw AkoeEnvironmentError(
+                "The on-screen keyboard did not close after the test, so TalkBack would announce it during the next " +
+                    "test. Close it at the end of the test. (waited ${config.stepTimeoutMs} ms)",
+            )
+        }
         driver.waitForQuiet(config, pump)
     }
 
