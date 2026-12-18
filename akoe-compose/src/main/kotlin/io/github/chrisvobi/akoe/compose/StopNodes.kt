@@ -24,7 +24,7 @@ internal interface StopLookup {
 }
 
 internal class StopNodes(
-    private val fetch: (useUnmergedTree: Boolean) -> List<SemanticsNode>,
+    private val fetch: (useUnmergedTree: Boolean) -> Tree,
     private val appPackage: String,
     // Why: keyed by instance, so two walks of an unchanged screen, whose stops are equal, keep their own trees.
     private val captured: IdentityHashMap<Stop, Tree> = IdentityHashMap(),
@@ -34,7 +34,7 @@ internal class StopNodes(
     // Why: a row scrolled off-screen is disposed, so its nodes must be kept while TalkBack is on it.
     fun capture(stop: Stop) {
         stop.node.composeIdInApp() ?: return
-        captured[stop] = notIdleIsEnvironment("recorded the TalkBack stop") { Tree(fetch(true)) }
+        captured[stop] = notIdleIsEnvironment("recorded the TalkBack stop") { fetch(true) }
     }
 
     // Why: a walk's assertions never move TalkBack, so it reads the screen once instead of per stop and matcher.
@@ -60,7 +60,7 @@ internal class StopNodes(
         val config = node.composeIdInApp()?.let { id ->
             // Why: this builds a failure message, so a screen that never goes idle must not replace the failure.
             try {
-                (walkScreen?.merged?.nodes ?: fetch(false)).firstOrNull { it.id == id }?.config
+                (walkScreen?.merged ?: fetch(false))[id]?.config
             } catch (_: ComposeNotIdleException) {
                 null
             }
@@ -95,7 +95,7 @@ internal class StopNodes(
         }
     }
 
-    private fun read() = Screen(Tree(fetch(false)), Tree(fetch(true)))
+    private fun read() = Screen(fetch(false), fetch(true))
 
     // Why: compose ids are unique per process only, so another app's node can share an id with one of ours.
     private fun FocusedNode.composeIdInApp(): Int? = composeId?.takeIf { packageName == appPackage }

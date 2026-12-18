@@ -27,7 +27,7 @@ class StopNodesTest {
 
     private var screen = emptyList<SemanticsNode>()
     private var fetches = 0
-    private val stopNodes = StopNodes({ screen.also { fetches++ } }, "app")
+    private val stopNodes = StopNodes({ Tree(screen).also { fetches++ } }, "app")
 
     // Why: SemanticsNode and LayoutNode have internal constructors; a JVM test has no composition to fetch them from.
     private fun semanticsNode(id: Int, text: String): SemanticsNode {

@@ -30,8 +30,10 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private val appPackage = context.packageName
     private val outputDir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
     private val fetch = { unmerged: Boolean ->
-        compose.onAllNodes(SemanticsMatcher("any node") { true }, unmerged)
+        val nodes = compose.onAllNodes(SemanticsMatcher("any node") { true }, unmerged)
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
+        // Why: Tree reads every node's children from the LayoutNodes, which only the UI thread may touch.
+        compose.runOnUiThread { Tree(nodes) }
     }
     private var stopNodes = StopNodes(fetch, appPackage)
     private val sessions = mutableListOf<AkoeSession>()
