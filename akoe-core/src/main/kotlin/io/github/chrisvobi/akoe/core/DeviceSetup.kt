@@ -100,7 +100,7 @@ internal class DeviceSetup(
 
     fun restore(saved: Snapshot) {
         stopTalkBack()
-        // Why: revoked first, so a kill before the settings are back still leaves leftovers and keeps the file in use.
+        // Why: revoked first, so a kill before the speech engine is back still leaves leftovers that keep the file.
         if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
         saved.settings.forEach { (key, value) ->
             val unset = value == "null" || value.isEmpty()
