@@ -15,6 +15,7 @@ import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import java.io.File
+import java.lang.ref.WeakReference
 
 /**
  * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
@@ -117,8 +118,10 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         val pump = ComposeFramePump(compose.mainClock)
         if (sessions.isEmpty()) AkoeDevice.awaitAppInFront(appPackage, config.stepTimeoutMs)
         driver.waitForQuiet(config, pump)
-        stopNodes = StopNodes(fetch, appPackage)
-        val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture).also(sessions::add)
-        return ScreenSession(session, stopNodes)
+        val nodes = StopNodes(fetch, appPackage).also { stopNodes = it }
+        // Why: sessions outlive their test code for the failure report, which must not keep their captures alive.
+        val ref = WeakReference(nodes)
+        val session = AkoeSession(driver, config, pump, appPackage) { ref.get()?.capture(it) }.also(sessions::add)
+        return ScreenSession(session, nodes)
     }
 }
