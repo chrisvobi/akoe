@@ -7,6 +7,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
@@ -41,24 +42,29 @@ internal class AkoePlugin : Plugin<Project> {
             }
             testBuildType = dsl.testBuildType
         }
-        val queries = project.tasks.register("akoeDriverQueries", DriverQueriesManifest::class.java) {
-            it.manifest.set(project.layout.buildDirectory.file("generated/akoe/AndroidManifest.xml"))
-        }
+        val queries = manifest(
+            project,
+            "akoeDriverQueries",
+            "generated/akoe",
+            project.provider { """<queries><package android:name="$DRIVER_PACKAGE" /></queries>""" },
+        )
         android.onVariants { variant ->
             if (variant.buildType == testBuildType) {
-                variant.sources.manifests.addGeneratedManifestFile(queries, DriverQueriesManifest::manifest)
+                variant.sources.manifests.addGeneratedManifestFile(queries, GeneratedManifest::manifest)
             }
             variant.androidTest?.let { test ->
-                val listener = project.tasks.register(
-                    "akoe${test.name.replaceFirstChar(Char::uppercase)}RunListener",
-                    RunListenerManifest::class.java,
-                ) {
-                    it.runner.set(test.instrumentationRunner)
-                    it.manifest.set(
-                        project.layout.buildDirectory.file("generated/akoe/${test.name}/AndroidManifest.xml"),
-                    )
-                }
-                test.sources.manifests.addGeneratedManifestFile(listener, RunListenerManifest::manifest)
+                val task = "akoe${test.name.replaceFirstChar(Char::uppercase)}RunListener"
+                // Why: AndroidJUnitRunner adds manifest listeners to the `listener` argument's, which can be replaced.
+                val listener = manifest(
+                    project,
+                    task,
+                    "generated/akoe/${test.name}",
+                    test.instrumentationRunner.map { runner ->
+                        """<instrumentation android:name="$runner">""" +
+                            """<meta-data android:name="listener" android:value="$LISTENER" /></instrumentation>"""
+                    },
+                )
+                test.sources.manifests.addGeneratedManifestFile(listener, GeneratedManifest::manifest)
             }
         }
         project.dependencies.add("androidTestImplementation", "$GROUP:akoe-compose:$AKOE_VERSION")
@@ -66,40 +72,21 @@ internal class AkoePlugin : Plugin<Project> {
     }
 }
 
-internal abstract class DriverQueriesManifest : DefaultTask() {
-    @get:OutputFile
-    abstract val manifest: RegularFileProperty
+private fun manifest(project: Project, name: String, dir: String, body: Provider<String>) =
+    project.tasks.register(name, GeneratedManifest::class.java) {
+        it.body.set(body)
+        it.manifest.set(project.layout.buildDirectory.file("$dir/AndroidManifest.xml"))
+    }
 
-    @TaskAction
-    fun write() = manifest.get().asFile.writeText(
-        """
-        <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <queries>
-                <package android:name="$DRIVER_PACKAGE" />
-            </queries>
-        </manifest>
-
-        """.trimIndent(),
-    )
-}
-
-// Why: AndroidJUnitRunner adds the manifest's listeners to the `listener` argument's, which flavors and -P replace.
-internal abstract class RunListenerManifest : DefaultTask() {
+internal abstract class GeneratedManifest : DefaultTask() {
     @get:Input
-    abstract val runner: Property<String>
+    abstract val body: Property<String>
 
     @get:OutputFile
     abstract val manifest: RegularFileProperty
 
     @TaskAction
     fun write() = manifest.get().asFile.writeText(
-        """
-        <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <instrumentation android:name="${runner.get()}">
-                <meta-data android:name="listener" android:value="$LISTENER" />
-            </instrumentation>
-        </manifest>
-
-        """.trimIndent(),
+        """<manifest xmlns:android="http://schemas.android.com/apk/res/android">${body.get()}</manifest>""" + "\n",
     )
 }
