@@ -20,7 +20,9 @@ class DeviceSetupTest {
             "    versionName=16.0.0\n    android.permission.POST_NOTIFICATIONS: granted=false",
         "am broadcast -a $DRIVER.AUTHORIZE" to "Broadcast completed: result=-1, data=\"ok\"",
     )
-    private val reads = listOf("pm list", "settings get", "dumpsys")
+    private val reads = listOf("pm list", "settings get", "dumpsys", "cat ")
+    private val savedPath = "/data/local/tmp/akoe-snapshot"
+    private var savedFile: String? = null
     private var touchExploration = false
     private var talkBackStarts = true
     private var driverConnected = true
@@ -31,6 +33,14 @@ class DeviceSetupTest {
             commands += command
             if (command.startsWith("settings put secure accessibility_enabled 1")) touchExploration = talkBackStarts
             if (command == "settings delete secure enabled_accessibility_services") touchExploration = false
+            when {
+                command.startsWith("sh -c echo\${IFS}") && command.endsWith(">$savedPath") ->
+                    savedFile = command.removePrefix("sh -c echo\${IFS}").removeSuffix(">$savedPath") + "\n"
+
+                command == "rm -f $savedPath" -> savedFile = null
+
+                command == "cat $savedPath" -> return@DeviceSetup savedFile ?: "cat: $savedPath: No such file"
+            }
             responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty()
         },
         appPackage = "com.example.app",
@@ -183,8 +193,48 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun snapshotSavesItselfOnTheDevice() {
+        val snapshot = setup.snapshot()
+
+        assertEquals(snapshot, Snapshot.decode(savedFile!!))
+    }
+
+    @Test
+    fun aKilledRunRestoresTheSavedSnapshotNotTheLeftovers() {
+        responses["dumpsys package $TALKBACK"] = "android.permission.POST_NOTIFICATIONS: granted=false"
+        val original = setup.snapshot()
+        responses["settings get secure enabled_accessibility_services"] = "$bothServices\n"
+        responses["settings get secure tts_default_synth"] = "$DRIVER\n"
+        responses["settings get secure accessibility_enabled"] = "1\n"
+        responses["dumpsys package $TALKBACK"] = "android.permission.POST_NOTIFICATIONS: granted=true"
+
+        assertEquals(original, setup.snapshot())
+    }
+
+    @Test
+    fun aSavedSnapshotIsStaleWhenTheDeviceHasNoLeftovers() {
+        savedFile = Snapshot(mapOf("tts_default_synth" to "old.engine"), notificationsGranted = true).encode()
+
+        val snapshot = setup.snapshot()
+
+        assertEquals("com.google.android.tts", snapshot.settings["tts_default_synth"])
+        assertEquals(snapshot, Snapshot.decode(savedFile!!))
+    }
+
+    @Test
+    fun anUnreadableSavedSnapshotFallsBackToDroppingTheLeftovers() {
+        responses["settings get secure tts_default_synth"] = "$DRIVER\n"
+        savedFile = "not a snapshot"
+
+        assertEquals("null", setup.snapshot().settings["tts_default_synth"])
+    }
+
+    @Test
     fun restorePutsBackSavedValuesDeletesUnsetOnesAndRevokesTheGrant() {
-        setup.restore(setup.snapshot())
+        val snapshot = setup.snapshot()
+        commands.clear()
+
+        setup.restore(snapshot)
 
         assertEquals(
             listOf(
@@ -194,9 +244,11 @@ class DeviceSetupTest {
                 "settings put secure accessibility_enabled 0",
                 "am broadcast -a $DRIVER.REVOKE -p $DRIVER --include-stopped-packages --es package com.example.app",
                 "pm revoke $TALKBACK android.permission.POST_NOTIFICATIONS",
+                "rm -f $savedPath",
             ),
             changes(),
         )
+        assertEquals(null, savedFile)
     }
 
     @Test
