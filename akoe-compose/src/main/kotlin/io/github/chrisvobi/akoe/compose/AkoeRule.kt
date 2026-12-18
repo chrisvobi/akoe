@@ -33,7 +33,7 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private val fetch = { unmerged: Boolean ->
         val nodes = compose.onAllNodes(SemanticsMatcher("any node") { true }, unmerged)
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
-        // Why: Tree reads every node's children from the LayoutNodes, which only the UI thread may touch.
+        // Why: LayoutNodes are UI-thread only and fetch can't run there; a frame in between is unlikely once idle.
         compose.runOnUiThread { Tree(nodes) }
     }
     private var stopNodes = StopNodes(fetch, appPackage)
@@ -99,7 +99,7 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
      * wraps, at most [maxSteps] (100 by default) swipes each way plus a few to find and hear the first stop; check
      * [ScreenWalk.end] for why it stopped. Focus that moves into system UI or another app, or that starts in the
      * on-screen keyboard, is an `AkoeEnvironmentError`, and so is another app or a system dialog in front of the app
-     * when this is the test's first session.
+     * when this is the test's first session, or Compose not going idle when the walk ends and it reads the screen.
      */
     fun walkScreen(maxSteps: Int = 100): ScreenWalk = newSession().walkWindow(maxSteps)
 

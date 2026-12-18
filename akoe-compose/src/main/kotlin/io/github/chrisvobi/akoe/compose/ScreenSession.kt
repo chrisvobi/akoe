@@ -44,7 +44,8 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
 
     /**
      * Waits for TalkBack's focus to settle, then walks the window that has it, e.g. a dialog, like
-     * `AkoeRule.walkScreen`: "previous" back to its top, then "next" until TalkBack wraps.
+     * `AkoeRule.walkScreen`: "previous" back to its top, then "next" until TalkBack wraps. It reads the screen when the
+     * walk ends, so Compose not going idle then is an `AkoeEnvironmentError`.
      */
     fun walkWindow(maxSteps: Int = 100): ScreenWalk {
         // Why: right after activate() opens a dialog, focus can still be on the screen behind it.
