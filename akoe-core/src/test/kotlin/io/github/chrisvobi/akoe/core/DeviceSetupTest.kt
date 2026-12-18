@@ -237,11 +237,11 @@ class DeviceSetupTest {
         assertEquals(
             listOf(
                 "settings delete secure enabled_accessibility_services",
+                "pm revoke $TALKBACK android.permission.POST_NOTIFICATIONS",
                 "settings put secure tts_default_synth com.google.android.tts",
                 "settings delete secure enabled_accessibility_services",
                 "settings put secure accessibility_enabled 0",
                 "am broadcast -a $DRIVER.REVOKE -p $DRIVER --include-stopped-packages --es package com.example.app",
-                "pm revoke $TALKBACK android.permission.POST_NOTIFICATIONS",
                 "rm -f $SAVED",
             ),
             changes(),

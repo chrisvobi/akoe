@@ -97,12 +97,13 @@ internal class DeviceSetup(
 
     fun restore(saved: Snapshot) {
         stopTalkBack()
+        // Why: revoked first, so a kill before the settings are back still leaves leftovers and keeps the file in use.
+        if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
         saved.settings.forEach { (key, value) ->
             val unset = value == "null" || value.isEmpty()
             shell(if (unset) "settings delete secure $key" else "settings put secure $key $value")
         }
         driverBroadcast("REVOKE")
-        if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
         shell("rm -f $SAVED")
     }
 
