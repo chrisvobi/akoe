@@ -13,8 +13,11 @@ class AkoePluginTest {
     @get:Rule
     val dir = TemporaryFolder()
 
+    // Why: akoe-compose is not published yet, and merging a test manifest resolves the test dependencies.
+    private val unpublished =
+        """configurations.configureEach { withDependencies { removeIf { it.name == "akoe-compose" } } }"""
     private val driverQuery = """<package android:name="io.github.chrisvobi.akoe.driver" />"""
-    private val listener = "io.github.chrisvobi.akoe.core.AkoeRunListener"
+    private val listener = """android:value="io.github.chrisvobi.akoe.core.AkoeRunListener""""
 
     @Test
     fun setsUpTheTestedBuildTypeOnly() {
@@ -33,7 +36,7 @@ class AkoePluginTest {
 
         val output = run("akoeSetup", "processDebugManifest", "processReleaseManifest").output
 
-        assertTrue(output, "listener=my.Listener,$listener" in output)
+        assertTrue(output, "listener=my.Listener\n" in output.replace("\r", ""))
         assertTrue(output, "dep=io.github.chrisvobi.akoe:akoe-compose:$AKOE_VERSION" in output)
         assertTrue(output, "dep=io.github.chrisvobi.akoe:akoe-driver:$AKOE_VERSION" in output)
         assertTrue(mergedManifest("debug").readText().contains(driverQuery))
@@ -41,25 +44,37 @@ class AkoePluginTest {
     }
 
     @Test
-    fun followsACustomTestBuildTypeAndKeepsAnExistingListener() {
-        project(
-            android = """
-                testBuildType = "release"
-                defaultConfig { testInstrumentationRunnerArguments["listener"] = "my.L, $listener" }
-            """.trimIndent(),
-            extra = """
-                tasks.register("akoeSetup") {
-                    val args = android.defaultConfig.testInstrumentationRunnerArguments
-                    doLast { println("listener=" + args["listener"]) }
-                }
-            """.trimIndent(),
-        )
+    fun followsACustomTestBuildType() {
+        project(android = """testBuildType = "release"""", extra = unpublished)
 
-        val output = run("akoeSetup", "processDebugManifest", "processReleaseManifest").output
+        run("processDebugManifest", "processReleaseManifest", "processReleaseAndroidTestManifest")
 
-        assertTrue(output, output.lines().any { it.trim() == "listener=my.L, $listener" })
         assertTrue(mergedManifest("release").readText().contains(driverQuery))
         assertFalse(mergedManifest("debug").readText().contains(driverQuery))
+        assertTrue(mergedManifest("releaseAndroidTest").readText().contains(listener))
+    }
+
+    @Test
+    fun putsTheRunListenerInEveryTestManifestWhateverTheRunnerArgumentsSay() {
+        project(
+            android = """
+                defaultConfig { testInstrumentationRunner = "my.Runner" }
+                flavorDimensions += "tier"
+                productFlavors {
+                    create("free") { testInstrumentationRunnerArguments["listener"] = "my.Listener" }
+                    create("paid")
+                }
+            """.trimIndent(),
+            extra = unpublished,
+        )
+
+        run("processFreeDebugAndroidTestManifest", "processPaidDebugAndroidTestManifest")
+
+        listOf("freeDebugAndroidTest", "paidDebugAndroidTest").forEach { variant ->
+            val manifest = mergedManifest(variant).readText()
+            assertTrue(manifest, """android:name="my.Runner"""" in manifest && listener in manifest)
+            assertTrue(manifest, manifest.split("<instrumentation").size == 2)
+        }
     }
 
     @Test
@@ -118,6 +133,8 @@ class AkoePluginTest {
         return if (fails) runner.buildAndFail() else runner.build()
     }
 
-    private fun mergedManifest(variant: String) = dir.root.walk()
-        .first { it.name == "AndroidManifest.xml" && it.path.contains("merged_manifest${File.separator}$variant") }
+    private fun mergedManifest(variant: String): File {
+        val folder = "merged_manifest${File.separator}$variant${File.separator}"
+        return dir.root.walk().first { it.name == "AndroidManifest.xml" && folder in it.path }
+    }
 }
