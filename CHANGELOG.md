@@ -55,7 +55,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `ScreenWalk.assertStaysInWindow()` fails if TalkBack's focus leaves the walked window, e.g. from a dialog to the
   screen behind it.
 - `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a
-  `Stop`, or a child that node merges. It works in dialogs, on untagged nodes and on rows that scrolled off-screen.
+  `Stop`, or a child that node merges. It works in dialogs, on untagged nodes and on rows that scrolled off-screen
+  during the latest session or walk.
 - `FocusedNode.composeId` is the Compose semantics node id of the focused node. The driver APK must come from the
   same Akoe release.
 - `FocusedNode.isCompose` tells whether Compose created the focused node. When the driver cannot read such a node's

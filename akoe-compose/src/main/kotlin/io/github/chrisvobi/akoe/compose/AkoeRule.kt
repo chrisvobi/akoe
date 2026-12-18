@@ -29,7 +29,10 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val appPackage = context.packageName
     private val outputDir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
-    private val stopNodes = StopNodes(compose, appPackage)
+    private val fetch: FetchNodes = { matcher, unmerged ->
+        compose.onAllNodes(matcher, unmerged).fetchSemanticsNodes(atLeastOneRootRequired = false)
+    }
+    private var stopNodes = StopNodes(fetch, appPackage)
     private val sessions = mutableListOf<AkoeSession>()
 
     override fun apply(base: Statement, description: Description): Statement {
@@ -99,7 +102,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     /**
      * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
      * A node disposed since, like a row scrolled away, is checked as it was when TalkBack got there, each merged child
-     * on its own: a matcher that combines a child's text with the row's click action no longer matches it.
+     * on its own: a matcher that combines a child's text with the row's click action no longer matches it. That record
+     * is kept for stops of the latest session or walk only; a disposed node at an older one matches nothing.
      * Throws `AkoeEnvironmentError` if the driver could not read the Compose id of the node TalkBack focused.
      */
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean = stopNodes.matches(stop, matcher)
@@ -109,7 +113,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         val pump = ComposeFramePump(compose.mainClock)
         if (sessions.isEmpty()) AkoeDevice.awaitAppInFront(appPackage, config.stepTimeoutMs)
         driver.waitForQuiet(config, pump)
+        stopNodes = StopNodes(fetch, appPackage)
         val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture).also(sessions::add)
-        return ScreenSession(session, stopNodes::matches, stopNodes::exists, stopNodes::describe, stopNodes::skipCause)
+        return ScreenSession(session, stopNodes)
     }
 }
