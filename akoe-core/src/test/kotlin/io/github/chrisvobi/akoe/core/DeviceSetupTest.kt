@@ -21,7 +21,6 @@ class DeviceSetupTest {
         "am broadcast -a $DRIVER.AUTHORIZE" to "Broadcast completed: result=-1, data=\"ok\"",
     )
     private val reads = listOf("pm list", "settings get", "dumpsys", "cat ")
-    private val savedPath = "/data/local/tmp/akoe-snapshot"
     private var savedFile: String? = null
     private var touchExploration = false
     private var talkBackStarts = true
@@ -33,14 +32,9 @@ class DeviceSetupTest {
             commands += command
             if (command.startsWith("settings put secure accessibility_enabled 1")) touchExploration = talkBackStarts
             if (command == "settings delete secure enabled_accessibility_services") touchExploration = false
-            when {
-                command.startsWith("sh -c echo\${IFS}") && command.endsWith(">$savedPath") ->
-                    savedFile = command.removePrefix("sh -c echo\${IFS}").removeSuffix(">$savedPath") + "\n"
-
-                command == "rm -f $savedPath" -> savedFile = null
-
-                command == "cat $savedPath" -> return@DeviceSetup savedFile ?: "cat: $savedPath: No such file"
-            }
+            if (command.startsWith("sh -c echo")) savedFile = command.substringAfter('}').substringBefore(">$SAVED")
+            if (command == "rm -f $SAVED") savedFile = null
+            if (command == "cat $SAVED") return@DeviceSetup savedFile ?: "cat: $SAVED: No such file"
             responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty()
         },
         appPackage = "com.example.app",
@@ -213,12 +207,16 @@ class DeviceSetupTest {
 
     @Test
     fun aSavedSnapshotIsStaleWhenTheDeviceHasNoLeftovers() {
-        savedFile = Snapshot(mapOf("tts_default_synth" to "old.engine"), notificationsGranted = true).encode()
+        responses["settings get secure enabled_accessibility_services"] = "\n"
+        val old = setup.snapshot().copy(notificationsGranted = true)
+        savedFile = old.copy(settings = old.settings + ("tts_default_synth" to "old.engine")).encode()
 
         val snapshot = setup.snapshot()
 
         assertEquals("com.google.android.tts", snapshot.settings["tts_default_synth"])
+        assertEquals("", snapshot.settings["enabled_accessibility_services"])
         assertEquals(snapshot, Snapshot.decode(savedFile!!))
+        assertTrue(commands.none { it.startsWith("cat ") })
     }
 
     @Test
@@ -244,7 +242,7 @@ class DeviceSetupTest {
                 "settings put secure accessibility_enabled 0",
                 "am broadcast -a $DRIVER.REVOKE -p $DRIVER --include-stopped-packages --es package com.example.app",
                 "pm revoke $TALKBACK android.permission.POST_NOTIFICATIONS",
-                "rm -f $savedPath",
+                "rm -f $SAVED",
             ),
             changes(),
         )

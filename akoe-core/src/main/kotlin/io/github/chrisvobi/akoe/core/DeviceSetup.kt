@@ -10,7 +10,7 @@ private const val DRIVER_SERVICE = "$DRIVER/$DRIVER.DriverService"
 private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 private const val SERVICES = "enabled_accessibility_services"
 private const val TTS = "tts_default_synth"
-private const val SAVED = "/data/local/tmp/akoe-snapshot"
+internal const val SAVED = "/data/local/tmp/akoe-snapshot"
 private const val GRANTED = "notifications"
 
 // Why: restore order: TalkBack reads its engine at start; Android rewrites accessibility_enabled on service changes.
@@ -46,12 +46,11 @@ internal class DeviceSetup(
         requireInstalled(TALKBACK, "TalkBack", "Use an emulator image with Google Play, or install TalkBack.")
         requireInstalled(DRIVER, "The Akoe driver", "Install the driver APK before running the tests.")
         val current = SETTINGS.associateWith { shell("settings get secure $it").trim() }
+        val cleaned = current.mapValues { (key, value) -> withoutLeftovers(key, value) }
         // Why: without the driver's leftovers the device was restored since the file was written, so it is stale.
-        val leftovers = current[TTS] == DRIVER ||
-            current.getValue(SERVICES).split(':').any { it.startsWith("$DRIVER/") }
-        val saved = if (leftovers) Snapshot.decode(shell("cat $SAVED")) else null
+        val saved = if (cleaned != current) Snapshot.decode(shell("cat $SAVED")) else null
         return saved ?: Snapshot(
-            settings = current.mapValues { (key, value) -> withoutLeftovers(key, value) },
+            settings = cleaned,
             notificationsGranted = shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true"),
         ).also {
             // Why: there is no shell to parse quotes or spaces; sh -c gets one word and ${IFS} becomes the space.
@@ -61,8 +60,13 @@ internal class DeviceSetup(
 
     // Why: a killed run leaves the driver enabled; restoring that would keep TalkBack on a silent engine.
     private fun withoutLeftovers(key: String, value: String): String = when (key) {
-        SERVICES -> value.split(':').filterNot { it.startsWith("$DRIVER/") }.joinToString(":").ifEmpty { "null" }
+        SERVICES -> {
+            val kept = value.split(':').filterNot { it.startsWith("$DRIVER/") }.joinToString(":")
+            if (kept == value) value else kept.ifEmpty { "null" }
+        }
+
         TTS -> if (value == DRIVER) "null" else value
+
         else -> value
     }
 
