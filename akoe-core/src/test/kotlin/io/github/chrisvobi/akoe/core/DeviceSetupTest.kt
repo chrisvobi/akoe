@@ -87,8 +87,8 @@ class DeviceSetupTest {
 
         assertEquals(
             listOf(
-                "pm grant $TALKBACK android.permission.POST_NOTIFICATIONS",
                 "settings put secure tts_default_synth $DRIVER",
+                "pm grant $TALKBACK android.permission.POST_NOTIFICATIONS",
                 "settings delete secure enabled_accessibility_services",
                 "settings put secure enabled_accessibility_services $bothServices",
                 "settings put secure accessibility_enabled 1",

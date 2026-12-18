@@ -71,9 +71,9 @@ internal class DeviceSetup(
     }
 
     fun enable() {
+        shell("settings put secure $TTS $DRIVER")
         // Why: otherwise TalkBack's notification prompt can cover the app under test.
         shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
-        shell("settings put secure $TTS $DRIVER")
         if (!stopTalkBack()) {
             throw AkoeEnvironmentError(
                 "TalkBack did not stop while restarting it to use the Akoe speech engine. (waited $timeoutMs ms; " +
