@@ -222,9 +222,13 @@ class DeviceSetupTest {
     @Test
     fun anUnreadableSavedSnapshotFallsBackToDroppingTheLeftovers() {
         responses["settings get secure tts_default_synth"] = "$DRIVER\n"
+        responses["dumpsys package $TALKBACK"] = "android.permission.POST_NOTIFICATIONS: granted=true"
         savedFile = "not a snapshot"
 
-        assertEquals("null", setup.snapshot().settings["tts_default_synth"])
+        val snapshot = setup.snapshot()
+
+        assertEquals("null", snapshot.settings["tts_default_synth"])
+        assertFalse(snapshot.notificationsGranted)
     }
 
     @Test

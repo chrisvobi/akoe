@@ -47,11 +47,14 @@ internal class DeviceSetup(
         requireInstalled(DRIVER, "The Akoe driver", "Install the driver APK before running the tests.")
         val current = SETTINGS.associateWith { shell("settings get secure $it").trim() }
         val cleaned = current.mapValues { (key, value) -> withoutLeftovers(key, value) }
+        val leftovers = cleaned != current
         // Why: without the driver's leftovers the device was restored since the file was written, so it is stale.
-        val saved = if (cleaned != current) Snapshot.decode(shell("cat $SAVED")) else null
+        val saved = if (leftovers) Snapshot.decode(shell("cat $SAVED")) else null
         return saved ?: Snapshot(
             settings = cleaned,
-            notificationsGranted = shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true"),
+            // Why: with leftovers the grant is the one Akoe gave, so it must be revoked.
+            notificationsGranted = !leftovers &&
+                shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true"),
         ).also {
             // Why: there is no shell to parse quotes or spaces; sh -c gets one word and ${IFS} becomes the space.
             shell("sh -c echo\${IFS}${it.encode()}>$SAVED")
