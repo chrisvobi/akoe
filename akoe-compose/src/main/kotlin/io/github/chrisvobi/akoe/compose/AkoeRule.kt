@@ -29,8 +29,9 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val appPackage = context.packageName
     private val outputDir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
-    private val fetch: FetchNodes = { matcher, unmerged ->
-        compose.onAllNodes(matcher, unmerged).fetchSemanticsNodes(atLeastOneRootRequired = false)
+    private val fetch = { unmerged: Boolean ->
+        compose.onAllNodes(SemanticsMatcher("any node") { true }, unmerged)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false)
     }
     private var stopNodes = StopNodes(fetch, appPackage)
     private val sessions = mutableListOf<AkoeSession>()
@@ -102,7 +103,8 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     /**
      * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
      * A node disposed since, like a row scrolled away, is checked as it was when TalkBack got there, each merged child
-     * on its own: a matcher that combines a child's text with the row's click action no longer matches it. That record
+     * on its own: a matcher that combines a child's text with the row's click action no longer matches it, and one that
+     * looks at parents, children or siblings (`hasParent`, `hasAnyChild`) is unreliable on it. That record
      * is kept for stops of the latest session or walk only; a disposed node at an older one matches nothing.
      * Throws `AkoeEnvironmentError` if the driver could not read the Compose id of the node TalkBack focused.
      */

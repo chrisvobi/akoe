@@ -23,30 +23,23 @@ internal interface StopLookup {
     fun forWalk(): StopLookup
 }
 
-internal typealias FetchNodes = (matcher: SemanticsMatcher, useUnmergedTree: Boolean) -> List<SemanticsNode>
-
-internal class StopNodes private constructor(
-    private val fetch: FetchNodes,
+internal class StopNodes(
+    private val fetch: (useUnmergedTree: Boolean) -> List<SemanticsNode>,
     private val appPackage: String,
     // Why: keyed by instance, so two walks of an unchanged screen, whose stops are equal, keep their own trees.
-    private val captured: IdentityHashMap<Stop, Tree>,
-    private val walkScoped: Boolean,
+    private val captured: IdentityHashMap<Stop, Tree> = IdentityHashMap(),
+    private val walkScreen: Screen? = null,
 ) : StopLookup {
-    constructor(fetch: FetchNodes, appPackage: String) : this(fetch, appPackage, IdentityHashMap(), false)
-
-    private var walkTrees: Pair<Tree, Tree>? = null
 
     // Why: a row scrolled off-screen is disposed, so its nodes must be kept while TalkBack is on it.
     fun capture(stop: Stop) {
         stop.node.composeIdInApp() ?: return
-        captured[stop] = try {
-            Tree(fetch(anyNode, true))
-        } catch (e: ComposeNotIdleException) {
-            throw AkoeEnvironmentError("Compose did not go idle while Akoe recorded the TalkBack stop.", e)
-        }
+        captured[stop] = notIdleIsEnvironment("recorded the TalkBack stop") { Tree(fetch(true)) }
     }
 
-    override fun forWalk(): StopLookup = StopNodes(fetch, appPackage, captured, walkScoped = true)
+    // Why: a walk's assertions never move TalkBack, so it reads the screen once instead of per stop and matcher.
+    override fun forWalk(): StopLookup =
+        StopNodes(fetch, appPackage, captured, notIdleIsEnvironment("read the walked screen", ::read))
 
     override fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean {
         if (stop.node.isCompose && stop.node.composeId == null && stop.node.packageName == appPackage) {
@@ -56,8 +49,8 @@ internal class StopNodes private constructor(
             )
         }
         val id = stop.node.composeIdInApp() ?: return false
-        val (merged, unmerged) = live()
-        val nodes = merged[id]?.let { listOf(it) + unmerged.withMergedChildren(id) }
+        val screen = walkScreen ?: read()
+        val nodes = screen.merged[id]?.let { listOf(it) + screen.unmerged.withMergedChildren(id) }
             ?: captured[stop]?.withMergedChildren(id).orEmpty()
         return nodes.any(matcher::matches)
     }
@@ -67,7 +60,7 @@ internal class StopNodes private constructor(
         val config = node.composeIdInApp()?.let { id ->
             // Why: this builds a failure message, so a screen that never goes idle must not replace the failure.
             try {
-                (walkTrees?.first ?: Tree(fetch(anyNode, false)))[id]?.config
+                (walkScreen?.merged?.nodes ?: fetch(false)).firstOrNull { it.id == id }?.config
             } catch (_: ComposeNotIdleException) {
                 null
             }
@@ -94,7 +87,7 @@ internal class StopNodes private constructor(
 
     // Why: a node in a lazy list is disposed once it scrolls away, so look in the trees seen at the walk's stops too.
     private fun find(matcher: SemanticsMatcher, stops: List<Stop>): Pair<Tree, SemanticsNode>? {
-        val (merged, unmerged) = live()
+        val (merged, unmerged) = walkScreen ?: read()
         val node = merged.nodes.firstOrNull(matcher::matches) ?: unmerged.nodes.firstOrNull(matcher::matches)
         if (node != null) return unmerged to (unmerged[node.id] ?: node)
         return stops.firstNotNullOfOrNull { stop ->
@@ -102,12 +95,18 @@ internal class StopNodes private constructor(
         }
     }
 
-    // Why: a walk's assertions never move TalkBack, so it reads the screen once instead of per stop and matcher.
-    private fun live(): Pair<Tree, Tree> =
-        walkTrees ?: (Tree(fetch(anyNode, false)) to Tree(fetch(anyNode, true))).also { if (walkScoped) walkTrees = it }
+    private fun read() = Screen(Tree(fetch(false)), Tree(fetch(true)))
 
     // Why: compose ids are unique per process only, so another app's node can share an id with one of ours.
     private fun FocusedNode.composeIdInApp(): Int? = composeId?.takeIf { packageName == appPackage }
+}
+
+internal data class Screen(val merged: Tree, val unmerged: Tree)
+
+private fun <T> notIdleIsEnvironment(doing: String, block: () -> T): T = try {
+    block()
+} catch (e: ComposeNotIdleException) {
+    throw AkoeEnvironmentError("Compose did not go idle while Akoe $doing.", e)
 }
 
 // Why: a lazy list reuses a gone row's LayoutNode, which SemanticsNode reads relations from, so record them now.
@@ -142,5 +141,3 @@ internal class Tree(val nodes: List<SemanticsNode>) {
 
 private const val NOTHING_MATCHED =
     "no node matched it during the walk: the matcher is wrong, or the walk never got there."
-
-private val anyNode = SemanticsMatcher("any node") { true }

@@ -27,7 +27,7 @@ class StopNodesTest {
 
     private var screen = emptyList<SemanticsNode>()
     private var fetches = 0
-    private val stopNodes = StopNodes({ _, _ -> screen.also { fetches++ } }, "app")
+    private val stopNodes = StopNodes({ screen.also { fetches++ } }, "app")
 
     // Why: SemanticsNode and LayoutNode have internal constructors; a JVM test has no composition to fetch them from.
     private fun semanticsNode(id: Int, text: String): SemanticsNode {
@@ -47,10 +47,11 @@ class StopNodesTest {
     @Test
     fun twoWalksOfTheSameScreenEachReadTheirOwnCapture() {
         val first = stopAt("Old")
+        screen = emptyList()
         val firstWalk = stopNodes.forWalk()
         val second = stopAt("New")
-        val secondWalk = stopNodes.forWalk()
         screen = emptyList()
+        val secondWalk = stopNodes.forWalk()
 
         assertEquals(first, second)
         assertTrue(firstWalk.matches(first, hasText("Old")))
@@ -61,8 +62,8 @@ class StopNodesTest {
     @Test
     fun aWalkReadsTheScreenOnceForAllItsStopsAndMatchers() {
         val stops = List(3) { stopAt("Item") }
-        val walk = stopNodes.forWalk()
         fetches = 0
+        val walk = stopNodes.forWalk()
 
         stops.forEach { stop -> listOf("Item", "Other").forEach { walk.matches(stop, hasText(it)) } }
         walk.exists(hasText("Other"), stops)
@@ -83,7 +84,7 @@ class StopNodesTest {
     @Test
     fun reportsComposeNotGoingIdleAsAnEnvironmentError() {
         val error = assertThrows(AkoeEnvironmentError::class.java) {
-            StopNodes({ _, _ -> throw notIdle }, "app").capture(Stop(row, emptyList()))
+            StopNodes({ throw notIdle }, "app").capture(Stop(row, emptyList()))
         }
 
         assertSame(notIdle, error.cause)

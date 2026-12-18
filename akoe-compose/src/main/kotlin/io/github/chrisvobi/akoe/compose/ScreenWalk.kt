@@ -9,10 +9,11 @@ import io.github.chrisvobi.akoe.core.WalkEnd
 import io.github.chrisvobi.akoe.core.numbered
 
 /**
- * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again. Each assertion
- * returns the walk, so they chain. [assertSkips], [assertOrder] and [assertStopsSpeak] need the whole window and fail
- * unless the walk [end]ed with [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP]. On a [WalkEnd.MAX_STEPS] walk they throw
- * `AkoeEnvironmentError` instead, because the step cap is a test setting, not an accessibility failure.
+ * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again, and they check
+ * the screen as it was when the walk ended. Each assertion returns the walk, so they chain. [assertSkips],
+ * [assertOrder] and [assertStopsSpeak] need the whole window and fail unless the walk [end]ed with
+ * [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP]. On a [WalkEnd.MAX_STEPS] walk they throw `AkoeEnvironmentError` instead,
+ * because the step cap is a test setting, not an accessibility failure.
  */
 class ScreenWalk internal constructor(private val walk: Walk, private val nodes: StopLookup) {
     /** Every stop TalkBack visited, from the top of the window when the walk is complete; see [Walk.stops]. */
