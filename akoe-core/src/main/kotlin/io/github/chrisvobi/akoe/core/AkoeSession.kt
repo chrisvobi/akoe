@@ -179,10 +179,11 @@ class AkoeSession internal constructor(
         if (!doubleTap("double tap").missedClick()) return
         val again = doubleTap("double tap again")
         if (again.missedClick()) {
+            val node = again.stop?.node?.describe() ?: "the focused node"
             throw AkoeEnvironmentError(
-                "TalkBack did not react to two double taps on ${again.stop?.node?.describe()}: no click, focus, " +
-                    "speech or window event within ${config.stepTimeoutMs} ms of either. The device may be too " +
-                    "slow for TalkBack to take the taps as a double tap.",
+                "TalkBack did not react to two double taps on $node: no click, focus, speech or window event " +
+                    "within ${config.stepTimeoutMs} ms of either. The device may be too slow for TalkBack to take " +
+                    "the taps as a double tap.",
             )
         }
     }
@@ -235,7 +236,7 @@ class AkoeSession internal constructor(
     }
 }
 
-private fun TimelineStep.missedClick() =
+internal fun TimelineStep.missedClick() =
     timedOut && events.all { it is JournalEvent.GestureStarted || it is JournalEvent.GestureEnded }
 
 private fun TimelineStep.navigation(appPackage: String): Navigation {
