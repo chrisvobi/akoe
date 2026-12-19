@@ -107,7 +107,8 @@ internal class DriverService :
         snapshot(it) +
             ("isCompose" to (COMPOSE_ID_KEY in it.availableExtraData)) +
             ("composeId" to composeId(it)) +
-            ("isKeyboard" to keyboard)
+            ("isKeyboard" to keyboard) +
+            ("isClickable" to it.actionList.any { a -> a.id == AccessibilityNodeInfo.ACTION_CLICK })
     }
 
     override fun focusByTestTag(tag: String): TagFocus {

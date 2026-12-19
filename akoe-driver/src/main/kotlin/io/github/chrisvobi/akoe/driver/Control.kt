@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 5
+internal const val PROTOCOL_VERSION = 6
 
 internal const val MAX_EVENTS_PER_CALL = 500
 
