@@ -163,6 +163,56 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun activateDoubleTapsAgainWhenNothingFollowsOnAClickableNode() {
+        driver.focused = node(1).copy(isClickable = true)
+        var taps = 0
+        driver.onGesture = { if (++taps == 2) it.record { seq -> JournalEvent.Clicked(seq, 0, node(1)) } }
+
+        session.activate()
+
+        assertEquals(listOf("double-tap", "double-tap"), gestures())
+        assertEquals(listOf("double tap", "double tap again"), session.timeline.map { it.action })
+        assertTrue(session.timeline.first().timedOut)
+        assertTrue(clock.now >= config.stepTimeoutMs)
+    }
+
+    @Test
+    fun activateFailsWithAnEnvironmentErrorWhenTwoDoubleTapsAreMissed() {
+        driver.focused = node(1).copy(isClickable = true)
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.activate() }
+
+        assertTrue(error.message, error.message!!.contains("did not react to two double taps"))
+        assertEquals(listOf("double-tap", "double-tap"), gestures())
+    }
+
+    @Test
+    fun activateNeverRetriesOnANodeWithoutAClickAction() {
+        driver.focused = node(1)
+
+        session.activate()
+
+        assertEquals(listOf("double-tap"), gestures())
+        assertFalse(session.timeline.single().timedOut)
+        assertEquals(config.quietMs, clock.now)
+    }
+
+    @Test
+    fun activateWaitsForALateClickInsteadOfTappingAgain() {
+        driver.focused = node(1).copy(isClickable = true)
+        driver.onEvents = { fake ->
+            if (clock.now >= 2_000 && fake.journal.none { it is JournalEvent.Clicked }) {
+                fake.record { seq -> JournalEvent.Clicked(seq, clock.now, node(1)) }
+            }
+        }
+
+        session.activate()
+
+        assertEquals(listOf("double-tap"), gestures())
+        assertFalse(session.timeline.single().timedOut)
+    }
+
+    @Test
     fun activateChecksTheGestureOutcome() {
         driver.outcome = GestureOutcome.CANCELLED
 

@@ -167,9 +167,24 @@ class AkoeSession internal constructor(
         }
     }
 
-    /** Double-taps: TalkBack activates the focused node. */
+    /**
+     * Double-taps: TalkBack activates the focused node. When nothing at all follows a double tap on a node with a
+     * click action for [AkoeConfig.stepTimeoutMs], TalkBack missed it: Akoe double-taps once more, and a second miss
+     * is an environment error. A node without a click action is never tapped twice.
+     */
     fun activate() {
-        record("double tap", expectFocusChange = false) { driver.doubleTap().requireCompleted("double tap") }
+        val doubleTap = { action: String ->
+            record(action, expectFocusChange = false) { driver.doubleTap().requireCompleted("double tap") }
+        }
+        if (!doubleTap("double tap").missedClick()) return
+        val again = doubleTap("double tap again")
+        if (again.missedClick()) {
+            throw AkoeEnvironmentError(
+                "TalkBack did not react to two double taps on ${again.stop?.node?.describe()}: no click, focus, " +
+                    "speech or window event within ${config.stepTimeoutMs} ms of either. The device may be too " +
+                    "slow for TalkBack to take the taps as a double tap.",
+            )
+        }
     }
 
     /**
@@ -219,6 +234,9 @@ class AkoeSession internal constructor(
         }
     }
 }
+
+private fun TimelineStep.missedClick() =
+    timedOut && events.all { it is JournalEvent.GestureStarted || it is JournalEvent.GestureEnded }
 
 private fun TimelineStep.navigation(appPackage: String): Navigation {
     requireInApp(stop?.node, appPackage)

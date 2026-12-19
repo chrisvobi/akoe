@@ -20,6 +20,7 @@ internal class Settle(
     private val expectFocusChange: Boolean,
     private val quietMs: Long,
     private var changedAt: Long,
+    private val awaitReaction: Boolean = false,
 ) {
     val events = mutableListOf<JournalEvent>()
 
@@ -27,6 +28,7 @@ internal class Settle(
         private set
 
     private var activity = false
+    private var reacted = false
     private var saidFrom: Int? = null
 
     fun add(new: List<JournalEvent>) {
@@ -35,6 +37,7 @@ internal class Settle(
             changedAt = maxOf(changedAt, event.time)
             // Why: TalkBack reacts once the gesture ends; speech before that and before the focus is the stop before's.
             if (saidFrom == null && event is JournalEvent.GestureEnded) saidFrom = events.size
+            if (event !is JournalEvent.GestureStarted && event !is JournalEvent.GestureEnded) reacted = true
             // Why: a late focus event for the node focused before the action can land after the cursor.
             val stale = event is JournalEvent.Focused && event.node.identity == from
             if (stale || event is JournalEvent.GestureStarted || event is JournalEvent.GestureEnded) continue
@@ -53,6 +56,7 @@ internal class Settle(
         val quiet = now - changedAt
         // Why: after a double tap or on a new window TalkBack can say a title and a node before the hint.
         return when {
+            awaitReaction && !reacted -> false
             moved -> (expectFocusChange && hintHeard()) || quiet >= quietMs
             expectFocusChange && activity -> false
             else -> quiet >= quietMs
@@ -72,10 +76,14 @@ internal fun DriverClient.step(
     clock: Clock,
     action: () -> Unit,
 ): StepResult {
-    val from = focused()?.identity
+    val start = focused()
+    val from = start?.identity
     val cursor = lastSeq()
     action()
-    val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs())
+    // Why: Android sends a click event whenever TalkBack clicks a node with a click action, so a double tap on one
+    // that nothing follows was missed.
+    val awaitReaction = !expectFocusChange && start?.isClickable == true
+    val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs(), awaitReaction)
     val settled = awaitSettled(settle, cursor, config.stepTimeoutMs, pump, clock)
     val focused = focused()
     return StepResult(
