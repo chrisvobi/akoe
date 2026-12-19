@@ -96,10 +96,10 @@ class AkoeRuleTest {
 
 internal fun assumeTalkBackWalksLongLists() = assumeFalse(
     "TalkBack 7 jumps from a middle row of a long list to its last row, so the walk ends LOOP",
-    isTalkBack7(),
+    talkBackMajor() == 7,
 )
 
-internal fun isTalkBack7() = AkoeDevice.description.startsWith("TalkBack 7.")
+internal fun talkBackMajor() = Regex("""^TalkBack (\d+)\.""").find(AkoeDevice.description)?.groupValues?.get(1)?.toInt()
 
 internal fun assertWalksEveryRow(walk: ScreenWalk) {
     val visited = walk.stops.map { it.node.viewId }

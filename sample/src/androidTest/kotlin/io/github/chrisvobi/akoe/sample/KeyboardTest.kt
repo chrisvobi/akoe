@@ -11,7 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +24,10 @@ class KeyboardTest {
 
     @Test
     fun aWalkEndsWhereTalkBackMovesIntoTheKeyboardAndFocusThereIsNotTheApp() {
-        assumeFalse("TalkBack 7 never moves from a text field into the keyboard", isTalkBack7())
+        assumeTrue(
+            "TalkBack before 16 (7.2, 12.2) never moves from a text field into the keyboard",
+            (talkBackMajor() ?: 16) >= 16,
+        )
         akoe.session {
             focusOnTag("name")
             activate()
