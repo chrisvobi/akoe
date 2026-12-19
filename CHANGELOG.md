@@ -47,7 +47,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `Stop.says(...)` checks a stop's speech the same way, e.g. `navigateTo { it.says("Cancel") }`.
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
-  `focusOnTag` throws `AkoeEnvironmentError` when no node has the tag or the node does not take focus.
+  `focusOnTag` focuses the node again if TalkBack moves its focus elsewhere while it settles (TalkBack 7 focuses a
+  new window's first node), and throws `AkoeEnvironmentError` when no node has the tag, the node does not take
+  focus, or TalkBack moves focus away twice.
   When nothing at all follows `activate()` on a node with a click action for the step timeout, TalkBack missed the
   double tap: Akoe double-taps once more, and throws `AkoeEnvironmentError` if that is missed too. A node without a
   click action is never tapped twice.
