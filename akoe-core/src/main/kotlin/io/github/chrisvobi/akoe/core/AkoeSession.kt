@@ -167,9 +167,26 @@ class AkoeSession internal constructor(
         }
     }
 
-    /** Double-taps: TalkBack activates the focused node. */
+    /**
+     * Double-taps: TalkBack activates the focused node. When nothing at all follows a double tap on a node with a
+     * click action for [AkoeConfig.stepTimeoutMs], TalkBack missed it: Akoe double-taps once more, and a second miss
+     * is an environment error. A node without a click action is never tapped twice. A click that arrives only after
+     * the timeout is not told apart from a miss, so the node can be activated twice.
+     */
     fun activate() {
-        record("double tap", expectFocusChange = false) { driver.doubleTap().requireCompleted("double tap") }
+        val doubleTap = { action: String ->
+            record(action, activation = true) { driver.doubleTap().requireCompleted("double tap") }
+        }
+        if (!doubleTap("double tap").missedClick()) return
+        val again = doubleTap("double tap again")
+        if (again.missedClick()) {
+            val node = again.stop?.node?.describe() ?: "the focused node"
+            throw AkoeEnvironmentError(
+                "TalkBack did not react to two double taps on $node: no click, focus, speech or window event " +
+                    "within ${config.stepTimeoutMs} ms of either. The device may be too slow for TalkBack to take " +
+                    "the taps as a double tap.",
+            )
+        }
     }
 
     /**
@@ -179,7 +196,7 @@ class AkoeSession internal constructor(
      */
     fun focusOnTag(tag: String) {
         if (driver.focused()?.viewId == tag) return
-        record("focus $tag", expectFocusChange = true) { driver.focusTag(tag, config, pump, clock) }
+        record("focus $tag", activation = false) { driver.focusTag(tag, config, pump, clock) }
     }
 
     private fun warmUp(): Stop {
@@ -192,15 +209,15 @@ class AkoeSession internal constructor(
 
     private fun swipe(direction: SwipeDirection): TimelineStep {
         val gesture = "swipe ${direction.name.lowercase()}"
-        return record(gesture, expectFocusChange = true) {
+        return record(gesture, activation = false) {
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }
     }
 
-    private fun record(action: String, expectFocusChange: Boolean, gesture: () -> Unit): TimelineStep {
+    private fun record(action: String, activation: Boolean, gesture: () -> Unit): TimelineStep {
         val start = clock.nowMs()
         val result = try {
-            driver.step(config, pump, expectFocusChange, clock, gesture)
+            driver.step(config, pump, activation, clock, gesture)
         } catch (e: AkoeEnvironmentError) {
             steps += TimelineStep(action, start, clock.nowMs(), false, null, false, emptyList(), e.message)
             throw e
@@ -219,6 +236,8 @@ class AkoeSession internal constructor(
         }
     }
 }
+
+internal fun TimelineStep.missedClick() = timedOut && events.all { it.isGesture }
 
 private fun TimelineStep.navigation(appPackage: String): Navigation {
     requireInApp(stop?.node, appPackage)

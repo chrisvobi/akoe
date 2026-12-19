@@ -179,6 +179,15 @@ class RemoteDriverClientTest {
         assertNull(node.composeId)
         assertFalse(node.isCompose)
         assertFalse(node.isKeyboard)
+        assertFalse(node.isClickable)
+    }
+
+    @Test
+    fun focusedParsesTheClickableFlag() {
+        val clickable = """"windowId":983,"isClickable":true"""
+        reply("focused", json = fixture("focused.json").replace(""""windowId":983""", clickable))
+
+        assertTrue(client.focused()!!.isClickable)
     }
 
     @Test

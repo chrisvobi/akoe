@@ -48,6 +48,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
   `focusOnTag` throws `AkoeEnvironmentError` when no node has the tag or the node does not take focus.
+  When nothing at all follows `activate()` on a node with a click action for the step timeout, TalkBack missed the
+  double tap: Akoe double-taps once more, and throws `AkoeEnvironmentError` if that is missed too. A node without a
+  click action is never tapped twice.
 - `ScreenSession` assertions: `assertFocused(matcher)` waits for TalkBack's focus to settle on one node before it
   checks it, and fails if focus keeps moving for the whole step timeout. `navigateTo { stop -> ... }` swipes "next"
   until a stop matches, `navigation.assertIs(matcher)` checks where a gesture left focus, and `walkWindow()` walks the
@@ -74,5 +77,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `FocusedNode.isKeyboard` tells whether the node is in the on-screen keyboard. The driver APK must come from the same
   Akoe release. Focus in the keyboard counts as part of the app: `navigateNext`, `navigatePrevious` and `navigateTo`
   follow it there, and `assertFocused` fails with `AkoeAssertionError` saying focus is in the keyboard.
+- `FocusedNode.isClickable` tells whether the focused node has a click action. The driver APK must come from the same
+  Akoe release.
 
 [Unreleased]: https://github.com/chrisvobi/akoe/commits/main

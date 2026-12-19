@@ -20,6 +20,7 @@ internal class Settle(
     private val expectFocusChange: Boolean,
     private val quietMs: Long,
     private var changedAt: Long,
+    private val awaitReaction: Boolean = false,
 ) {
     val events = mutableListOf<JournalEvent>()
 
@@ -37,7 +38,7 @@ internal class Settle(
             if (saidFrom == null && event is JournalEvent.GestureEnded) saidFrom = events.size
             // Why: a late focus event for the node focused before the action can land after the cursor.
             val stale = event is JournalEvent.Focused && event.node.identity == from
-            if (stale || event is JournalEvent.GestureStarted || event is JournalEvent.GestureEnded) continue
+            if (stale || event.isGesture) continue
             if (event is JournalEvent.Focused) {
                 moved = true
                 if (saidFrom == null) saidFrom = events.lastIndex
@@ -53,6 +54,7 @@ internal class Settle(
         val quiet = now - changedAt
         // Why: after a double tap or on a new window TalkBack can say a title and a node before the hint.
         return when {
+            awaitReaction && events.all { it.isGesture } -> false
             moved -> (expectFocusChange && hintHeard()) || quiet >= quietMs
             expectFocusChange && activity -> false
             else -> quiet >= quietMs
@@ -65,17 +67,23 @@ internal class Settle(
     private fun hintHeard() = spoken().filterNot { it.text.isNullOrEmpty() }.distinctBy { it.utteranceId }.size >= 2
 }
 
+internal val JournalEvent.isGesture get() = this is JournalEvent.GestureStarted || this is JournalEvent.GestureEnded
+
 internal fun DriverClient.step(
     config: AkoeConfig,
     pump: FramePump,
-    expectFocusChange: Boolean,
+    activation: Boolean,
     clock: Clock,
     action: () -> Unit,
 ): StepResult {
-    val from = focused()?.identity
+    val start = focused()
+    val from = start?.identity
     val cursor = lastSeq()
     action()
-    val settle = Settle(from, expectFocusChange, config.quietMs, clock.nowMs())
+    // Why: Android sends a click event whenever TalkBack clicks a node with a click action, so a double tap on one
+    // that nothing follows was missed.
+    val awaitReaction = activation && start?.isClickable == true
+    val settle = Settle(from, !activation, config.quietMs, clock.nowMs(), awaitReaction)
     val settled = awaitSettled(settle, cursor, config.stepTimeoutMs, pump, clock)
     val focused = focused()
     return StepResult(

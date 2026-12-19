@@ -36,7 +36,8 @@ class ReportTest {
         val steps = listOf(
             step("swipe right", Stop(back, listOf("Back", "Button"))),
             step("swipe right", Stop(back, emptyList()), moved = false),
-            step("double tap", null, timedOut = true),
+            step("double tap", null, timedOut = true).copy(events = listOf(JournalEvent.FocusCleared(1, 0))),
+            step("double tap again", Stop(back, emptyList()), timedOut = true),
             step("focus delete", null).copy(error = "No node has testTag 'delete'."),
         )
 
@@ -46,7 +47,8 @@ class ReportTest {
               1. swipe right -> [Back, Button]
               2. swipe right -> focus stayed, contentDescription "Back", testTag 'back'
               3. double tap -> nothing has focus (TalkBack did not go quiet in time)
-              4. focus delete -> failed: No node has testTag 'delete'.
+              4. double tap again -> contentDescription "Back", testTag 'back' (TalkBack did not react)
+              5. focus delete -> failed: No node has testTag 'delete'.
             """.trimIndent(),
             steps.transcript(),
         )
