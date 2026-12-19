@@ -170,7 +170,8 @@ class AkoeSession internal constructor(
     /**
      * Double-taps: TalkBack activates the focused node. When nothing at all follows a double tap on a node with a
      * click action for [AkoeConfig.stepTimeoutMs], TalkBack missed it: Akoe double-taps once more, and a second miss
-     * is an environment error. A node without a click action is never tapped twice.
+     * is an environment error. A node without a click action is never tapped twice. A click that arrives only after
+     * the timeout is not told apart from a miss, so the node can be activated twice.
      */
     fun activate() {
         val doubleTap = { action: String ->
