@@ -2,7 +2,7 @@ package io.github.chrisvobi.akoe.sample
 
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
