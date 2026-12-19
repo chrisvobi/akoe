@@ -174,7 +174,7 @@ class AkoeSession internal constructor(
      */
     fun activate() {
         val doubleTap = { action: String ->
-            record(action, expectFocusChange = false) { driver.doubleTap().requireCompleted("double tap") }
+            record(action, activation = true) { driver.doubleTap().requireCompleted("double tap") }
         }
         if (!doubleTap("double tap").missedClick()) return
         val again = doubleTap("double tap again")
@@ -195,7 +195,7 @@ class AkoeSession internal constructor(
      */
     fun focusOnTag(tag: String) {
         if (driver.focused()?.viewId == tag) return
-        record("focus $tag", expectFocusChange = true) { driver.focusTag(tag, config, pump, clock) }
+        record("focus $tag", activation = false) { driver.focusTag(tag, config, pump, clock) }
     }
 
     private fun warmUp(): Stop {
@@ -208,15 +208,15 @@ class AkoeSession internal constructor(
 
     private fun swipe(direction: SwipeDirection): TimelineStep {
         val gesture = "swipe ${direction.name.lowercase()}"
-        return record(gesture, expectFocusChange = true) {
+        return record(gesture, activation = false) {
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }
     }
 
-    private fun record(action: String, expectFocusChange: Boolean, gesture: () -> Unit): TimelineStep {
+    private fun record(action: String, activation: Boolean, gesture: () -> Unit): TimelineStep {
         val start = clock.nowMs()
         val result = try {
-            driver.step(config, pump, expectFocusChange, clock, gesture)
+            driver.step(config, pump, activation, clock, gesture)
         } catch (e: AkoeEnvironmentError) {
             steps += TimelineStep(action, start, clock.nowMs(), false, null, false, emptyList(), e.message)
             throw e
@@ -236,8 +236,7 @@ class AkoeSession internal constructor(
     }
 }
 
-internal fun TimelineStep.missedClick() =
-    timedOut && events.all { it is JournalEvent.GestureStarted || it is JournalEvent.GestureEnded }
+internal fun TimelineStep.missedClick() = timedOut && events.all { it.isGesture }
 
 private fun TimelineStep.navigation(appPackage: String): Navigation {
     requireInApp(stop?.node, appPackage)

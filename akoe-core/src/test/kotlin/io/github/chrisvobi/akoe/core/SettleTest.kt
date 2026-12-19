@@ -34,7 +34,7 @@ class SettleTest {
     private fun speechAt(ms: Long, text: String, utterance: String = "talkback_1") =
         at(ms) { JournalEvent.Speech(it, ms, text, utterance) }
 
-    private fun swipe(expectFocusChange: Boolean = true) = driver.step(config, { pumps++ }, expectFocusChange, clock) {
+    private fun swipe() = driver.step(config, { pumps++ }, activation = false, clock) {
         driver.swipe(SwipeDirection.RIGHT, config.swipeMs)
     }
 
@@ -109,7 +109,7 @@ class SettleTest {
         speechAt(100, "Delete it?")
         speechAt(300, "Cancel", "talkback_2")
 
-        driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+        driver.step(config, { pumps++ }, activation = true, clock) { driver.doubleTap() }
 
         assertEquals(300 + config.quietMs, clock.now)
     }
@@ -211,7 +211,7 @@ class SettleTest {
         driver.focused = node(1)
         at(100) { JournalEvent.Clicked(it, 100, node(1)) }
 
-        val result = driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+        val result = driver.step(config, { pumps++ }, activation = true, clock) { driver.doubleTap() }
 
         assertFalse(result.moved)
         assertFalse(result.timedOut)
@@ -220,7 +220,7 @@ class SettleTest {
 
     @Test
     fun withoutAnExpectedMoveNoEffectEndsAfterTheQuietWindow() {
-        val result = driver.step(config, { pumps++ }, expectFocusChange = false, clock) { driver.doubleTap() }
+        val result = driver.step(config, { pumps++ }, activation = true, clock) { driver.doubleTap() }
 
         assertFalse(result.timedOut)
         assertEquals(config.quietMs, clock.now)
