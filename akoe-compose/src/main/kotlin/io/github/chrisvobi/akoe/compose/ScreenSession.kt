@@ -12,13 +12,7 @@ import io.github.chrisvobi.akoe.core.transcript
  * Drives real TalkBack one gesture at a time and checks where its focus lands, with Compose matchers. Every
  * gesture waits for TalkBack to settle. Get one from `AkoeRule.session`.
  */
-class ScreenSession internal constructor(
-    private val session: AkoeSession,
-    private val matches: (Stop, SemanticsMatcher) -> Boolean,
-    private val exists: (SemanticsMatcher, List<Stop>) -> Boolean,
-    private val describe: (FocusedNode) -> String,
-    private val skipCause: (SemanticsMatcher, List<Stop>) -> String?,
-) {
+class ScreenSession internal constructor(private val session: AkoeSession, private val nodes: StopLookup) {
     /** The node that has TalkBack's focus now, in any window, or null. It does not wait for focus to settle. */
     fun currentFocus(): FocusedNode? = session.currentFocus()
 
@@ -50,12 +44,13 @@ class ScreenSession internal constructor(
 
     /**
      * Waits for TalkBack's focus to settle, then walks the window that has it, e.g. a dialog, like
-     * `AkoeRule.walkScreen`: "previous" back to its top, then "next" until TalkBack wraps.
+     * `AkoeRule.walkScreen`: "previous" back to its top, then "next" until TalkBack wraps. It reads the screen when the
+     * walk ends, so Compose not going idle then is an `AkoeEnvironmentError`.
      */
     fun walkWindow(maxSteps: Int = 100): ScreenWalk {
         // Why: right after activate() opens a dialog, focus can still be on the screen behind it.
         session.settledFocus()
-        return ScreenWalk(session.walkWindow(maxSteps), matches, exists, describe, skipCause)
+        return ScreenWalk(session.walkWindow(maxSteps), nodes.forWalk())
     }
 
     /**
@@ -71,23 +66,25 @@ class ScreenSession internal constructor(
         if (!focus.settled) {
             fail(
                 "$expected, but focus kept moving and did not settle within AkoeConfig.stepTimeoutMs. It was last on " +
-                    "${describe(node)}.",
+                    "${nodes.describe(node)}.",
             )
         }
-        if (!matches(Stop(node, emptyList()), matcher)) fail("$expected, but it is on ${describe(node)}.")
+        if (!nodes.matches(Stop(node, emptyList()), matcher)) {
+            fail("$expected, but it is on ${nodes.describe(node)}.")
+        }
     }
 
     /** Fails unless TalkBack's focus after this gesture is on a node [matcher] matches. */
     fun Navigation.assertIs(matcher: SemanticsMatcher): Navigation = apply {
         val at = stop ?: fail("Expected the gesture to focus ${matcher.description}, but nothing has TalkBack focus.")
-        if (!matches(at, matcher)) {
+        if (!nodes.matches(at, matcher)) {
             fail(
-                "Expected the gesture to focus ${matcher.description}, but TalkBack is on ${describe(at.node)}, " +
-                    "saying ${at.speech}.",
+                "Expected the gesture to focus ${matcher.description}, but TalkBack is on " +
+                    "${nodes.describe(at.node)}, saying ${at.speech}.",
             )
         }
     }
 
     private fun fail(message: String): Nothing =
-        throw AkoeAssertionError("$message\n${session.timeline.transcript(describe)}")
+        throw AkoeAssertionError("$message\n${session.timeline.transcript(nodes::describe)}")
 }

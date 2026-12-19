@@ -253,12 +253,13 @@ class AkoeSessionTest {
         screen(node(1), node(2))
         driver.focused = node(1)
 
-        session.walkWindow()
+        val walk = session.walkWindow()
 
         assertEquals(
             listOf(node(1), node(2), node(1), node(2), node(2), node(1)),
             observed.map { it.node },
         )
+        assertTrue(walk.stops.all { stop -> observed.any { it === stop } })
     }
 
     @Test

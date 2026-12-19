@@ -3,25 +3,20 @@ package io.github.chrisvobi.akoe.compose
 import androidx.compose.ui.test.SemanticsMatcher
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
-import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.WalkEnd
 import io.github.chrisvobi.akoe.core.numbered
 
 /**
- * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again. Each assertion
- * returns the walk, so they chain. [assertSkips], [assertOrder] and [assertStopsSpeak] need the whole window and fail
- * unless the walk [end]ed with [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP]. On a [WalkEnd.MAX_STEPS] walk they throw
- * `AkoeEnvironmentError` instead, because the step cap is a test setting, not an accessibility failure.
+ * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again, and they check
+ * the nodes on screen when the walk ended. A merging node's semantics are still read live, so change the screen only
+ * after asserting. Each assertion returns the walk, so they chain. [assertSkips],
+ * [assertOrder] and [assertStopsSpeak] need the whole window and fail unless the walk [end]ed with
+ * [WalkEnd.EDGE_THEN_WRAP] or [WalkEnd.WRAP]. On a [WalkEnd.MAX_STEPS] walk they throw `AkoeEnvironmentError` instead,
+ * because the step cap is a test setting, not an accessibility failure.
  */
-class ScreenWalk internal constructor(
-    private val walk: Walk,
-    private val matches: (Stop, SemanticsMatcher) -> Boolean,
-    private val exists: (SemanticsMatcher, List<Stop>) -> Boolean,
-    private val describe: (FocusedNode) -> String,
-    private val skipCause: (SemanticsMatcher, List<Stop>) -> String?,
-) {
+class ScreenWalk internal constructor(private val walk: Walk, private val nodes: StopLookup) {
     /** Every stop TalkBack visited, from the top of the window when the walk is complete; see [Walk.stops]. */
     val stops: List<Stop> get() = walk.stops
 
@@ -44,10 +39,10 @@ class ScreenWalk internal constructor(
      */
     fun assertSkips(matcher: SemanticsMatcher): ScreenWalk = apply {
         requireComplete("assertSkips")
-        if (!exists(matcher, stops)) {
+        if (!nodes.exists(matcher, stops)) {
             fail("No node matched ${matcher.description} during the walk, so Akoe cannot tell it was skipped.")
         }
-        val at = stops.indexOfFirst { matches(it, matcher) }
+        val at = stops.indexOfFirst { nodes.matches(it, matcher) }
         if (at >= 0) fail("TalkBack stopped at ${matcher.description} (stop ${at + 1}), expected it to skip it.")
     }
 
@@ -77,7 +72,7 @@ class ScreenWalk internal constructor(
     fun assertStaysInWindow(): ScreenWalk = apply {
         exit?.let {
             fail(
-                "Expected TalkBack to stay in the window, it moved to another window: ${describe(it.node)}, " +
+                "Expected TalkBack to stay in the window, it moved to another window: ${nodes.describe(it.node)}, " +
                     "saying ${it.speech}.",
             )
         }
@@ -85,13 +80,13 @@ class ScreenWalk internal constructor(
     }
 
     /** The first stop at a node [matcher] matches; fails if TalkBack never stopped at one. */
-    fun stopFor(matcher: SemanticsMatcher): Stop = stops.firstOrNull { matches(it, matcher) } ?: fail(
+    fun stopFor(matcher: SemanticsMatcher): Stop = stops.firstOrNull { nodes.matches(it, matcher) } ?: fail(
         "TalkBack never stopped at ${matcher.description}." +
             (if (complete()) "" else " The walk did not cover the whole window.") +
             guess(matcher),
     )
 
-    private fun guess(matcher: SemanticsMatcher): String = skipCause(matcher, stops)
+    private fun guess(matcher: SemanticsMatcher): String = nodes.skipCause(matcher, stops)
         ?.let { "\nLikely cause (Akoe's guess from the Compose semantics, not TalkBack's): $it" }
         .orEmpty()
 
@@ -106,7 +101,7 @@ class ScreenWalk internal constructor(
     private fun fail(message: String): Nothing = throw AkoeAssertionError(withStops(message))
 
     private fun withStops(message: String) =
-        "$message\nThe walk ended $end after ${stops.size} stops:\n" + stops.numbered(describe)
+        "$message\nThe walk ended $end after ${stops.size} stops:\n" + stops.numbered(nodes::describe)
 }
 
 /**

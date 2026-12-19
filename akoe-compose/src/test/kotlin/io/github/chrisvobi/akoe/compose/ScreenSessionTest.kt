@@ -24,13 +24,7 @@ class ScreenSessionTest {
 
     private val fast = AkoeConfig(quietMs = 1, stepTimeoutMs = 300)
 
-    private val session = ScreenSession(
-        testSession(driver, fast),
-        matches = { stop, matcher -> stop.node.viewId == matcher.description },
-        exists = { _, _ -> false },
-        describe = { "node ${it.identity}" },
-        skipCause = { _, _ -> null },
-    )
+    private val session = ScreenSession(testSession(driver, fast), FakeStopLookup { "node ${it.identity}" })
 
     @After
     fun assertionsSendNoGestures() = assertTrue(driver.journal.toString(), driver.journal.isEmpty())

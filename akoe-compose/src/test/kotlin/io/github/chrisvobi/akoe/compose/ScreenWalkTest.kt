@@ -8,7 +8,6 @@ import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.WalkEnd
-import io.github.chrisvobi.akoe.core.describe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -31,13 +30,7 @@ class ScreenWalkTest {
         end: WalkEnd = WalkEnd.EDGE_THEN_WRAP,
         onScreen: Set<String> = setOf(),
         exit: Stop? = null,
-    ) = ScreenWalk(
-        Walk(stops.toList(), end, exit),
-        matches = { stop, matcher -> stop.node.viewId == matcher.description },
-        exists = { matcher, _ -> matcher.description in onScreen + stops.map { stop -> stop.node.viewId } },
-        describe = FocusedNode::describe,
-        skipCause = { matcher, _ -> if (matcher.description == "icon") "it has no label." else null },
-    )
+    ) = ScreenWalk(Walk(stops.toList(), end, exit), FakeStopLookup(onScreen))
 
     private fun failure(assertion: () -> Unit): String =
         assertThrows(AkoeAssertionError::class.java, assertion).message!!

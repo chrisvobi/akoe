@@ -13,6 +13,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Why: StopNodesTest builds real SemanticsNodes, whose LayoutNode touches android.graphics.Paint.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 kotlin {

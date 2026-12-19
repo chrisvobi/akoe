@@ -15,6 +15,7 @@ import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import java.io.File
+import java.lang.ref.WeakReference
 
 /**
  * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
@@ -29,7 +30,13 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val appPackage = context.packageName
     private val outputDir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
-    private val stopNodes = StopNodes(compose, appPackage)
+    private val fetch = { unmerged: Boolean ->
+        val nodes = compose.onAllNodes(SemanticsMatcher("any node") { true }, unmerged)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false)
+        // Why: LayoutNodes are UI-thread only and fetch can't run there; a frame in between is unlikely once idle.
+        compose.runOnUiThread { Tree(nodes) }
+    }
+    private var stopNodes = StopNodes(fetch, appPackage)
     private val sessions = mutableListOf<AkoeSession>()
 
     override fun apply(base: Statement, description: Description): Statement {
@@ -92,14 +99,16 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
      * wraps, at most [maxSteps] (100 by default) swipes each way plus a few to find and hear the first stop; check
      * [ScreenWalk.end] for why it stopped. Focus that moves into system UI or another app, or that starts in the
      * on-screen keyboard, is an `AkoeEnvironmentError`, and so is another app or a system dialog in front of the app
-     * when this is the test's first session.
+     * when this is the test's first session, or Compose not going idle when the walk ends and it reads the screen.
      */
     fun walkScreen(maxSteps: Int = 100): ScreenWalk = newSession().walkWindow(maxSteps)
 
     /**
      * True if [matcher] matches the Compose node TalkBack focused at [stop], or a child that node merges, as it is now.
      * A node disposed since, like a row scrolled away, is checked as it was when TalkBack got there, each merged child
-     * on its own: a matcher that combines a child's text with the row's click action no longer matches it.
+     * on its own: a matcher that combines a child's text with the row's click action no longer matches it, and one that
+     * looks at parents, children or siblings (`hasParent`, `hasAnyChild`) is unreliable on it. That record
+     * is kept for stops of the latest session or walk only; a disposed node at an older one matches nothing.
      * Throws `AkoeEnvironmentError` if the driver could not read the Compose id of the node TalkBack focused.
      */
     fun matches(stop: Stop, matcher: SemanticsMatcher): Boolean = stopNodes.matches(stop, matcher)
@@ -109,7 +118,10 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
         val pump = ComposeFramePump(compose.mainClock)
         if (sessions.isEmpty()) AkoeDevice.awaitAppInFront(appPackage, config.stepTimeoutMs)
         driver.waitForQuiet(config, pump)
-        val session = AkoeSession(driver, config, pump, appPackage, stopNodes::capture).also(sessions::add)
-        return ScreenSession(session, stopNodes::matches, stopNodes::exists, stopNodes::describe, stopNodes::skipCause)
+        val nodes = StopNodes(fetch, appPackage).also { stopNodes = it }
+        // Why: sessions outlive their test code for the failure report, which must not keep their captures alive.
+        val ref = WeakReference(nodes)
+        val session = AkoeSession(driver, config, pump, appPackage) { ref.get()?.capture(it) }.also(sessions::add)
+        return ScreenSession(session, nodes)
     }
 }
