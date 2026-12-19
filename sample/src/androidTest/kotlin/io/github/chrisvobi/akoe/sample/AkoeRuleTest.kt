@@ -9,11 +9,13 @@ import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.compose.ScreenWalk
 import io.github.chrisvobi.akoe.compose.assertSpeech
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.WalkEnd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,11 +30,13 @@ class AkoeRuleTest {
 
     @Test
     fun walkScreenReachesEveryRowWhileTalkBackScrollsTheListUnderTheComposeClock() {
+        assumeTalkBackWalksLongLists()
         assertWalksEveryRow(akoe.walkScreen())
     }
 
     @Test
     fun aWalkStartedMidListRewindsToTheTopFirst() {
+        assumeTalkBackWalksLongLists()
         assertWalksEveryRow(
             akoe.session {
                 focusOnTag("item-5")
@@ -43,6 +47,7 @@ class AkoeRuleTest {
 
     @Test
     fun aWalkAfterAnEdgePauseAtTheTopStillWalksEveryRow() {
+        assumeTalkBackWalksLongLists()
         assertWalksEveryRow(
             akoe.session {
                 focusOnTag("item-0")
@@ -64,6 +69,7 @@ class AkoeRuleTest {
 
     @Test
     fun assertSkipsAndItsCauseCoverARowThatScrolledOffScreenDuringTheWalk() {
+        assumeTalkBackWalksLongLists()
         val walk = akoe.walkScreen()
 
         compose.onNodeWithTag("item-0").assertDoesNotExist()
@@ -87,6 +93,13 @@ class AkoeRuleTest {
         }
     }
 }
+
+internal fun assumeTalkBackWalksLongLists() = assumeFalse(
+    "TalkBack 7 jumps from a middle row of a long list to its last row, so the walk ends LOOP",
+    isTalkBack7(),
+)
+
+internal fun isTalkBack7() = AkoeDevice.description.startsWith("TalkBack 7.")
 
 internal fun assertWalksEveryRow(walk: ScreenWalk) {
     val visited = walk.stops.map { it.node.viewId }

@@ -16,6 +16,7 @@ class EmptyComposeRuleTest {
 
     @Test
     fun walkScreenWorksOnAnActivityTheTestLaunchesItself() {
+        assumeTalkBackWalksLongLists()
         ActivityScenario.launch(ListActivity::class.java).use {
             assertWalksEveryRow(akoe.walkScreen())
         }
