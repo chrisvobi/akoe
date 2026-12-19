@@ -80,7 +80,7 @@ The Play Store images for API 26 to 34 do not ship TalkBack; install "Android Ac
 Store first (API 26 and 28 get TalkBack 7.2, API 30 and 34 get 12.2). Keep the emulator's screen on during a run
 (`adb shell svc power stayon true` and `adb emu power ac on`): with the screen off TalkBack does not start.
 
-Akoe also runs for a secondary Android user or a work profile. TalkBack installed from the Play Store is installed
+Akoe also runs for a secondary Android user (work profiles are untested). TalkBack installed from the Play Store is installed
 for the main user only; `adb shell pm install-existing --user <id> com.google.android.marvin.talkback` adds it for
 another user. The first time TalkBack starts for a new user it can take longer than Akoe waits; run again.
 
