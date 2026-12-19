@@ -70,8 +70,7 @@ What differs on TalkBack 7.2 and 12.2:
   the end of a run, the tutorial says "TalkBack Disabled". It goes away when TalkBack is turned on again.
 - **Welcome screen (12.2):** when TalkBack 12.2 starts it can open "Welcome to TalkBack" with a prompt to allow phone
   calls. While the prompt covers the app, the Compose test rule waits for the app's screen and the run does not go on.
-  Dismiss the prompt, or grant the permission once before the run:
-  `adb shell pm grant com.google.android.marvin.talkback android.permission.READ_PHONE_STATE`.
+  Dismiss the prompt on the device.
 - **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off after a run. Android then does
   not start it again until the device restarts, and the next run fails with "TalkBack did not turn on touch
   exploration". Restart the emulator and run again.
