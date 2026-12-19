@@ -23,6 +23,7 @@ class KeyboardTest {
 
     @Test
     fun aWalkEndsWhereTalkBackMovesIntoTheKeyboardAndFocusThereIsNotTheApp() {
+        assumeTalkBack16("TalkBack before 16 (7.2, 12.2) never moves from a text field into the keyboard")
         akoe.session {
             focusOnTag("name")
             activate()

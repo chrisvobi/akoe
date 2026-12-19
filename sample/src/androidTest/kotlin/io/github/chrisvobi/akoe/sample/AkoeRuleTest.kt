@@ -9,11 +9,13 @@ import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.compose.ScreenWalk
 import io.github.chrisvobi.akoe.compose.assertSpeech
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import io.github.chrisvobi.akoe.core.AkoeDevice
 import io.github.chrisvobi.akoe.core.WalkEnd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,11 +30,13 @@ class AkoeRuleTest {
 
     @Test
     fun walkScreenReachesEveryRowWhileTalkBackScrollsTheListUnderTheComposeClock() {
+        assumeTalkBackWalksLongLists()
         assertWalksEveryRow(akoe.walkScreen())
     }
 
     @Test
     fun aWalkStartedMidListRewindsToTheTopFirst() {
+        assumeTalkBackWalksLongLists()
         assertWalksEveryRow(
             akoe.session {
                 focusOnTag("item-5")
@@ -43,6 +47,7 @@ class AkoeRuleTest {
 
     @Test
     fun aWalkAfterAnEdgePauseAtTheTopStillWalksEveryRow() {
+        assumeTalkBackWalksLongLists()
         assertWalksEveryRow(
             akoe.session {
                 focusOnTag("item-0")
@@ -64,6 +69,7 @@ class AkoeRuleTest {
 
     @Test
     fun assertSkipsAndItsCauseCoverARowThatScrolledOffScreenDuringTheWalk() {
+        assumeTalkBackWalksLongLists()
         val walk = akoe.walkScreen()
 
         compose.onNodeWithTag("item-0").assertDoesNotExist()
@@ -86,6 +92,15 @@ class AkoeRuleTest {
             back.assertIs(hasTestTag("item-2"))
         }
     }
+}
+
+internal fun assumeTalkBackWalksLongLists() = assumeTalkBack16(
+    "TalkBack before 16 (7.2, 12.2) can jump from a middle row of a long list to its last row, so the walk ends LOOP",
+)
+
+internal fun assumeTalkBack16(why: String) {
+    val major = Regex("""^TalkBack (\d+)\.""").find(AkoeDevice.description)?.groupValues?.get(1)?.toInt()
+    assumeTrue(why, (major ?: 16) >= 16)
 }
 
 internal fun assertWalksEveryRow(walk: ScreenWalk) {

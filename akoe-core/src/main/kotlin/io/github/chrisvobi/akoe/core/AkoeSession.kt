@@ -192,11 +192,21 @@ class AkoeSession internal constructor(
     /**
      * Moves TalkBack's focus straight to the node with this test tag, to set up a scenario. It bypasses
      * TalkBack's traversal, so it proves nothing about whether a user can reach the node. Throws
-     * `AkoeEnvironmentError` if no node has the tag or the node does not take focus.
+     * `AkoeEnvironmentError` if no node has the tag, the node does not take focus, or TalkBack moves focus
+     * elsewhere twice before it settles.
      */
     fun focusOnTag(tag: String) {
         if (driver.focused()?.viewId == tag) return
-        record("focus $tag", activation = false) { driver.focusTag(tag, config, pump, clock) }
+        // Why: TalkBack 7 focuses a new window's first node ~50 ms after it appears, even over Akoe's focus.
+        repeat(2) {
+            val step = record("focus $tag", activation = false) { driver.focusTag(tag, config, pump, clock) }
+            if (step.stop?.node?.viewId == tag) return
+        }
+        val thief = steps.last().stop?.node?.describe() ?: "no node"
+        throw AkoeEnvironmentError(
+            "TalkBack moved its focus from the node with testTag '$tag' to $thief twice after Akoe focused it. " +
+                "Something on screen keeps taking TalkBack focus.",
+        )
     }
 
     private fun warmUp(): Stop {

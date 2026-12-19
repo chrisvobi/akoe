@@ -24,6 +24,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
   APK from another Akoe version, TalkBack not starting, the app not authorized, the driver crashing or restarting
   during the run, the screen off, another app or a system dialog in front of the app) separately from accessibility
   failures. When Android does not start TalkBack again after it crashed, the error says to restart the device.
+- Akoe runs on devices with more than one Android user or a work profile, and for tests run as a secondary user.
 - `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
   step counts as finished (700 ms) and the longest a step may take (3 s). A step ends as soon as TalkBack has said
   the node and its usage hint, and a swipe TalkBack does not react to (its pause at the end of a screen) ends after
@@ -47,7 +48,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `Stop.says(...)` checks a stop's speech the same way, e.g. `navigateTo { it.says("Cancel") }`.
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
-  `focusOnTag` throws `AkoeEnvironmentError` when no node has the tag or the node does not take focus.
+  `focusOnTag` focuses the node again if TalkBack moves its focus elsewhere while it settles (TalkBack 7 focuses a
+  new window's first node), and throws `AkoeEnvironmentError` when no node has the tag, the node does not take
+  focus, or TalkBack moves focus away twice.
   When nothing at all follows `activate()` on a node with a click action for the step timeout, TalkBack missed the
   double tap: Akoe double-taps once more, and throws `AkoeEnvironmentError` if that is missed too. A node without a
   click action is never tapped twice.

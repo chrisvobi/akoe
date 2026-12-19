@@ -244,6 +244,40 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun focusOnTagFocusesAgainWhenTalkBackMovesFocusAwayWhileItSettles() {
+        driver.nodesByTag = mapOf("tag-2" to node(2))
+        var stolen = false
+        driver.onEvents = { fake ->
+            if (!stolen && fake.focused == node(2)) {
+                stolen = true
+                fake.focused = node(1)
+                fake.record { seq -> JournalEvent.Focused(seq, 0, node(1)) }
+            }
+        }
+
+        session.focusOnTag("tag-2")
+
+        assertEquals(node(2), session.currentFocus())
+        assertEquals(listOf(node(1), node(2)), session.timeline.map { it.stop?.node })
+    }
+
+    @Test
+    fun focusOnTagGivesUpWhenTalkBackKeepsMovingFocusAway() {
+        driver.nodesByTag = mapOf("tag-2" to node(2))
+        driver.onEvents = { fake ->
+            if (fake.focused == node(2)) {
+                fake.focused = node(1)
+                fake.record { seq -> JournalEvent.Focused(seq, 0, node(1)) }
+            }
+        }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.focusOnTag("tag-2") }
+
+        assertTrue(error.message, error.message!!.startsWith("TalkBack moved its focus from the node with testTag"))
+        assertEquals(2, session.timeline.size)
+    }
+
+    @Test
     fun focusOnTagDoesNothingWhenTheNodeHasFocusAlready() {
         driver.focused = node(2)
 

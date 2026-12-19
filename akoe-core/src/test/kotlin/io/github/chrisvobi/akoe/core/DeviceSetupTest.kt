@@ -271,6 +271,13 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun talkBackUidTakesTheFirstUidWhenTheDeviceHasSeveralUsers() {
+        responses["pm list packages -U $TALKBACK"] = "package:$TALKBACK uid:10183,1010183\r\n"
+
+        assertEquals(10183, setup.talkBackUid())
+    }
+
+    @Test
     fun talkBackUidFailsAsEnvironmentErrorWhenTalkBackIsMissing() {
         assertThrows(AkoeEnvironmentError::class.java) { setup.talkBackUid() }
     }
