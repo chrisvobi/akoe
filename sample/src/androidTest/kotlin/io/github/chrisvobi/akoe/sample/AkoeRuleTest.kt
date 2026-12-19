@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,12 +94,14 @@ class AkoeRuleTest {
     }
 }
 
-internal fun assumeTalkBackWalksLongLists() = assumeFalse(
-    "TalkBack 7 jumps from a middle row of a long list to its last row, so the walk ends LOOP",
-    talkBackMajor() == 7,
+internal fun assumeTalkBackWalksLongLists() = assumeTalkBack16(
+    "TalkBack before 16 (7.2, 12.2) can jump from a middle row of a long list to its last row, so the walk ends LOOP",
 )
 
-internal fun talkBackMajor() = Regex("""^TalkBack (\d+)\.""").find(AkoeDevice.description)?.groupValues?.get(1)?.toInt()
+internal fun assumeTalkBack16(why: String) {
+    val major = Regex("""^TalkBack (\d+)\.""").find(AkoeDevice.description)?.groupValues?.get(1)?.toInt()
+    assumeTrue(why, (major ?: 16) >= 16)
+}
 
 internal fun assertWalksEveryRow(walk: ScreenWalk) {
     val visited = walk.stops.map { it.node.viewId }
