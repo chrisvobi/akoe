@@ -42,9 +42,6 @@ text-to-speech settings after the run, even when a flavor or the command line se
 Only app modules (`com.android.application`) and runs without Android Test Orchestrator are supported; the build
 fails otherwise. Orchestrator runs each test in a new process, which would restart TalkBack for every test.
 
-`AkoeRule` wraps any Compose test rule: the `androidx.compose.ui.test.junit4` ones, or from Compose 1.13 on the
-`junit4.v2` ones that replace them (the sample uses `v2.createAndroidComposeRule`).
-
 ## Supported devices
 
 Checked by running the sample suite on Google Play emulator images:
@@ -89,7 +86,7 @@ real screens:
   through a dialog gesture by gesture, and where focus goes when it closes.
 - [AkoeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/AkoeRuleTest.kt) and
   [EmptyComposeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/EmptyComposeRuleTest.kt): a
-  long `LazyColumn` that TalkBack scrolls, with either Compose test rule.
+  long `LazyColumn` that TalkBack scrolls, with Compose 1.13's `junit4.v2` activity rule and the `junit4` empty rule.
 - [KeyboardTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/KeyboardTest.kt): a text field with the
   on-screen keyboard open.
 
