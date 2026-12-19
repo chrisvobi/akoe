@@ -29,7 +29,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
   the node and its usage hint, and a swipe TalkBack does not react to (its pause at the end of a screen) ends after
   the quiet time instead of the step timeout.
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule with it and declare only
-  `AkoeRule` as the `@get:Rule`. While Akoe waits for TalkBack it advances the Compose test clock, so
+  `AkoeRule` as the `@get:Rule`. It works with the `junit4` rules and with Compose 1.13's `junit4.v2` rules. While Akoe waits for TalkBack it advances the Compose test clock, so
   lists TalkBack scrolls keep animating. At the end of each test it closes the on-screen keyboard if the test left it
   open, so TalkBack does not announce it in the next test, or fails with `AkoeEnvironmentError` if it stays open.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"

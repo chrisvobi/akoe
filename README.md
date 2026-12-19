@@ -42,6 +42,9 @@ text-to-speech settings after the run, even when a flavor or the command line se
 Only app modules (`com.android.application`) and runs without Android Test Orchestrator are supported; the build
 fails otherwise. Orchestrator runs each test in a new process, which would restart TalkBack for every test.
 
+`AkoeRule` wraps any Compose test rule: the `androidx.compose.ui.test.junit4` ones, or from Compose 1.13 on the
+`junit4.v2` ones that replace them (the sample uses `v2.createAndroidComposeRule`).
+
 ## Supported devices
 
 Checked by running the sample suite on Google Play emulator images:
