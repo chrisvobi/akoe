@@ -47,13 +47,23 @@ class DeviceSetupTest {
         clock = FakeClock(),
     )
 
-    // Why: dumpsys lists every user's grants; user 0's are the opposite of the test user's.
-    private fun grants(notifications: Boolean, phone: Boolean) = listOf(0 to false, 10 to true)
-        .joinToString("") { (user, same) ->
-            "    User $user: installed=true\n      runtime permissions:\n" +
-                "        android.permission.POST_NOTIFICATIONS: granted=${notifications == same}, flags=[ USER_SET]\n" +
-                "        android.permission.READ_PHONE_STATE: granted=${phone == same}\n"
-        }
+    // Why: the layout of an API 34 dump; user 0's grants are the opposite of the test user's, whose block is not last.
+    private fun grants(notifications: Boolean, phone: Boolean) =
+        "Packages:\n  Package [$TALKBACK] (df787cb):\n    requested permissions:\n" +
+            "      android.permission.POST_NOTIFICATIONS\n" +
+            "    User 0: ceDataInode=329729 installed=true\n      installReason=4\n" +
+            "    User 10: ceDataInode=0 installed=true\n      installReason=0\n\n" +
+            "Queries:\n  queryable via interaction:\n    User 0:\n    User 10:\n\n" +
+            "Shared users:\n  SharedUser [com.google.android.marvin.feedback] (5749195):\n" +
+            "    install permissions:\n      android.permission.INTERNET: granted=true\n" +
+            listOf(10 to true, 0 to false).joinToString("") { (user, same) ->
+                "    User $user: \n      gids=[3003]\n      runtime permissions:\n" +
+                    "        android.permission.POST_NOTIFICATIONS: granted=${notifications == same}, " +
+                    "flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]\n" +
+                    "        android.permission.READ_PHONE_STATE: granted=${phone == same}, " +
+                    "flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]\n"
+            } +
+            "\nDexopt state:\n"
 
     private fun changes() = commands.filterNot { command -> reads.any(command::startsWith) }
 

@@ -35,10 +35,15 @@ internal data class Snapshot(val settings: Map<String, String>, val granted: Set
 
 private fun unset(value: String) = value == "null" || value.isEmpty()
 
-// Why: dumpsys lists every user's grants, each under "User <id>:".
+// Why: dumpsys has several "User <id>:" blocks per user; TalkBack's grants are in its shared user's, not the first.
 private fun granted(dump: String, user: Int): Set<String> {
-    val grants = dump.lines().map { it.trim() }
-        .dropWhile { !it.startsWith("User $user:") }.drop(1).takeWhile { !it.startsWith("User ") }
+    var owner: String? = null
+    val grants = dump.lines().filter { line ->
+        val trimmed = line.trim()
+        if (trimmed.startsWith("User ")) owner = trimmed.substringBefore(':')
+        if (!line.startsWith(" ")) owner = null
+        owner == "User $user"
+    }.map { it.trim() }
     return PERMISSIONS.filterTo(mutableSetOf()) { p -> grants.any { it.startsWith("$p: granted=true") } }
 }
 
