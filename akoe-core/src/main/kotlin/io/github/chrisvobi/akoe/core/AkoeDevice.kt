@@ -11,7 +11,8 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 
-private const val STARTUP_TIMEOUT_MS = 30_000L
+// Why: TalkBack's first start for a new Android user took ~4x a normal start (15 s, and 30 s on a busy emulator).
+private const val STARTUP_TIMEOUT_MS = 60_000L
 
 /**
  * Puts the device into Akoe's TalkBack state once per test run and restores it afterwards.

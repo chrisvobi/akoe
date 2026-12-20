@@ -78,7 +78,7 @@ Store first (API 26 and 28 get TalkBack 7.2, API 30 and 34 get 12.2). Keep the e
 
 Akoe also runs for a secondary Android user (work profiles are untested). TalkBack installed from the Play Store is installed
 for the main user only; `adb shell pm install-existing --user <id> com.google.android.marvin.talkback` adds it for
-another user. The first time TalkBack starts for a new user it can take longer than Akoe waits; run again.
+another user. The first run for a new user can fail while that user's apps are still starting; run again.
 
 ## Examples
 
