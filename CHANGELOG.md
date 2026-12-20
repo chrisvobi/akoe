@@ -11,6 +11,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
 
 ### Added
 
+- Akoe is published on Maven Central under `io.github.chrisvobi.akoe`: `akoe-core`, `akoe-compose`, the driver APK
+  `akoe-driver` (always signed with the same key, so a newer driver installs over an older one) and the Gradle plugin.
+  `akoe-compose` raises `espresso-core` to 3.7.0, which Android 16 needs.
 - Gradle plugin `io.github.chrisvobi.akoe`: apply it to the app module and it adds `akoe-compose` to the android
   tests, installs the driver APK before they run, lets the app see the driver (`<queries>` in the tested build
   type's manifest) and registers `AkoeRunListener` in the test APK's manifest, so a `listener` runner argument from a

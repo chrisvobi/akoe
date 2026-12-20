@@ -9,7 +9,7 @@ Report them privately through GitHub's
 (repository **Security** tab → **Report a vulnerability**). Include what you found, how to
 reproduce it, and the affected Akoe version.
 
-You can expect an acknowledgement within 7 days. Once the issue is confirmed, a fix is prepared
+Once the issue is confirmed, a fix is prepared
 privately and released with a changelog entry under **Security**; reporters are credited unless
 they prefer otherwise.
 
