@@ -33,6 +33,15 @@ internal data class Snapshot(val settings: Map<String, String>, val granted: Set
     }
 }
 
+private fun unset(value: String) = value == "null" || value.isEmpty()
+
+// Why: dumpsys lists every user's grants, each under "User <id>:".
+private fun granted(dump: String, user: Int): Set<String> {
+    val grants = dump.lines().map { it.trim() }
+        .dropWhile { !it.startsWith("User $user:") }.drop(1).takeWhile { !it.startsWith("User ") }
+    return PERMISSIONS.filterTo(mutableSetOf()) { p -> grants.any { it.startsWith("$p: granted=true") } }
+}
+
 // Why: each parameter is a device seam the JVM tests replace.
 @Suppress("LongParameterList")
 internal class DeviceSetup(
@@ -56,19 +65,12 @@ internal class DeviceSetup(
         val cleaned = current.mapValues { (key, value) -> withoutLeftovers(key, value) }
         val leftovers = cleaned != current
         // Why: no leftovers means a stale file, unless the service list is unset: a restore killed mid-way leaves that.
-        val unfinished = leftovers || current.getValue(SERVICES).let { it == "null" || it.isEmpty() }
+        val unfinished = leftovers || unset(current.getValue(SERVICES))
         val saved = if (unfinished) Snapshot.decode(shell("cat $file")) else null
         return saved ?: Snapshot(
             settings = cleaned,
             // Why: with leftovers the grants are the ones Akoe gave, so they must be revoked.
-            granted = if (leftovers) {
-                emptySet()
-            } else {
-                // Why: dumpsys lists every user's grants, each under "User <id>:".
-                val grants = shell("dumpsys package $TALKBACK").lines().map { it.trim() }
-                    .dropWhile { !it.startsWith("User $user:") }.drop(1).takeWhile { !it.startsWith("User ") }
-                PERMISSIONS.filterTo(mutableSetOf()) { p -> grants.any { it.startsWith("$p: granted=true") } }
-            },
+            granted = if (leftovers) emptySet() else granted(shell("dumpsys package $TALKBACK"), user),
         ).also {
             // Why: there is no shell to parse quotes or spaces; sh -c gets one word and ${IFS} becomes the space.
             shell("sh -c echo\${IFS}${it.encode()}>$file")
@@ -116,8 +118,7 @@ internal class DeviceSetup(
         // Why: revoked first, so a kill before the speech engine is back still leaves leftovers that keep the file.
         (PERMISSIONS - saved.granted).forEach { shell("pm revoke --user $user $TALKBACK $it") }
         saved.settings.forEach { (key, value) ->
-            val unset = value == "null" || value.isEmpty()
-            shell(if (unset) "settings delete secure $key" else "settings put secure $key $value")
+            shell(if (unset(value)) "settings delete secure $key" else "settings put secure $key $value")
         }
         driverBroadcast("REVOKE")
         shell("rm -f $file")
