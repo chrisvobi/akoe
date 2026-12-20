@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
+import android.os.Process
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,6 +41,7 @@ object AkoeDevice {
             driverConnected = ::driverConnected,
             timeoutMs = STARTUP_TIMEOUT_MS,
             apiLevel = Build.VERSION.SDK_INT,
+            user = Process.myUid() / PER_USER_RANGE,
         )
     }
 

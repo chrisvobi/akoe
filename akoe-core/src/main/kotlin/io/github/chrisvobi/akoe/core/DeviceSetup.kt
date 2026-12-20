@@ -43,6 +43,7 @@ internal class DeviceSetup(
     private val driverConnected: () -> Boolean,
     private val timeoutMs: Long,
     private val apiLevel: Int,
+    private val user: Int,
     private val clock: Clock = MonotonicClock,
 ) {
     fun snapshot(): Snapshot {
@@ -60,8 +61,10 @@ internal class DeviceSetup(
             granted = if (leftovers) {
                 emptySet()
             } else {
-                val dump = shell("dumpsys package $TALKBACK")
-                PERMISSIONS.filterTo(mutableSetOf()) { "$it: granted=true" in dump }
+                // Why: dumpsys lists every user's grants, each under "User <id>:".
+                val grants = shell("dumpsys package $TALKBACK").lines().map { it.trim() }
+                    .dropWhile { !it.startsWith("User $user:") }.drop(1).takeWhile { !it.startsWith("User ") }
+                PERMISSIONS.filterTo(mutableSetOf()) { p -> grants.any { it.startsWith("$p: granted=true") } }
             },
         ).also {
             // Why: there is no shell to parse quotes or spaces; sh -c gets one word and ${IFS} becomes the space.
@@ -83,7 +86,7 @@ internal class DeviceSetup(
 
     fun enable() {
         shell("settings put secure $TTS $DRIVER")
-        PERMISSIONS.forEach { shell("pm grant $TALKBACK $it") }
+        PERMISSIONS.forEach { shell("pm grant --user $user $TALKBACK $it") }
         if (!stopTalkBack()) {
             throw AkoeEnvironmentError(
                 "TalkBack did not stop while restarting it to use the Akoe speech engine. (waited $timeoutMs ms; " +
@@ -108,7 +111,7 @@ internal class DeviceSetup(
     fun restore(saved: Snapshot) {
         stopTalkBack()
         // Why: revoked first, so a kill before the speech engine is back still leaves leftovers that keep the file.
-        (PERMISSIONS - saved.granted).forEach { shell("pm revoke $TALKBACK $it") }
+        (PERMISSIONS - saved.granted).forEach { shell("pm revoke --user $user $TALKBACK $it") }
         saved.settings.forEach { (key, value) ->
             val unset = value == "null" || value.isEmpty()
             shell(if (unset) "settings delete secure $key" else "settings put secure $key $value")

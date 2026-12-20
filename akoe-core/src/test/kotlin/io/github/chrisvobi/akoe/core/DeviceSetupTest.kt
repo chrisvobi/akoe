@@ -16,8 +16,7 @@ class DeviceSetupTest {
         "settings get secure accessibility_enabled" to "0\n",
         "settings get secure tts_default_synth" to "com.google.android.tts\n",
         "dumpsys package $TALKBACK" to
-            "    versionName=16.0.0\n    android.permission.POST_NOTIFICATIONS: granted=false\n" +
-            "    android.permission.READ_PHONE_STATE: granted=true",
+            "    versionName=16.0.0\n" + grants(notifications = false, phone = true),
         "am broadcast -a $DRIVER.AUTHORIZE" to "Broadcast completed: result=-1, data=\"ok\"",
     )
     private val reads = listOf("pm list", "settings get", "dumpsys", "cat ")
@@ -43,8 +42,17 @@ class DeviceSetupTest {
         driverConnected = { driverConnected },
         timeoutMs = 0,
         apiLevel = 36,
+        user = 10,
         clock = FakeClock(),
     )
+
+    // Why: dumpsys lists every user's grants; user 0's are the opposite of the test user's.
+    private fun grants(notifications: Boolean, phone: Boolean) = listOf(0 to false, 10 to true)
+        .joinToString("") { (user, same) ->
+            "    User $user: installed=true\n      runtime permissions:\n" +
+                "        android.permission.POST_NOTIFICATIONS: granted=${notifications == same}, flags=[ USER_SET]\n" +
+                "        android.permission.READ_PHONE_STATE: granted=${phone == same}\n"
+        }
 
     private fun changes() = commands.filterNot { command -> reads.any(command::startsWith) }
 
@@ -88,8 +96,8 @@ class DeviceSetupTest {
         assertEquals(
             listOf(
                 "settings put secure tts_default_synth $DRIVER",
-                "pm grant $TALKBACK android.permission.POST_NOTIFICATIONS",
-                "pm grant $TALKBACK android.permission.READ_PHONE_STATE",
+                "pm grant --user 10 $TALKBACK android.permission.POST_NOTIFICATIONS",
+                "pm grant --user 10 $TALKBACK android.permission.READ_PHONE_STATE",
                 "settings delete secure enabled_accessibility_services",
                 "settings put secure enabled_accessibility_services $bothServices",
                 "settings put secure accessibility_enabled 1",
@@ -196,12 +204,12 @@ class DeviceSetupTest {
 
     @Test
     fun aKilledRunRestoresTheSavedSnapshotNotTheLeftovers() {
-        responses["dumpsys package $TALKBACK"] = "android.permission.POST_NOTIFICATIONS: granted=false"
+        responses["dumpsys package $TALKBACK"] = grants(notifications = false, phone = false)
         val original = setup.snapshot()
         responses["settings get secure enabled_accessibility_services"] = "$bothServices\n"
         responses["settings get secure tts_default_synth"] = "$DRIVER\n"
         responses["settings get secure accessibility_enabled"] = "1\n"
-        responses["dumpsys package $TALKBACK"] = "android.permission.POST_NOTIFICATIONS: granted=true"
+        responses["dumpsys package $TALKBACK"] = grants(notifications = true, phone = true)
 
         assertEquals(original, setup.snapshot())
     }
@@ -232,7 +240,7 @@ class DeviceSetupTest {
     @Test
     fun anUnreadableSavedSnapshotFallsBackToDroppingTheLeftovers() {
         responses["settings get secure tts_default_synth"] = "$DRIVER\n"
-        responses["dumpsys package $TALKBACK"] = "android.permission.POST_NOTIFICATIONS: granted=true"
+        responses["dumpsys package $TALKBACK"] = grants(notifications = true, phone = true)
         savedFile = "not a snapshot"
 
         val snapshot = setup.snapshot()
@@ -251,7 +259,7 @@ class DeviceSetupTest {
         assertEquals(
             listOf(
                 "settings delete secure enabled_accessibility_services",
-                "pm revoke $TALKBACK android.permission.POST_NOTIFICATIONS",
+                "pm revoke --user 10 $TALKBACK android.permission.POST_NOTIFICATIONS",
                 "settings put secure tts_default_synth com.google.android.tts",
                 "settings delete secure enabled_accessibility_services",
                 "settings put secure accessibility_enabled 0",
@@ -265,8 +273,7 @@ class DeviceSetupTest {
 
     @Test
     fun restoreKeepsGrantsThatExistedBefore() {
-        responses["dumpsys package $TALKBACK"] =
-            "android.permission.POST_NOTIFICATIONS: granted=true\nandroid.permission.READ_PHONE_STATE: granted=true"
+        responses["dumpsys package $TALKBACK"] = grants(notifications = true, phone = true)
 
         setup.restore(setup.snapshot())
 
