@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.dokka)
+    alias(libs.plugins.maven.publish)
 }
 
 android {
@@ -33,7 +34,9 @@ detekt {
 dependencies {
     api(project(":akoe-core"))
     api(libs.compose.ui.test.junit4)
-    implementation(libs.espresso.core)
+    constraints {
+        api(libs.espresso.core) { because("ui-test-junit4 1.7.0 brings espresso-core 3.5.0") }
+    }
     testImplementation(libs.junit)
     testImplementation(testFixtures(project(":akoe-core")))
 }

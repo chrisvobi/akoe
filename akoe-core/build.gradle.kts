@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.dokka)
+    alias(libs.plugins.maven.publish)
 }
 
 android {
@@ -33,4 +34,12 @@ dependencies {
     api(libs.junit)
     implementation(libs.androidx.test.runner)
     testImplementation(libs.json)
+}
+
+afterEvaluate {
+    components.named<AdhocComponentWithVariants>("release") {
+        listOf("Api", "Runtime").forEach {
+            withVariantsFromConfiguration(configurations["releaseTestFixturesVariantRelease${it}Publication"]) { skip() }
+        }
+    }
 }
