@@ -42,8 +42,9 @@ text-to-speech settings after the run, even when a flavor or the command line se
 Only app modules (`com.android.application`) and runs without Android Test Orchestrator are supported; the build
 fails otherwise. Orchestrator runs each test in a new process, which would restart TalkBack for every test.
 
-Akoe is published on Maven Central under `io.github.chrisvobi.akoe`, so `pluginManagement` and
-`dependencyResolutionManagement` need `mavenCentral()` in their repositories, as new Android projects have.
+Akoe is published to Maven Central under `io.github.chrisvobi.akoe` (from the first release on), so
+`pluginManagement` and `dependencyResolutionManagement` need `mavenCentral()` in their repositories, as new Android
+projects have.
 
 To test composables in a library module (`com.android.library`), set Akoe up by hand: add
 `androidTestImplementation("io.github.chrisvobi.akoe:akoe-compose:<version>")` and
