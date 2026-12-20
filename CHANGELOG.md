@@ -16,10 +16,13 @@ minor releases may contain breaking changes; they are always listed under **Chan
   type's manifest) and registers `AkoeRunListener` in the test APK's manifest, so a `listener` runner argument from a
   product flavor or the command line does not replace it. It fails the build on any module that is not an Android app
   and for Android Test Orchestrator, which would restart TalkBack for every test. It needs Gradle 8.11 or newer.
-- `AkoeRunListener` restores TalkBack, accessibility and text-to-speech settings, and TalkBack's notification
-  permission, when the test run ends. Akoe saves the original settings on the device, so a run after a killed run
-  still restores the settings from before the killed run. The Gradle plugin registers it; without the plugin, pass
-  the instrumentation argument `listener=io.github.chrisvobi.akoe.core.AkoeRunListener`.
+- Akoe allows TalkBack's notification and phone permissions for the run, so TalkBack's permission prompts (TalkBack
+  12.2 asks for the phone one on every start) never cover the app under test.
+- `AkoeRunListener` restores TalkBack, accessibility and text-to-speech settings, and TalkBack's notification and
+  phone permissions, when the test run ends. Akoe saves the original settings on the device, so a run after a killed run
+  still restores the settings from before the killed run, even one killed while restoring. The Gradle plugin
+  registers it; without the plugin, pass the instrumentation argument
+  `listener=io.github.chrisvobi.akoe.core.AkoeRunListener`.
 - `AkoeEnvironmentError` reports device setup problems (TalkBack or the driver missing, a driver
   APK from another Akoe version, TalkBack not starting, the app not authorized, the driver crashing or restarting
   during the run, the screen off, another app or a system dialog in front of the app) separately from accessibility

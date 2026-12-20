@@ -7,27 +7,44 @@ internal const val DRIVER = "io.github.chrisvobi.akoe.driver"
 
 private const val TALKBACK_SERVICE = "$TALKBACK/$TALKBACK.TalkBackService"
 private const val DRIVER_SERVICE = "$DRIVER/$DRIVER.DriverService"
-private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+
+// Why: TalkBack asks for these in a prompt that covers the app; 12.2 asks for the phone one on every start.
+private val PERMISSIONS = listOf("android.permission.POST_NOTIFICATIONS", "android.permission.READ_PHONE_STATE")
 private const val SERVICES = "enabled_accessibility_services"
 private const val TTS = "tts_default_synth"
-internal const val SAVED = "/data/local/tmp/akoe-snapshot"
-private const val GRANTED = "notifications"
+private const val SAVED = "/data/local/tmp/akoe-snapshot"
+private const val GRANTED = "granted"
 
 // Why: restore order: TalkBack reads its engine at start; Android rewrites accessibility_enabled on service changes.
 private val SETTINGS = listOf(TTS, SERVICES, "accessibility_enabled")
 
-internal data class Snapshot(val settings: Map<String, String>, val notificationsGranted: Boolean) {
+internal data class Snapshot(val settings: Map<String, String>, val granted: Set<String>) {
     fun encode(): String = Base64.getEncoder().encodeToString(
-        (settings + (GRANTED to notificationsGranted.toString())).entries.joinToString("\n").toByteArray(),
+        (settings + (GRANTED to granted.joinToString(","))).entries.joinToString("\n").toByteArray(),
     )
 
     companion object {
         fun decode(text: String): Snapshot? = runCatching {
             val values = String(Base64.getDecoder().decode(text.trim())).lines()
                 .associate { it.substringBefore('=') to it.substringAfter('=') }
-            Snapshot(SETTINGS.associateWith(values::getValue), values.getValue(GRANTED).toBooleanStrict())
+            val granted = values.getValue(GRANTED).split(',').filterTo(mutableSetOf()) { it in PERMISSIONS }
+            Snapshot(SETTINGS.associateWith(values::getValue), granted)
         }.getOrNull()
     }
+}
+
+private fun unset(value: String) = value == "null" || value.isEmpty()
+
+// Why: dumpsys has several "User <id>:" blocks per user; TalkBack's grants are in its shared user's, not the first.
+private fun granted(dump: String, user: Int): Set<String> {
+    var owner: String? = null
+    val grants = dump.lines().filter { line ->
+        val trimmed = line.trim()
+        if (trimmed.startsWith("User ")) owner = trimmed.substringBefore(':')
+        if (!line.startsWith(" ")) owner = null
+        owner == "User $user"
+    }.map { it.trim() }
+    return PERMISSIONS.filterTo(mutableSetOf()) { p -> grants.any { it.startsWith("$p: granted=true") } }
 }
 
 // Why: each parameter is a device seam the JVM tests replace.
@@ -40,24 +57,28 @@ internal class DeviceSetup(
     private val driverConnected: () -> Boolean,
     private val timeoutMs: Long,
     private val apiLevel: Int,
+    private val user: Int,
     private val clock: Clock = MonotonicClock,
 ) {
+    // Why: /data/local/tmp is shared by all users, but the settings and grants in the file are one user's.
+    private val file = "$SAVED-$user"
+
     fun snapshot(): Snapshot {
         requireInstalled(TALKBACK, "TalkBack", "Use an emulator image with Google Play, or install TalkBack.")
         requireInstalled(DRIVER, "The Akoe driver", "Install the driver APK before running the tests.")
         val current = SETTINGS.associateWith { shell("settings get secure $it").trim() }
         val cleaned = current.mapValues { (key, value) -> withoutLeftovers(key, value) }
         val leftovers = cleaned != current
-        // Why: without the driver's leftovers the device was restored since the file was written, so it is stale.
-        val saved = if (leftovers) Snapshot.decode(shell("cat $SAVED")) else null
+        // Why: no leftovers means a stale file, unless the service list is unset: a restore killed mid-way leaves that.
+        val unfinished = leftovers || unset(current.getValue(SERVICES))
+        val saved = if (unfinished) Snapshot.decode(shell("cat $file")) else null
         return saved ?: Snapshot(
             settings = cleaned,
-            // Why: with leftovers the grant is the one Akoe gave, so it must be revoked.
-            notificationsGranted = !leftovers &&
-                shell("dumpsys package $TALKBACK").contains("$POST_NOTIFICATIONS: granted=true"),
+            // Why: with leftovers the grants are the ones Akoe gave, so they must be revoked.
+            granted = if (leftovers) emptySet() else granted(shell("dumpsys package $TALKBACK"), user),
         ).also {
             // Why: there is no shell to parse quotes or spaces; sh -c gets one word and ${IFS} becomes the space.
-            shell("sh -c echo\${IFS}${it.encode()}>$SAVED")
+            shell("sh -c echo\${IFS}${it.encode()}>$file")
         }
     }
 
@@ -75,8 +96,7 @@ internal class DeviceSetup(
 
     fun enable() {
         shell("settings put secure $TTS $DRIVER")
-        // Why: otherwise TalkBack's notification prompt can cover the app under test.
-        shell("pm grant $TALKBACK $POST_NOTIFICATIONS")
+        PERMISSIONS.forEach { shell("pm grant --user $user $TALKBACK $it") }
         if (!stopTalkBack()) {
             throw AkoeEnvironmentError(
                 "TalkBack did not stop while restarting it to use the Akoe speech engine. (waited $timeoutMs ms; " +
@@ -101,13 +121,12 @@ internal class DeviceSetup(
     fun restore(saved: Snapshot) {
         stopTalkBack()
         // Why: revoked first, so a kill before the speech engine is back still leaves leftovers that keep the file.
-        if (!saved.notificationsGranted) shell("pm revoke $TALKBACK $POST_NOTIFICATIONS")
+        (PERMISSIONS - saved.granted).forEach { shell("pm revoke --user $user $TALKBACK $it") }
         saved.settings.forEach { (key, value) ->
-            val unset = value == "null" || value.isEmpty()
-            shell(if (unset) "settings delete secure $key" else "settings put secure $key $value")
+            shell(if (unset(value)) "settings delete secure $key" else "settings put secure $key $value")
         }
         driverBroadcast("REVOKE")
-        shell("rm -f $SAVED")
+        shell("rm -f $file")
     }
 
     val device: String by lazy {

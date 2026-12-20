@@ -8,7 +8,7 @@ internal const val PROTOCOL_VERSION = 6
 private const val BOUNDS_EDGES = 4
 
 // Why: a UID is userId * 100 000 + appId, and `pm list packages -U` reports the UID of user 0.
-private const val PER_USER_RANGE = 100_000
+internal const val PER_USER_RANGE = 100_000
 
 internal class RemoteDriverClient(
     private val transport: (method: String, arg: String?) -> String?,

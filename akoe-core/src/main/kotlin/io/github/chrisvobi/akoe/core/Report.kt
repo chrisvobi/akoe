@@ -107,10 +107,11 @@ private fun TimelineStep.json() = JSONObject()
     .put("moved", moved)
     .put("timedOut", timedOut)
     .put("error", error)
-    .put("stop", stop?.let { JSONObject().put("node", it.node.json()).put("speech", JSONArray(it.speech)) })
+    .put("stop", stop?.let { JSONObject().put("node", it.node.json(flags = true)).put("speech", JSONArray(it.speech)) })
     .put("events", JSONArray(events.map { it.json() }))
 
-private fun FocusedNode.json() = JSONObject()
+// Why: the driver reads these flags only for the focused node; journal events never carry them.
+private fun FocusedNode.json(flags: Boolean = false) = JSONObject()
     .put("identity", identity)
     .put("viewId", viewId)
     .put("packageName", packageName)
@@ -120,8 +121,7 @@ private fun FocusedNode.json() = JSONObject()
     .put("bounds", JSONArray(listOf(bounds.left, bounds.top, bounds.right, bounds.bottom)))
     .put("windowId", windowId)
     .put("composeId", composeId)
-    .put("isCompose", isCompose)
-    .put("isKeyboard", isKeyboard)
+    .apply { if (flags) put("isCompose", isCompose).put("isKeyboard", isKeyboard) }
 
 private fun JournalEvent.json(): JSONObject {
     val json = JSONObject().put("seq", seq).put("elapsedRealtimeMs", time)

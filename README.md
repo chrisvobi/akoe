@@ -68,9 +68,6 @@ What differs on TalkBack 7.2 and 12.2:
   Android 9, some on Android 8.0, about one in ten on TalkBack 12.2. Real users of these versions hear the same order.
 - **Tutorial (7.2):** the first time TalkBack 7.2 is turned on it opens its tutorial; when Akoe turns TalkBack off at
   the end of a run, the tutorial says "TalkBack Disabled". It goes away when TalkBack is turned on again.
-- **Welcome screen (12.2):** when TalkBack 12.2 starts it can open "Welcome to TalkBack" with a prompt to allow phone
-  calls. While the prompt covers the app, the Compose test rule waits for the app's screen and the run does not go on.
-  Dismiss the prompt on the device.
 - **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off after a run. Android then does
   not start it again until the device restarts, and the next run fails with "TalkBack did not turn on touch
   exploration". Restart the emulator and run again.
@@ -81,7 +78,7 @@ Store first (API 26 and 28 get TalkBack 7.2, API 30 and 34 get 12.2). Keep the e
 
 Akoe also runs for a secondary Android user (work profiles are untested). TalkBack installed from the Play Store is installed
 for the main user only; `adb shell pm install-existing --user <id> com.google.android.marvin.talkback` adds it for
-another user. The first time TalkBack starts for a new user it can take longer than Akoe waits; run again.
+another user. The first run for a new user can fail while that user's apps are still starting; run again.
 
 ## Examples
 
