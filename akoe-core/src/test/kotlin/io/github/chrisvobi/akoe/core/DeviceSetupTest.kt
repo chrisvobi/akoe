@@ -206,15 +206,24 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun aRunKilledBetweenRestoringTheSpeechEngineAndTheServicesKeepsTalkBackOn() {
+        responses["settings get secure enabled_accessibility_services"] = "$TALKBACK/$TALKBACK.TalkBackService\n"
+        val original = setup.snapshot()
+        responses["settings get secure enabled_accessibility_services"] = "null\n"
+
+        assertEquals(original, setup.snapshot())
+    }
+
+    @Test
     fun aSavedSnapshotIsStaleWhenTheDeviceHasNoLeftovers() {
-        responses["settings get secure enabled_accessibility_services"] = "\n"
+        responses["settings get secure enabled_accessibility_services"] = "other/.Service\n"
         val old = setup.snapshot().copy(notificationsGranted = true)
         savedFile = old.copy(settings = old.settings + ("tts_default_synth" to "old.engine")).encode()
 
         val snapshot = setup.snapshot()
 
         assertEquals("com.google.android.tts", snapshot.settings["tts_default_synth"])
-        assertEquals("", snapshot.settings["enabled_accessibility_services"])
+        assertEquals("other/.Service", snapshot.settings["enabled_accessibility_services"])
         assertEquals(snapshot, Snapshot.decode(savedFile!!))
         assertTrue(commands.none { it.startsWith("cat ") })
     }

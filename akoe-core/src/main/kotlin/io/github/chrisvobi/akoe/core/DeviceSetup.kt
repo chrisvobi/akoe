@@ -48,8 +48,9 @@ internal class DeviceSetup(
         val current = SETTINGS.associateWith { shell("settings get secure $it").trim() }
         val cleaned = current.mapValues { (key, value) -> withoutLeftovers(key, value) }
         val leftovers = cleaned != current
-        // Why: without the driver's leftovers the device was restored since the file was written, so it is stale.
-        val saved = if (leftovers) Snapshot.decode(shell("cat $SAVED")) else null
+        // Why: no leftovers means a stale file, unless the service list is unset: a restore killed mid-way leaves that.
+        val unfinished = leftovers || current.getValue(SERVICES).let { it == "null" || it.isEmpty() }
+        val saved = if (unfinished) Snapshot.decode(shell("cat $SAVED")) else null
         return saved ?: Snapshot(
             settings = cleaned,
             // Why: with leftovers the grant is the one Akoe gave, so it must be revoked.
