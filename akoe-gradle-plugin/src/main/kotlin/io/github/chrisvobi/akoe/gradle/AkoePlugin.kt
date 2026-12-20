@@ -11,6 +11,7 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 
 private const val GROUP = "io.github.chrisvobi.akoe"
 private const val DRIVER_PACKAGE = "io.github.chrisvobi.akoe.driver"
@@ -78,6 +79,7 @@ private fun manifest(project: Project, name: String, dir: String, body: Provider
         it.manifest.set(project.layout.buildDirectory.file("$dir/AndroidManifest.xml"))
     }
 
+@DisableCachingByDefault(because = "Writes one small file; a cache lookup costs more")
 internal abstract class GeneratedManifest : DefaultTask() {
     @get:Input
     abstract val body: Property<String>

@@ -52,3 +52,7 @@ dependencies {
 tasks.named("build") {
     dependsOn(gradle.includedBuild("akoe-gradle-plugin").task(":build"))
 }
+
+listOf("publishToMavenLocal", "publishToMavenCentral").forEach { name ->
+    tasks.register(name) { dependsOn(gradle.includedBuild("akoe-gradle-plugin").task(":$name")) }
+}

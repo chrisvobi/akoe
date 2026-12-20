@@ -6,10 +6,44 @@ plugins {
     `java-gradle-plugin`
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.maven.publish)
 }
 
-group = "io.github.chrisvobi.akoe"
-version = Properties().apply { file("../gradle.properties").reader().use(::load) }.getProperty("VERSION_NAME")
+val akoeProperties = Properties().apply { file("../gradle.properties").reader().use(::load) }
+fun akoe(key: String): String = akoeProperties.getProperty(key)
+
+group = akoe("GROUP")
+version = akoe("VERSION_NAME")
+
+mavenPublishing {
+    publishToMavenCentral()
+    signAllPublications()
+    pom {
+        name.set("Akoe Gradle plugin")
+        description.set("Sets up an Android app module for Akoe tests: driver install, package visibility, run listener.")
+        url.set(akoe("POM_URL"))
+        inceptionYear.set(akoe("POM_INCEPTION_YEAR"))
+        licenses {
+            license {
+                name.set(akoe("POM_LICENSE_NAME"))
+                url.set(akoe("POM_LICENSE_URL"))
+                distribution.set(akoe("POM_LICENSE_DIST"))
+            }
+        }
+        developers {
+            developer {
+                id.set(akoe("POM_DEVELOPER_ID"))
+                name.set(akoe("POM_DEVELOPER_NAME"))
+                url.set(akoe("POM_DEVELOPER_URL"))
+            }
+        }
+        scm {
+            url.set(akoe("POM_SCM_URL"))
+            connection.set(akoe("POM_SCM_CONNECTION"))
+            developerConnection.set(akoe("POM_SCM_DEV_CONNECTION"))
+        }
+    }
+}
 
 gradlePlugin {
     plugins.create("akoe") {
