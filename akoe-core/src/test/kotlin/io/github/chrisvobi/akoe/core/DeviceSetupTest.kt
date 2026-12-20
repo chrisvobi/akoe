@@ -1,7 +1,6 @@
 package io.github.chrisvobi.akoe.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +16,8 @@ class DeviceSetupTest {
         "settings get secure accessibility_enabled" to "0\n",
         "settings get secure tts_default_synth" to "com.google.android.tts\n",
         "dumpsys package $TALKBACK" to
-            "    versionName=16.0.0\n    android.permission.POST_NOTIFICATIONS: granted=false",
+            "    versionName=16.0.0\n    android.permission.POST_NOTIFICATIONS: granted=false\n" +
+            "    android.permission.READ_PHONE_STATE: granted=true",
         "am broadcast -a $DRIVER.AUTHORIZE" to "Broadcast completed: result=-1, data=\"ok\"",
     )
     private val reads = listOf("pm list", "settings get", "dumpsys", "cat ")
@@ -60,7 +60,7 @@ class DeviceSetupTest {
             ),
             snapshot.settings,
         )
-        assertFalse(snapshot.notificationsGranted)
+        assertEquals(setOf("android.permission.READ_PHONE_STATE"), snapshot.granted)
     }
 
     @Test
@@ -89,6 +89,7 @@ class DeviceSetupTest {
             listOf(
                 "settings put secure tts_default_synth $DRIVER",
                 "pm grant $TALKBACK android.permission.POST_NOTIFICATIONS",
+                "pm grant $TALKBACK android.permission.READ_PHONE_STATE",
                 "settings delete secure enabled_accessibility_services",
                 "settings put secure enabled_accessibility_services $bothServices",
                 "settings put secure accessibility_enabled 1",
@@ -217,7 +218,7 @@ class DeviceSetupTest {
     @Test
     fun aSavedSnapshotIsStaleWhenTheDeviceHasNoLeftovers() {
         responses["settings get secure enabled_accessibility_services"] = "other/.Service\n"
-        val old = setup.snapshot().copy(notificationsGranted = true)
+        val old = setup.snapshot().copy(granted = emptySet())
         savedFile = old.copy(settings = old.settings + ("tts_default_synth" to "old.engine")).encode()
 
         val snapshot = setup.snapshot()
@@ -237,7 +238,7 @@ class DeviceSetupTest {
         val snapshot = setup.snapshot()
 
         assertEquals("null", snapshot.settings["tts_default_synth"])
-        assertFalse(snapshot.notificationsGranted)
+        assertEquals(emptySet<String>(), snapshot.granted)
     }
 
     @Test
@@ -263,8 +264,9 @@ class DeviceSetupTest {
     }
 
     @Test
-    fun restoreKeepsANotificationGrantThatExistedBefore() {
-        responses["dumpsys package $TALKBACK"] = "android.permission.POST_NOTIFICATIONS: granted=true"
+    fun restoreKeepsGrantsThatExistedBefore() {
+        responses["dumpsys package $TALKBACK"] =
+            "android.permission.POST_NOTIFICATIONS: granted=true\nandroid.permission.READ_PHONE_STATE: granted=true"
 
         setup.restore(setup.snapshot())
 
