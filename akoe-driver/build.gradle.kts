@@ -68,8 +68,9 @@ publishing {
 
 val releaseWithoutKey = !hasReleaseKey && !version.toString().endsWith("-SNAPSHOT")
 tasks.matching { it is Sign || it is AbstractPublishToMaven }.configureEach {
+    val remote = this is PublishToMavenRepository
     doFirst {
-        if (releaseWithoutKey) {
+        if (releaseWithoutKey || remote && !hasReleaseKey) {
             throw GradleException(
                 "Publishing akoe-driver $version needs the release signing key: set akoeDriverKeystore, " +
                     "akoeDriverKeystorePassword, akoeDriverKeyAlias and akoeDriverKeyPassword in ~/.gradle/gradle.properties.",
