@@ -6,7 +6,7 @@ plugins {
 }
 
 val releaseKey = listOf("akoeDriverKeystore", "akoeDriverKeystorePassword", "akoeDriverKeyAlias", "akoeDriverKeyPassword")
-    .map { providers.gradleProperty(it).orNull }
+    .map { providers.gradleProperty(it).orNull?.takeIf(String::isNotBlank) }
 val hasReleaseKey = releaseKey.all { it != null }
 
 android {
@@ -17,9 +17,11 @@ android {
         minSdk = 26
         targetSdk = 36
         versionName = version.toString()
-        versionCode = versionName!!.removeSuffix("-SNAPSHOT").split('.').map(String::toInt)
-            .also { require(it.size == 3) { "VERSION_NAME must be X.Y.Z[-SNAPSHOT], was $versionName" } }
-            .let { (major, minor, patch) -> major * 1_000_000 + minor * 1_000 + patch }
+        val parts = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})(-SNAPSHOT)?""").matchEntire(versionName!!)
+        requireNotNull(parts) { "VERSION_NAME must be X.Y.Z[-SNAPSHOT] with each part below 1000, was $versionName" }
+        versionCode = parts.destructured.let { (major, minor, patch) ->
+            major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
+        }
     }
     signingConfigs {
         if (hasReleaseKey) {
@@ -70,6 +72,7 @@ val driverVersion = version.toString()
 tasks.matching { it is Sign || it is AbstractPublishToMaven }.configureEach {
     val blocked = !hasReleaseKey && (this is PublishToMavenRepository || !driverVersion.endsWith("-SNAPSHOT"))
     val message = "Publishing akoe-driver $driverVersion needs the release signing key: set akoeDriverKeystore, " +
-        "akoeDriverKeystorePassword, akoeDriverKeyAlias and akoeDriverKeyPassword in ~/.gradle/gradle.properties."
+        "akoeDriverKeystorePassword, akoeDriverKeyAlias and akoeDriverKeyPassword in ~/.gradle/gradle.properties " +
+        "(akoeDriverKeystore as an absolute path)."
     doFirst { if (blocked) throw GradleException(message) }
 }
