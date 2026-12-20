@@ -12,7 +12,7 @@ private const val DRIVER_SERVICE = "$DRIVER/$DRIVER.DriverService"
 private val PERMISSIONS = listOf("android.permission.POST_NOTIFICATIONS", "android.permission.READ_PHONE_STATE")
 private const val SERVICES = "enabled_accessibility_services"
 private const val TTS = "tts_default_synth"
-internal const val SAVED = "/data/local/tmp/akoe-snapshot"
+private const val SAVED = "/data/local/tmp/akoe-snapshot"
 private const val GRANTED = "granted"
 
 // Why: restore order: TalkBack reads its engine at start; Android rewrites accessibility_enabled on service changes.
@@ -46,6 +46,9 @@ internal class DeviceSetup(
     private val user: Int,
     private val clock: Clock = MonotonicClock,
 ) {
+    // Why: /data/local/tmp is shared by all users, but the settings and grants in the file are one user's.
+    private val file = "$SAVED-$user"
+
     fun snapshot(): Snapshot {
         requireInstalled(TALKBACK, "TalkBack", "Use an emulator image with Google Play, or install TalkBack.")
         requireInstalled(DRIVER, "The Akoe driver", "Install the driver APK before running the tests.")
@@ -54,7 +57,7 @@ internal class DeviceSetup(
         val leftovers = cleaned != current
         // Why: no leftovers means a stale file, unless the service list is unset: a restore killed mid-way leaves that.
         val unfinished = leftovers || current.getValue(SERVICES).let { it == "null" || it.isEmpty() }
-        val saved = if (unfinished) Snapshot.decode(shell("cat $SAVED")) else null
+        val saved = if (unfinished) Snapshot.decode(shell("cat $file")) else null
         return saved ?: Snapshot(
             settings = cleaned,
             // Why: with leftovers the grants are the ones Akoe gave, so they must be revoked.
@@ -68,7 +71,7 @@ internal class DeviceSetup(
             },
         ).also {
             // Why: there is no shell to parse quotes or spaces; sh -c gets one word and ${IFS} becomes the space.
-            shell("sh -c echo\${IFS}${it.encode()}>$SAVED")
+            shell("sh -c echo\${IFS}${it.encode()}>$file")
         }
     }
 
@@ -117,7 +120,7 @@ internal class DeviceSetup(
             shell(if (unset) "settings delete secure $key" else "settings put secure $key $value")
         }
         driverBroadcast("REVOKE")
-        shell("rm -f $SAVED")
+        shell("rm -f $file")
     }
 
     val device: String by lazy {

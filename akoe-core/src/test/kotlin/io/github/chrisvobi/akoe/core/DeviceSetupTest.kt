@@ -19,6 +19,7 @@ class DeviceSetupTest {
             "    versionName=16.0.0\n" + grants(notifications = false, phone = true),
         "am broadcast -a $DRIVER.AUTHORIZE" to "Broadcast completed: result=-1, data=\"ok\"",
     )
+    private val file = "/data/local/tmp/akoe-snapshot-10"
     private val reads = listOf("pm list", "settings get", "dumpsys", "cat ")
     private var savedFile: String? = null
     private var touchExploration = false
@@ -31,9 +32,9 @@ class DeviceSetupTest {
             commands += command
             if (command.startsWith("settings put secure accessibility_enabled 1")) touchExploration = talkBackStarts
             if (command == "settings delete secure enabled_accessibility_services") touchExploration = false
-            if (command.startsWith("sh -c echo")) savedFile = command.substringAfter('}').substringBefore(">$SAVED")
-            if (command == "rm -f $SAVED") savedFile = null
-            if (command == "cat $SAVED") return@DeviceSetup savedFile ?: "cat: $SAVED: No such file"
+            if (command.startsWith("sh -c echo")) savedFile = command.substringAfter('}').substringBefore(">$file")
+            if (command == "rm -f $file") savedFile = null
+            if (command == "cat $file") return@DeviceSetup savedFile ?: "cat: $file: No such file"
             responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty()
         },
         appPackage = "com.example.app",
@@ -264,7 +265,7 @@ class DeviceSetupTest {
                 "settings delete secure enabled_accessibility_services",
                 "settings put secure accessibility_enabled 0",
                 "am broadcast -a $DRIVER.REVOKE -p $DRIVER --include-stopped-packages --es package com.example.app",
-                "rm -f $SAVED",
+                "rm -f $file",
             ),
             changes(),
         )
