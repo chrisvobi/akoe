@@ -54,7 +54,7 @@ class SettleTest {
     }
 
     @Test
-    fun aSwipeTalkBackIgnoresEndsSilentAfterTheQuietWindow() {
+    fun aSwipeTalkBackIgnoresEndsSilentAfterTheReactionWait() {
         driver.focused = node(1)
 
         val result = swipe()
@@ -62,7 +62,48 @@ class SettleTest {
         assertFalse(result.moved)
         assertFalse(result.timedOut)
         assertEquals(node(1), result.focused)
-        assertEquals(config.quietMs, clock.now)
+        assertEquals(NO_REACTION_MS, clock.now)
+    }
+
+    @Test
+    fun aQuietTimeLongerThanTheReactionWaitWins() {
+        driver.focused = node(1)
+
+        driver.step(AkoeConfig(quietMs = 2_500), {}, activation = false, clock) {
+            driver.swipe(SwipeDirection.RIGHT, config.swipeMs)
+        }
+
+        assertEquals(2_500L, clock.now)
+    }
+
+    @Test
+    fun aSilentSwipeWithALateHintEndsBeforeAShortStepTimeout() {
+        driver.focused = node(1)
+        speechAt(200, "Double-tap to activate")
+
+        val result = driver.step(AkoeConfig(stepTimeoutMs = 1_500), {}, activation = false, clock) {
+            driver.swipe(SwipeDirection.RIGHT, config.swipeMs)
+        }
+
+        assertFalse(result.timedOut)
+        assertEquals(1_000L, clock.now)
+    }
+
+    @Test
+    fun aFocusMoveAfterASlowSilentScrollBelongsToItsOwnStep() {
+        driver.focused = node(1)
+        at(1_400) {
+            driver.focused = node(2)
+            JournalEvent.Focused(it, 1_400, node(2))
+        }
+        speechAt(1_400, "Item 2")
+
+        val result = swipe()
+
+        assertTrue(result.moved)
+        assertFalse(result.timedOut)
+        assertEquals(node(2), result.focused)
+        assertEquals(listOf("Item 2"), result.speech)
     }
 
     @Test
@@ -74,7 +115,7 @@ class SettleTest {
 
         assertFalse(result.timedOut)
         assertEquals(listOf("Double-tap to activate"), result.speech)
-        assertEquals(100 + config.quietMs, clock.now)
+        assertEquals(100 + NO_REACTION_MS, clock.now)
     }
 
     @Test
@@ -182,7 +223,7 @@ class SettleTest {
 
         assertFalse(result.moved)
         assertFalse(result.timedOut)
-        assertEquals(config.quietMs, clock.now)
+        assertEquals(NO_REACTION_MS, clock.now)
     }
 
     @Test

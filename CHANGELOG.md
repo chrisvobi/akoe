@@ -34,7 +34,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
   step counts as finished (700 ms) and the longest a step may take (3 s). A step ends as soon as TalkBack has said
   the node and its usage hint, and a swipe TalkBack does not react to (its pause at the end of a screen) ends after
-  the quiet time instead of the step timeout.
+  2 s instead of the step timeout, so a slow scroll is not taken for the end of the screen.
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule (`junit4`, or Compose 1.13's `junit4.v2`)
   with it and declare only `AkoeRule` as the `@get:Rule`. While Akoe waits for TalkBack it advances the Compose test
   clock, so lists TalkBack scrolls keep animating. At the end of each test it closes the on-screen keyboard if the
@@ -42,8 +42,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   stays open.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
-  why the walk ended (`WalkEnd`). Focus that moves into system UI or another app, or that starts in the on-screen
-  keyboard, is an `AkoeEnvironmentError`.
+  why the walk ended (`WalkEnd`). A walk goes on when TalkBack focuses a row again after scrolling a list, and ends
+  `LOOP` only when its next move reaches nothing new either. Focus that moves into system UI or another app, or that
+  starts in the on-screen keyboard, is an `AkoeEnvironmentError`.
 - `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
   `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
   `assertSkips`, `assertOrder` and `assertStopsSpeak` fail on a walk that did not cover the whole screen; if it ran
