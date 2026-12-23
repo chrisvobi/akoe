@@ -53,6 +53,11 @@ To test composables in a library module (`com.android.library`), set Akoe up by 
 set `testInstrumentationRunnerArguments["listener"] = "io.github.chrisvobi.akoe.core.AkoeRunListener"` and
 `testOptions.targetSdk` (without it, Android shows an "older version of Android" dialog over the test).
 
+If a test class also uses `GrantPermissionRule`, or another rule that uses `UiAutomation`, give that rule a lower
+`order` than `AkoeRule`: `@get:Rule(order = 0)` and `@get:Rule(order = 1)`. It turns TalkBack off, so `AkoeRule` starts
+TalkBack again before each test, which takes a few seconds. UiAutomator does the same when a test first uses it: set
+`Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES` before.
+
 ## Supported devices
 
 Checked by running the sample suite on Google Play emulator images:

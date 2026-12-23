@@ -19,13 +19,14 @@ import java.io.File
 import java.lang.ref.WeakReference
 
 /**
- * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
- * declare only this rule as `@get:Rule`. TalkBack is enabled once per run; `AkoeRunListener` (the Gradle plugin
- * registers it) restores the device afterwards. While Akoe waits for TalkBack it advances the Compose main clock,
- * even with `autoAdvance` off. When a test fails with an Akoe error, every TalkBack step of the test is saved as JSON
- * and the message says where: Gradle's `connectedAndroidTest` copies it to the module's
- * `build/outputs/connected_android_test_additional_output/`; otherwise, or if that folder cannot be written, it stays
- * in the app's files dir. At the end of each test it closes the on-screen keyboard if the test left it open.
+ * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches: do not
+ * declare [compose] as a `@get:Rule` too, and give rules that use `UiAutomation` (`GrantPermissionRule`) a lower
+ * `order` than this one. `AkoeRunListener` (the Gradle plugin registers it) restores the device after the run. While
+ * Akoe waits for TalkBack it advances the Compose main clock, even with `autoAdvance` off. When a test fails with an
+ * Akoe error, every TalkBack step of the test is saved as JSON and the message says where: Gradle's
+ * `connectedAndroidTest` copies it to the module's `build/outputs/connected_android_test_additional_output/`;
+ * otherwise, or if that folder cannot be written, it stays in the app's files dir. At the end of each test it closes
+ * the on-screen keyboard if the test left it open.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

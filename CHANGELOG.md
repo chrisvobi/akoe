@@ -40,6 +40,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   clock, so lists TalkBack scrolls keep animating. At the end of each test it closes the on-screen keyboard if the
   test left it open, so TalkBack does not announce it in the next test, or fails with `AkoeEnvironmentError` if it
   stays open.
+- `AkoeRule` works next to rules that use `UiAutomation`, such as `GrantPermissionRule`, which turn TalkBack off: give
+  them a lower `order`, and it starts TalkBack again before each test. When something turns TalkBack off later in the
+  test, the `AkoeEnvironmentError` says so and how to fix it.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
   why the walk ended (`WalkEnd`). A walk goes on when TalkBack focuses a row again after scrolling a list, and ends
