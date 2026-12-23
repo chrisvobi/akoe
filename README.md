@@ -59,13 +59,13 @@ Checked by running the sample suite on Google Play emulator images:
 
 | Android | TalkBack | Sample suite | Differences |
 | --- | --- | --- | --- |
-| 16 (API 36) | 16.0 | 30/30 | — (the version the suite is written for) |
-| 14 (API 34) | 12.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
-| 11 (API 30) | 12.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
-| 9 (API 28) | 7.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
-| 8.0 (API 26) | 7.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
+| 16 (API 36) | 16.0 | 31/31 | — (the version the suite is written for) |
+| 14 (API 34) | 12.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
+| 11 (API 30) | 12.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
+| 9 (API 28) | 7.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
+| 8.0 (API 26) | 7.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
 
-The sample suite is written for TalkBack 16. On older TalkBack it skips the six tests that expect TalkBack 16's
+The sample suite is written for TalkBack 16. On older TalkBack it skips the seven tests that expect TalkBack 16's
 keyboard and long-list behaviour; Akoe reports what the older TalkBack actually does.
 
 What differs on TalkBack 7.2 and 12.2:
@@ -75,8 +75,12 @@ What differs on TalkBack 7.2 and 12.2:
 - **Keyboard:** swiping "next" from a text field does not move into the on-screen keyboard; TalkBack wraps inside the
   app instead.
 - **Long lists:** after scrolling a `LazyColumn`, TalkBack sometimes focuses the newly shown last row, then goes on
-  from the row after the one it left (…, 25, 39, 26, …). A walk sees the last row twice and ends `LOOP`. Most walks on
-  Android 9, some on Android 8.0, about one in ten on TalkBack 12.2. Real users of these versions hear the same order.
+  from the row after the one it left (…, 25, 39, 26, …). A walk still covers every row, with the last one in that place,
+  so `assertOrder` can fail. Many walks on Android 9, some on Android 8.0, about one in ten on TalkBack 12.2. Real users
+  of these versions hear the same order.
+- **Collapsing top bars (7.2):** in a Compose test, TalkBack 7.2 can jump to the top of the screen the first time it
+  scrolls a list under a collapsing top bar, so the walk ends `LOOP` before the lower rows. It does not without the
+  Compose test rule.
 - **Tutorial (7.2):** the first time TalkBack 7.2 is turned on it opens its tutorial; when Akoe turns TalkBack off at
   the end of a run, the tutorial says "TalkBack Disabled". It goes away when TalkBack is turned on again.
 - **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off after a run. Android then does
@@ -104,6 +108,8 @@ real screens:
 - [AkoeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/AkoeRuleTest.kt) and
   [EmptyComposeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/EmptyComposeRuleTest.kt): a
   long `LazyColumn` that TalkBack scrolls, with Compose 1.13's `junit4.v2` activity rule and the `junit4` empty rule.
+- [CardListTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/CardListTest.kt): a long list whose cards
+  hold their own buttons, under a collapsing top bar.
 - [KeyboardTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/KeyboardTest.kt): a text field with the
   on-screen keyboard open.
 

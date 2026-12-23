@@ -95,7 +95,7 @@ class AkoeRuleTest {
 }
 
 internal fun assumeTalkBackWalksLongLists() = assumeTalkBack16(
-    "TalkBack before 16 (7.2, 12.2) can jump from a middle row of a long list to its last row, so the walk ends LOOP",
+    "TalkBack before 16 (7.2, 12.2) can jump from a middle row of a long list to its last row and back, out of order",
 )
 
 internal fun assumeTalkBack16(why: String) {

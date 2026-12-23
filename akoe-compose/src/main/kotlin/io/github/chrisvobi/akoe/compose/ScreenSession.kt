@@ -34,8 +34,8 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
 
     /**
      * Waits for TalkBack's focus to settle, then swipes "next" until TalkBack stops at a node [predicate] accepts, and
-     * returns that stop. Fails if TalkBack comes back to a node it already visited, is stuck, or [maxSteps] swipes
-     * pass.
+     * returns that stop. Fails if TalkBack comes back to nodes it already visited twice in a row, is stuck, or
+     * [maxSteps] swipes pass.
      */
     fun navigateTo(maxSteps: Int = 100, predicate: (Stop) -> Boolean): Stop {
         session.settledFocus()

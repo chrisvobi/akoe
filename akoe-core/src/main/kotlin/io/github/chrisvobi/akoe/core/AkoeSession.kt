@@ -122,12 +122,13 @@ class AkoeSession internal constructor(
 
     /**
      * Swipes "next" until TalkBack stops at a node [predicate] accepts, and returns that stop. Fails with
-     * `AkoeAssertionError` if TalkBack comes back to a node it already visited, is stuck, or [maxSteps] swipes pass.
+     * `AkoeAssertionError` if TalkBack comes back to nodes it already visited twice in a row, is stuck, or [maxSteps]
+     * swipes pass.
      */
     fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
         var last = driver.focused()?.identity
-        val seen = mutableSetOf<Int>().apply { last?.let(::add) }
+        val returns = Returns(last)
         val visited = mutableListOf<Stop>()
         var paused = false
         repeat(maxSteps) {
@@ -136,8 +137,8 @@ class AkoeSession internal constructor(
             if (predicate(stop)) return stop
             val moved = navigation.moved || stop.node.identity != last
             if (moved) {
-                if (!seen.add(stop.node.identity)) fail("TalkBack went round the window.", visited)
                 visited += stop
+                if (returns.loops(stop.node.identity)) fail("TalkBack went round the window.", visited)
             } else if (paused) {
                 fail("Two swipes in a row left TalkBack focus where it was.", visited)
             }

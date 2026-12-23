@@ -509,8 +509,17 @@ class AkoeSessionTest {
 
         val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
 
-        assertTrue(error.message, error.message!!.contains("went round the window. It visited 2 stops"))
-        assertEquals(4, gestures().size)
+        assertTrue(error.message, error.message!!.contains("went round the window. It visited 4 stops"))
+        assertTrue(error.message, error.message!!.contains("3. [Item 1]"))
+        assertEquals(5, gestures().size)
+    }
+
+    @Test
+    fun navigateToGoesOnWhenTalkBackFocusesARowAgainAfterAScroll() {
+        driver.focused = node(1)
+        focusOnGestures(node(2), node(3), node(2), node(4))
+
+        assertEquals(node(4), session.navigateTo { it.node == node(4) }.node)
     }
 
     @Test
@@ -536,12 +545,12 @@ class AkoeSessionTest {
     @Test
     fun navigateToCountsFocusOnAnotherNodeAsAMoveWithoutAFocusEvent() {
         driver.focused = node(1)
-        val late = mutableListOf(node(2), node(3), node(2)).iterator()
+        val late = mutableListOf(node(2), node(3), node(2), node(3)).iterator()
         driver.onGesture = { it.focused = late.next() }
 
         val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
 
-        assertTrue(error.message, error.message!!.contains("went round the window. It visited 2 stops"))
+        assertTrue(error.message, error.message!!.contains("went round the window. It visited 4 stops"))
     }
 
     @Test
