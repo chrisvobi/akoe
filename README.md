@@ -59,13 +59,13 @@ Checked by running the sample suite on Google Play emulator images:
 
 | Android | TalkBack | Sample suite | Differences |
 | --- | --- | --- | --- |
-| 16 (API 36) | 16.0 | 30/30 | — (the version the suite is written for) |
-| 14 (API 34) | 12.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
-| 11 (API 30) | 12.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
-| 9 (API 28) | 7.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
-| 8.0 (API 26) | 7.2 | 24/24, 6 skipped | Speech grouping; keyboard; long lists |
+| 16 (API 36) | 16.0 | 31/31 | — (the version the suite is written for) |
+| 14 (API 34) | 12.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
+| 11 (API 30) | 12.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
+| 9 (API 28) | 7.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
+| 8.0 (API 26) | 7.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
 
-The sample suite is written for TalkBack 16. On older TalkBack it skips the six tests that expect TalkBack 16's
+The sample suite is written for TalkBack 16. On older TalkBack it skips the seven tests that expect TalkBack 16's
 keyboard and long-list behaviour; Akoe reports what the older TalkBack actually does.
 
 What differs on TalkBack 7.2 and 12.2:
