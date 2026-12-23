@@ -76,7 +76,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `FocusedNode.isCompose` tells whether Compose created the focused node. When the driver cannot read such a node's
   Compose id, `AkoeRule.matches` throws `AkoeEnvironmentError` instead of reporting no match.
 - When a test fails with an Akoe error, `AkoeRule` saves every TalkBack step of the test as JSON and the message gives
-  the TalkBack version, the API level and where the file is. Under Gradle's `connectedAndroidTest` it lands in the
+  the TalkBack version, the API level and where the file is. The file name is at most 60 characters, so that Gradle can
+  copy it on Windows, where long paths fail. Under Gradle's `connectedAndroidTest` it lands in the
   module's `build/outputs/connected_android_test_additional_output/`; otherwise, or when that folder cannot be written,
   it stays in the app's files dir and the message gives the `adb` command that pulls it.
 - `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text. Setup errors

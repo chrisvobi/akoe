@@ -130,7 +130,7 @@ Run without Gradle (`adb shell am instrument`), the file stays in the app's file
 the message gives the command that pulls it:
 
 ```bash
-adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>.json > <Test>.<method>.json
+adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>-<hash>.json > <Test>.<method>.json
 ```
 
 `run-as` needs a debuggable app (any debug build). In the file, each step's `startMs`/`endMs` are on the

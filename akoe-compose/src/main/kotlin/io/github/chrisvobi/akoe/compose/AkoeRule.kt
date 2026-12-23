@@ -10,6 +10,7 @@ import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.reportFailure
+import io.github.chrisvobi.akoe.core.timelineFileName
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -71,12 +72,12 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     }
 
     private fun report(failure: Throwable, test: Description): Throwable {
-        val name = "${test.className}.${test.methodName}".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val name = timelineFileName(test.className, test.methodName)
         val gradle = outputDir?.let {
-            File(it, "akoe/$name.json") to
+            File(it, "akoe/$name") to
                 "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
         }
-        val local = File(context.filesDir, "akoe/$name.json").let {
+        val local = File(context.filesDir, "akoe/$name").let {
             it to "Pull it with: adb exec-out run-as $appPackage cat ${it.path} > ${it.name}"
         }
         return reportFailure(
