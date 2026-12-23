@@ -23,6 +23,7 @@ class DeviceSetupTest {
     private val reads = listOf("pm list", "settings get", "dumpsys", "cat ")
     private var savedFile: String? = null
     private var touchExploration = false
+    private var commandsAtFirstPoll: List<String>? = null
     private var talkBackStarts = true
     private var driverConnected = true
     private var checkDriver: () -> Unit = {}
@@ -38,7 +39,10 @@ class DeviceSetupTest {
             responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty()
         },
         appPackage = "com.example.app",
-        touchExploration = { touchExploration },
+        touchExploration = {
+            commandsAtFirstPoll = commandsAtFirstPoll ?: commands.toList()
+            touchExploration
+        },
         checkDriver = { checkDriver() },
         driverConnected = { driverConnected },
         timeoutMs = 0,
@@ -117,6 +121,15 @@ class DeviceSetupTest {
             changes(),
         )
         assertTrue(touchExploration)
+    }
+
+    @Test
+    fun enableLetsATalkBackThatIsStartingFinishBeforeItStopsIt() {
+        responses["settings get secure enabled_accessibility_services"] = "$bothServices\n"
+
+        setup.enable()
+
+        assertEquals(listOf("settings get secure enabled_accessibility_services"), commandsAtFirstPoll)
     }
 
     @Test
