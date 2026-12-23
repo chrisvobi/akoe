@@ -86,7 +86,7 @@ class SettleTest {
         }
 
         assertFalse(result.timedOut)
-        assertEquals(1_000L, clock.now)
+        assertEquals(900L, clock.now)
     }
 
     @Test
@@ -115,7 +115,22 @@ class SettleTest {
 
         assertFalse(result.timedOut)
         assertEquals(listOf("Double-tap to activate"), result.speech)
-        assertEquals(100 + NO_REACTION_MS, clock.now)
+        assertEquals(NO_REACTION_MS, clock.now)
+    }
+
+    @Test
+    fun aScreenThatKeepsSpeakingDoesNotTimeOutAPause() {
+        for (interval in listOf(800L, 1_000L, 1_500L, 1_800L)) {
+            clock.now = 0
+            schedule.clear()
+            driver.focused = node(1)
+            for (ms in interval..config.stepTimeoutMs step interval) speechAt(ms, "Timer", "talkback_$ms")
+
+            val result = swipe()
+
+            assertFalse("every $interval ms", result.moved)
+            assertFalse("every $interval ms", result.timedOut)
+        }
     }
 
     @Test

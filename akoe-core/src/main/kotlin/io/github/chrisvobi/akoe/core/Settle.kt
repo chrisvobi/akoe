@@ -22,15 +22,16 @@ internal class Settle(
     private val from: Int?,
     private val expectFocusChange: Boolean,
     private val quietMs: Long,
-    private var changedAt: Long,
+    private val startedAt: Long,
     private val awaitReaction: Boolean = false,
-    private val silentMs: Long = quietMs,
+    private val silentMs: Long = 0,
 ) {
     val events = mutableListOf<JournalEvent>()
 
     var moved = false
         private set
 
+    private var changedAt = startedAt
     private var activity = false
     private var saidFrom: Int? = null
 
@@ -56,12 +57,13 @@ internal class Settle(
 
     fun settled(now: Long): Boolean {
         val quiet = now - changedAt
+        // Why: silentMs counts from the swipe, because a screen can keep speaking on its own.
         // Why: after a double tap or on a new window TalkBack can say a title and a node before the hint.
         return when {
             awaitReaction && events.all { it.isGesture } -> false
             moved -> (expectFocusChange && hintHeard()) || quiet >= quietMs
             expectFocusChange && activity -> false
-            else -> quiet >= silentMs
+            else -> quiet >= quietMs && now - startedAt >= silentMs
         }
     }
 
@@ -89,8 +91,7 @@ internal fun DriverClient.step(
     val awaitReaction = activation && start?.isClickable == true
     // Why: a silent swipe must end before the step timeout, even after a late hint, to count as the edge pause.
     val silentMs = if (activation) 0 else minOf(NO_REACTION_MS, config.stepTimeoutMs - config.quietMs)
-    val settle =
-        Settle(from, !activation, config.quietMs, clock.nowMs(), awaitReaction, maxOf(config.quietMs, silentMs))
+    val settle = Settle(from, !activation, config.quietMs, clock.nowMs(), awaitReaction, silentMs)
     val settled = awaitSettled(settle, cursor, config.stepTimeoutMs, pump, clock)
     val focused = focused()
     return StepResult(
