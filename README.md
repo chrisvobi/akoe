@@ -64,11 +64,11 @@ Checked by running the sample suite on Google Play emulator images:
 
 | Android | TalkBack | Sample suite | Differences |
 | --- | --- | --- | --- |
-| 16 (API 36) | 16.0 | 34/34 | — (the version the suite is written for) |
-| 14 (API 34) | 12.2 | 27/27, 7 skipped | Speech grouping; keyboard; long lists |
-| 11 (API 30) | 12.2 | 27/27, 7 skipped | Speech grouping; keyboard; long lists |
-| 9 (API 28) | 7.2 | 27/27, 7 skipped | Speech grouping; keyboard; long lists |
-| 8.0 (API 26) | 7.2 | 27/27, 7 skipped | Speech grouping; keyboard; long lists |
+| 16 (API 36) | 16.0 | 36/36 | — (the version the suite is written for) |
+| 14 (API 34) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
+| 11 (API 30) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
+| 9 (API 28) | 7.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
+| 8.0 (API 26) | 7.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists; TalkBack can crash, see below |
 
 The sample suite is written for TalkBack 16. On older TalkBack it skips the seven tests that expect TalkBack 16's
 keyboard and long-list behaviour; Akoe reports what the older TalkBack actually does.
@@ -88,9 +88,10 @@ What differs on TalkBack 7.2 and 12.2:
   Compose test rule.
 - **Tutorial (7.2):** the first time TalkBack 7.2 is turned on it opens its tutorial; when Akoe turns TalkBack off at
   the end of a run, the tutorial says "TalkBack Disabled". It goes away when TalkBack is turned on again.
-- **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off after a run. Android then does
-  not start it again until the device restarts, and the next run fails with "TalkBack did not turn on touch
-  exploration". Restart the emulator and run again.
+- **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off: after a run, or (seen on API 26)
+  between tests when another rule uses `UiAutomation`, see Setup. Android then does not start it again until the device
+  restarts, and every later test fails with "TalkBack did not turn on touch exploration". Restart the emulator and run
+  again.
 
 The Play Store images for API 26 to 34 do not ship TalkBack; install "Android Accessibility Suite" from the Play
 Store first (API 26 and 28 get TalkBack 7.2, API 30 and 34 get 12.2). Keep the emulator's screen on during a run
