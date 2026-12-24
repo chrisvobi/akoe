@@ -138,6 +138,15 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun aSlowSwipeWhoseMoveCameWithoutAFocusEventWasNotIgnored() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+        driver.onGesture = { it.focused = node(2) }
+
+        assertEquals(Navigation(moved = true, Stop(node(2), emptyList())), session.navigateNext())
+    }
+
+    @Test
     fun aSlowSwipeWhoseFocusLeftAndCameBackWasNotIgnored() {
         driver.focused = node(1)
         driver.gestureMs = 711
@@ -178,6 +187,18 @@ class AkoeSessionTest {
 
         assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
         assertEquals(5, gestures().size)
+    }
+
+    @Test
+    fun walkWindowTriesAgainWhenItsFirstSwipeWasSlowAndFocusedNothing() {
+        screen(node(1), node(2))
+        val onScreen = driver.onGesture
+        driver.onGesture = { fake ->
+            fake.gestureMs = if (gestures().size == 1) 711 else 0
+            if (fake.gestureMs == 0L) onScreen(fake)
+        }
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, session.walkWindow().end)
     }
 
     @Test

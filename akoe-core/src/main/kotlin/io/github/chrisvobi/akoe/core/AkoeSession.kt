@@ -218,21 +218,20 @@ class AkoeSession internal constructor(
     }
 
     private fun warmUp(): Stop {
-        repeat(WARM_UP_SWIPES) { swipe(SwipeDirection.RIGHT).stop?.let { stop -> return stop } }
+        repeat(WARM_UP_SWIPES) { swipe(SwipeDirection.RIGHT, retried = true).stop?.let { stop -> return stop } }
         throw AkoeEnvironmentError(
             "TalkBack focused nothing after $WARM_UP_SWIPES swipes right. It may not be ready, or the app " +
                 "window is not on screen.",
         )
     }
 
-    private fun swipe(direction: SwipeDirection): TimelineStep {
+    private fun swipe(direction: SwipeDirection, retried: Boolean = false): TimelineStep {
         val gesture = "swipe ${direction.name.lowercase()}"
-        val before = steps.toList()
         return record(gesture, activation = false) {
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }.also {
-            it.requireNotSlow(config.swipeMs, ignored = !it.moved && !it.focusLeft())
-            it.requireNotBehind(before)
+            it.requireNotSlow(config.swipeMs, ignored = !retried && !it.moved && !it.focusLeft())
+            it.requireNotBehind(steps.dropLast(1))
         }
     }
 

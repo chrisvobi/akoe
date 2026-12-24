@@ -96,7 +96,8 @@ internal fun DriverClient.step(
     val focused = focused()
     return StepResult(
         // Why: focus can leave the start node and come back within one step.
-        moved = settle.moved && (from == null || focused?.identity != from),
+        // Why: focus can also land after the last poll, with no event in this step.
+        moved = (settle.moved || focused != null) && (from == null || focused?.identity != from),
         focused = focused,
         speech = settle.speech,
         events = settle.events,
