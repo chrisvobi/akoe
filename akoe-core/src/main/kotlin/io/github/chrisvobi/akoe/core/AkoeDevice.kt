@@ -14,6 +14,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 // Why: TalkBack's first start for a new Android user took ~4x a normal start (15 s, and 30 s on a busy emulator).
 private const val STARTUP_TIMEOUT_MS = 60_000L
 
+// Why: Android ignores this flag and a reconnect drops it; UiDevice sets FLAG_RETRIEVE_INTERACTIVE_WINDOWS itself.
+@Suppress("DEPRECATION")
+private const val AKOE_CONNECTION = AccessibilityServiceInfo.FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY
+
 /**
  * Puts the device into Akoe's TalkBack state once per test run and restores it afterwards.
  * Akoe's test rule calls [enable]; [AkoeRunListener] calls [restore].
@@ -22,14 +26,11 @@ private const val STARTUP_TIMEOUT_MS = 60_000L
 object AkoeDevice {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
-    // Why: the first UiAutomation in a process fixes its flags, and the default ones turn TalkBack off.
-    private val uiAutomation: UiAutomation by lazy {
-        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).apply {
-            serviceInfo = serviceInfo.apply {
-                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-            }
+    // Why: any getUiAutomation() with other flags, e.g. GrantPermissionRule's, reconnects it and turns TalkBack off.
+    private val uiAutomation: UiAutomation
+        get() = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).apply {
+            addFlag(AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS)
         }
-    }
 
     private val setup by lazy {
         val context = instrumentation.targetContext
@@ -57,26 +58,27 @@ object AkoeDevice {
         )
     }
 
-    /** The driver client. Call [enable] first: it authorizes the app and checks the driver's protocol. */
-    val driver: DriverClient get() = client
+    /**
+     * The driver client. Call [enable] first: it authorizes the app and checks the driver's protocol. Throws
+     * [AkoeEnvironmentError] if another user of `UiAutomation` turned TalkBack off since.
+     */
+    val driver: DriverClient
+        get() {
+            if (!connected()) {
+                throw AkoeEnvironmentError("TalkBack was turned off after AkoeRule started it: $RECONNECT_HELP")
+            }
+            return client
+        }
 
     @Volatile
     private var saved: Snapshot? = null
 
     // Why: a failed setup is not retried, so every later test fails at once instead of waiting again.
-    private val failure: AkoeEnvironmentError? by lazy {
-        try {
-            // Why: an unexpected error re-runs this block, and a second snapshot would save the half-enabled device.
-            saved = saved ?: setup.snapshot()
-            setup.enable()
-            null
-        } catch (e: AkoeEnvironmentError) {
-            e
-        }
-    }
+    private var failure: AkoeEnvironmentError? = null
 
     /**
-     * Enables TalkBack and the driver, authorizes the app under test, and waits until both are ready. Throws
+     * Enables TalkBack and the driver, authorizes the app under test, and waits until both are ready. Does nothing if
+     * they still are, and starts them again if another user of `UiAutomation` turned them off. Throws
      * [AkoeEnvironmentError] if the screen is off.
      */
     fun enable() {
@@ -86,7 +88,28 @@ object AkoeDevice {
                     "tests run: `adb shell svc power stayon true`; on an emulator also `adb emu power ac on`.",
             )
         }
+        if (failure == null && !connected()) failure = setUp()
         failure?.let { throw it }
+    }
+
+    private fun setUp(): AkoeEnvironmentError? = try {
+        // Why: a second snapshot would save the device as Akoe set it up.
+        saved = saved ?: setup.snapshot()
+        setup.enable()
+        uiAutomation.addFlag(AKOE_CONNECTION)
+        null
+    } catch (e: AkoeEnvironmentError) {
+        e
+    }
+
+    private fun connected() = uiAutomation.serviceInfo.flags and AKOE_CONNECTION != 0
+
+    private fun UiAutomation.addFlag(flag: Int) {
+        val info = serviceInfo
+        if (info.flags and flag == 0) {
+            info.flags = info.flags or flag
+            serviceInfo = info
+        }
     }
 
     /**

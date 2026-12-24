@@ -23,6 +23,7 @@ class DeviceSetupTest {
     private val reads = listOf("pm list", "settings get", "dumpsys", "cat ")
     private var savedFile: String? = null
     private var touchExploration = false
+    private var commandsAtFirstPoll: List<String>? = null
     private var talkBackStarts = true
     private var driverConnected = true
     private var checkDriver: () -> Unit = {}
@@ -38,7 +39,10 @@ class DeviceSetupTest {
             responses.entries.firstOrNull { command.startsWith(it.key) }?.value.orEmpty()
         },
         appPackage = "com.example.app",
-        touchExploration = { touchExploration },
+        touchExploration = {
+            commandsAtFirstPoll = commandsAtFirstPoll ?: commands.toList()
+            touchExploration
+        },
         checkDriver = { checkDriver() },
         driverConnected = { driverConnected },
         timeoutMs = 0,
@@ -120,6 +124,25 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun enableLetsATalkBackThatIsStartingFinishBeforeItStopsIt() {
+        responses["settings get secure enabled_accessibility_services"] = "$bothServices\n"
+
+        setup.enable()
+
+        assertEquals(listOf("settings get secure enabled_accessibility_services"), commandsAtFirstPoll)
+    }
+
+    @Test
+    fun enableDoesNotWaitForAnotherServiceOfTalkBacksPackage() {
+        responses["settings get secure enabled_accessibility_services"] =
+            "$TALKBACK/com.google.android.accessibility.selecttospeak.SelectToSpeakService\n"
+
+        setup.enable()
+
+        assertTrue("settings delete secure enabled_accessibility_services" in commandsAtFirstPoll!!)
+    }
+
+    @Test
     fun missingTalkBackIsAnEnvironmentErrorBeforeAnySettingChanges() {
         responses["pm list packages $TALKBACK"] = "package:$TALKBACK.beta\n"
 
@@ -140,7 +163,8 @@ class DeviceSetupTest {
 
     @Test
     fun touchExplorationThatNeverTurnsOnWithTalkBackBoundSaysToCheckTalkBack() {
-        responses["dumpsys accessibility"] = "     Bound services:{Service[label=TalkBack, feedbackType[]]}\n"
+        responses["dumpsys accessibility"] =
+            "     Bound services:{Service[label=TalkBack, feedbackType[FEEDBACK_SPOKEN]]}\n"
         talkBackStarts = false
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
@@ -163,8 +187,20 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun onlyTheDriverBoundSaysToRestartTheDevice() {
+        responses["dumpsys accessibility"] =
+            "     services:{Service[label=Akoe driver, feedbackType[FEEDBACK_GENERIC], capabilities=33]}\n"
+        talkBackStarts = false
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
+
+        assertTrue(error.message, "restart the device. (waited 0 ms;" in error.message!!)
+    }
+
+    @Test
     fun aLocalizedTalkBackLabelIsNotTakenForAnUnboundTalkBack() {
-        responses["dumpsys accessibility"] = "     Bound services:{Service[label=Talkback-Assistent]}\n"
+        responses["dumpsys accessibility"] =
+            "     Bound services:{Service[label=Talkback-Assistent, feedbackType[FEEDBACK_SPOKEN]]}\n"
         talkBackStarts = false
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }

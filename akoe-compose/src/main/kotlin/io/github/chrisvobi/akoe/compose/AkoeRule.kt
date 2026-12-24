@@ -10,6 +10,7 @@ import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.reportFailure
+import io.github.chrisvobi.akoe.core.timelineFileName
 import io.github.chrisvobi.akoe.core.waitForQuiet
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -18,13 +19,14 @@ import java.io.File
 import java.lang.ref.WeakReference
 
 /**
- * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches:
- * declare only this rule as `@get:Rule`. TalkBack is enabled once per run; `AkoeRunListener` (the Gradle plugin
- * registers it) restores the device afterwards. While Akoe waits for TalkBack it advances the Compose main clock,
- * even with `autoAdvance` off. When a test fails with an Akoe error, every TalkBack step of the test is saved as JSON
- * and the message says where: Gradle's `connectedAndroidTest` copies it to the module's
- * `build/outputs/connected_android_test_additional_output/`; otherwise, or if that folder cannot be written, it stays
- * in the app's files dir. At the end of each test it closes the on-screen keyboard if the test left it open.
+ * Runs a Compose test with real TalkBack. It wraps [compose] so TalkBack is on before the activity launches: do not
+ * declare [compose] as a `@get:Rule` too, and give rules that use `UiAutomation` (`GrantPermissionRule`) a lower
+ * `order` than this one. `AkoeRunListener` (the Gradle plugin registers it) restores the device after the run. While
+ * Akoe waits for TalkBack it advances the Compose main clock, even with `autoAdvance` off. When a test fails with an
+ * Akoe error, every TalkBack step of the test is saved as JSON and the message says where: Gradle's
+ * `connectedAndroidTest` copies it to the module's `build/outputs/connected_android_test_additional_output/`;
+ * otherwise, or if that folder cannot be written, it stays in the app's files dir. At the end of each test it closes
+ * the on-screen keyboard if the test left it open.
  */
 class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeConfig = AkoeConfig()) : TestRule {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -71,12 +73,12 @@ class AkoeRule(private val compose: ComposeTestRule, private val config: AkoeCon
     }
 
     private fun report(failure: Throwable, test: Description): Throwable {
-        val name = "${test.className}.${test.methodName}".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val name = timelineFileName(test.className, test.methodName)
         val gradle = outputDir?.let {
-            File(it, "akoe/$name.json") to
+            File(it, "akoe/$name") to
                 "connectedAndroidTest copies it to build/outputs/connected_android_test_additional_output/."
         }
-        val local = File(context.filesDir, "akoe/$name.json").let {
+        val local = File(context.filesDir, "akoe/$name").let {
             it to "Pull it with: adb exec-out run-as $appPackage cat ${it.path} > ${it.name}"
         }
         return reportFailure(

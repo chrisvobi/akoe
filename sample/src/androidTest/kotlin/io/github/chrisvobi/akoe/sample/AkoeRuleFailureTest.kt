@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
+import io.github.chrisvobi.akoe.core.timelineFileName
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -23,7 +24,8 @@ class AkoeRuleFailureTest {
     fun aFailedTestSavesItsTimelineAndSaysHowToPullIt() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val outputDir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
-        val file = File(outputDir ?: context.filesDir.path, "akoe/Sample.fails.json").apply { delete() }
+        val dir = File(outputDir ?: context.filesDir.path, "akoe")
+        val file = dir.resolve(timelineFileName("Sample", "fails")).apply { delete() }
         val akoe = AkoeRule(createAndroidComposeRule<ListActivity>())
         val failing = object : Statement() {
             override fun evaluate() = akoe.session {

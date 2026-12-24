@@ -10,6 +10,11 @@ private const val BOUNDS_EDGES = 4
 // Why: a UID is userId * 100 000 + appId, and `pm list packages -U` reports the UID of user 0.
 internal const val PER_USER_RANGE = 100_000
 
+internal const val RECONNECT_HELP = "another rule or the test itself called getUiAutomation(). Run a rule that does, " +
+    "such as GrantPermissionRule, before AkoeRule: give it @get:Rule(order = 0) and AkoeRule @get:Rule(order = 1). " +
+    "For UiAutomator, first set Configurator.getInstance().uiAutomationFlags to " +
+    "FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES."
+
 internal class RemoteDriverClient(
     private val transport: (method: String, arg: String?) -> String?,
     talkBackUid: () -> Int,
@@ -69,7 +74,8 @@ internal class RemoteDriverClient(
         } catch (e: SecurityException) {
             throw AkoeEnvironmentError(
                 "The Akoe driver refused the app under test: the AUTHORIZE handshake is missing, " +
-                    "or the driver restarted after it. ${e.message}",
+                    "or the driver restarted after it. If that happened during a test, TalkBack was probably turned " +
+                    "off too: $RECONNECT_HELP (${e.message})",
                 e,
             )
         } catch (e: IllegalArgumentException) {

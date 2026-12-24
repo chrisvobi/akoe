@@ -53,17 +53,22 @@ To test composables in a library module (`com.android.library`), set Akoe up by 
 set `testInstrumentationRunnerArguments["listener"] = "io.github.chrisvobi.akoe.core.AkoeRunListener"` and
 `testOptions.targetSdk` (without it, Android shows an "older version of Android" dialog over the test).
 
+If a test class also uses `GrantPermissionRule`, or another rule that uses `UiAutomation`, give that rule a lower
+`order` than `AkoeRule`: `@get:Rule(order = 0)` and `@get:Rule(order = 1)`. It turns TalkBack off, so `AkoeRule` starts
+TalkBack again before each test, which takes a few seconds. UiAutomator does the same when a test first uses it: set
+`Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES` before.
+
 ## Supported devices
 
 Checked by running the sample suite on Google Play emulator images:
 
 | Android | TalkBack | Sample suite | Differences |
 | --- | --- | --- | --- |
-| 16 (API 36) | 16.0 | 31/31 | — (the version the suite is written for) |
-| 14 (API 34) | 12.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
-| 11 (API 30) | 12.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
-| 9 (API 28) | 7.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
-| 8.0 (API 26) | 7.2 | 24/24, 7 skipped | Speech grouping; keyboard; long lists |
+| 16 (API 36) | 16.0 | 36/36 | — (the version the suite is written for) |
+| 14 (API 34) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
+| 11 (API 30) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
+| 9 (API 28) | 7.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
+| 8.0 (API 26) | 7.2 | 29/29, 7 skipped, when TalkBack does not crash | Speech grouping; keyboard; long lists; crash, see below |
 
 The sample suite is written for TalkBack 16. On older TalkBack it skips the seven tests that expect TalkBack 16's
 keyboard and long-list behaviour; Akoe reports what the older TalkBack actually does.
@@ -83,9 +88,10 @@ What differs on TalkBack 7.2 and 12.2:
   Compose test rule.
 - **Tutorial (7.2):** the first time TalkBack 7.2 is turned on it opens its tutorial; when Akoe turns TalkBack off at
   the end of a run, the tutorial says "TalkBack Disabled". It goes away when TalkBack is turned on again.
-- **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off after a run. Android then does
-  not start it again until the device restarts, and the next run fails with "TalkBack did not turn on touch
-  exploration". Restart the emulator and run again.
+- **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off: after a run, or (seen on API 26)
+  between tests when another rule uses `UiAutomation`, see Setup. Android then does not start it again until the device
+  restarts, and every later test fails with "TalkBack did not turn on touch exploration". Restart the emulator and run
+  again.
 
 The Play Store images for API 26 to 34 do not ship TalkBack; install "Android Accessibility Suite" from the Play
 Store first (API 26 and 28 get TalkBack 7.2, API 30 and 34 get 12.2). Keep the emulator's screen on during a run
@@ -130,7 +136,7 @@ Run without Gradle (`adb shell am instrument`), the file stays in the app's file
 the message gives the command that pulls it:
 
 ```bash
-adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>.json > <Test>.<method>.json
+adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>-<hash>.json > <Test>.<method>.json
 ```
 
 `run-as` needs a debuggable app (any debug build). In the file, each step's `startMs`/`endMs` are on the

@@ -40,6 +40,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   clock, so lists TalkBack scrolls keep animating. At the end of each test it closes the on-screen keyboard if the
   test left it open, so TalkBack does not announce it in the next test, or fails with `AkoeEnvironmentError` if it
   stays open.
+- `AkoeRule` works next to rules that use `UiAutomation`, such as `GrantPermissionRule`, which turn TalkBack off: give
+  them a lower `order`, and it starts TalkBack again before each test. When something turns TalkBack off later in the
+  test, the `AkoeEnvironmentError` says so and how to fix it.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
   why the walk ended (`WalkEnd`). A walk goes on when TalkBack focuses a row again after scrolling a list, and ends
@@ -76,7 +79,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - `FocusedNode.isCompose` tells whether Compose created the focused node. When the driver cannot read such a node's
   Compose id, `AkoeRule.matches` throws `AkoeEnvironmentError` instead of reporting no match.
 - When a test fails with an Akoe error, `AkoeRule` saves every TalkBack step of the test as JSON and the message gives
-  the TalkBack version, the API level and where the file is. Under Gradle's `connectedAndroidTest` it lands in the
+  the TalkBack version, the API level and where the file is. The file name is at most 60 characters, so that Gradle can
+  copy it on Windows, where long paths fail. Under Gradle's `connectedAndroidTest` it lands in the
   module's `build/outputs/connected_android_test_additional_output/`; otherwise, or when that folder cannot be written,
   it stays in the app's files dir and the message gives the `adb` command that pulls it.
 - `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text. Setup errors

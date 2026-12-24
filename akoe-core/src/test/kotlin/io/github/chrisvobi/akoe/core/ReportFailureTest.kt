@@ -62,6 +62,21 @@ class ReportFailureTest {
     }
 
     @Test
+    fun aTimelineFileNameIsShortReadableAndUniquePerTest() {
+        val method = "openingAddTaskFocusesTheTitleAndCancelReturnsToTheButton"
+
+        val parameterized = timelineFileName("com.app.Test", "method[a b]")
+        assertTrue(parameterized, Regex("""Test\.method_a_b_-[0-9a-f]+\.json""").matches(parameterized))
+        val names = listOf(
+            timelineFileName("com.app.AddTaskCardTalkBackTest", method),
+            timelineFileName("com.app.AddTaskCardTalkBackTest", method + "2"),
+            timelineFileName("com.app.two.AddTaskCardTalkBackTest", method),
+        )
+        assertEquals(names, names.distinct())
+        assertTrue("$names", names.all { it.length <= 60 && it.startsWith("AddTaskCardTalkBackTest.openingAddTask") })
+    }
+
+    @Test
     fun anEnvironmentErrorStaysOneAndKeepsItsCause() {
         val cause = IllegalStateException("io")
 

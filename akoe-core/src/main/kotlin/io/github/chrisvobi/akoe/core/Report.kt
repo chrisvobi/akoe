@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.io.File
 
 private const val TRANSCRIPT_STEPS = 10
+private const val TIMELINE_NAME_CHARS = 46
 
 /**
  * The node as failure messages name it: its text, content description and id, or else its class, and whether it is in
@@ -51,6 +52,18 @@ private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
         else -> " (TalkBack did not go quiet in time)"
     }
     return "$action -> $outcome" + if (timedOut) late else ""
+}
+
+/**
+ * The timeline file name for a test, at most 60 characters: its simple class name and method, cut if long, and a hash
+ * of its full name.
+ */
+@InternalAkoeApi
+fun timelineFileName(className: String, methodName: String?): String {
+    // Why: Windows cannot copy a file to a path over 260 characters, and Gradle's output folder takes about 180.
+    val name = "${className.substringAfterLast('.')}.$methodName".take(TIMELINE_NAME_CHARS)
+    val hash = Integer.toHexString("$className.$methodName".hashCode())
+    return "${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}-$hash.json"
 }
 
 /**

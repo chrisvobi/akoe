@@ -95,6 +95,8 @@ internal class DeviceSetup(
     }
 
     fun enable() {
+        // Why: a TalkBack stopped while it still starts, e.g. after a UiAutomation reconnect, ignores the first swipes.
+        if (".TalkBackService" in shell("settings get secure $SERVICES")) waitUntil(timeoutMs, clock, touchExploration)
         shell("settings put secure $TTS $DRIVER")
         PERMISSIONS.forEach { shell("pm grant --user $user $TALKBACK $it") }
         if (!stopTalkBack()) {
@@ -149,7 +151,7 @@ internal class DeviceSetup(
     }
 
     private fun touchExplorationFailure(): String {
-        val fix = if (nothingBound()) {
+        val fix = if (talkBackNotBound()) {
             "Android did not start TalkBack although it is enabled. TalkBack can crash when it is turned off, " +
                 "and Android then does not start it again until the device restarts: restart the device."
         } else {
@@ -158,9 +160,10 @@ internal class DeviceSetup(
         return "TalkBack did not turn on touch exploration. $fix"
     }
 
-    // Why: the line is "Bound services:{...}" on new API levels and "services:{...}" on API 26; labels are localized.
-    private fun nothingBound(): Boolean = shell("dumpsys accessibility").lines()
-        .any { it.trim().removePrefix("Bound ") == "services:{}" }
+    // Why: TalkBack's label is localized, but it gives spoken feedback and the Akoe driver, listed there too, does not.
+    private fun talkBackNotBound(): Boolean = shell("dumpsys accessibility").let {
+        "services:{" in it && "FEEDBACK_SPOKEN" !in it
+    }
 
     private fun requireInstalled(packageName: String, name: String, fix: String) {
         if (shell("pm list packages $packageName").lines().none { it.trim() == "package:$packageName" }) {
