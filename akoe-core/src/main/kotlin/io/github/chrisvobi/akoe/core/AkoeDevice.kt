@@ -14,6 +14,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 // Why: TalkBack's first start for a new Android user took ~4x a normal start (15 s, and 30 s on a busy emulator).
 private const val STARTUP_TIMEOUT_MS = 60_000L
 
+// Why: Android ignores this flag and a reconnect drops it; UiDevice sets FLAG_RETRIEVE_INTERACTIVE_WINDOWS itself.
+@Suppress("DEPRECATION")
+private const val AKOE_CONNECTION = AccessibilityServiceInfo.FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY
+
 /**
  * Puts the device into Akoe's TalkBack state once per test run and restores it afterwards.
  * Akoe's test rule calls [enable]; [AkoeRunListener] calls [restore].
@@ -29,8 +33,8 @@ object AkoeDevice {
     private val uiAutomation: UiAutomation
         get() = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).apply {
             val info = serviceInfo
-            if (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
-                info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            if (info.flags and AKOE_CONNECTION == 0) {
+                info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AKOE_CONNECTION
                 serviceInfo = info
                 connections++
             }
