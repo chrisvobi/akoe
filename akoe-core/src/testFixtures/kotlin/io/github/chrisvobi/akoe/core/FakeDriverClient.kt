@@ -20,6 +20,7 @@ class FakeDriverClient : DriverClient {
     var nodesByTag = mapOf<String, FocusedNode>()
     var onGesture: (FakeDriverClient) -> Unit = {}
     var outcome = GestureOutcome.COMPLETED
+    var gestureMs = 0L
     var refusals = 0
     var onFocusByTestTag: (FakeDriverClient) -> Unit = {}
 
@@ -68,7 +69,7 @@ class FakeDriverClient : DriverClient {
     private fun gesture(name: String): GestureResult {
         val start = JournalEvent.GestureStarted(nextSeq(), 0, name).also(journal::add)
         onGesture(this)
-        val end = JournalEvent.GestureEnded(nextSeq(), 0, name, outcome).also(journal::add)
+        val end = JournalEvent.GestureEnded(nextSeq(), gestureMs, name, outcome).also(journal::add)
         return GestureResult(outcome, start.seq, end.seq)
     }
 }

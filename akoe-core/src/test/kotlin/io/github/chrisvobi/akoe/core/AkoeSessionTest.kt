@@ -109,6 +109,173 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun aSlowSwipeTalkBackIgnoresIsAnEnvironmentError() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, "The swipe right took 711 ms instead of 200 ms" in error.message!!)
+        assertEquals(1, session.timeline.size)
+    }
+
+    @Test
+    fun aSlowSwipeWithOnlyALateHintIsIgnoredToo() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+        driver.onGesture = { it.record { seq -> JournalEvent.Speech(seq, 0, "Double-tap to activate", "u") } }
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.navigatePrevious() }
+    }
+
+    @Test
+    fun aSlowSwipeThatMovesFocusIsNotAnError() {
+        driver.focused = node(1)
+        driver.gestureMs = 1_337
+        focusOnGesture(node(2))
+
+        assertTrue(session.navigateNext().moved)
+    }
+
+    @Test
+    fun aSlowSwipeWhoseMoveCameWithoutAFocusEventWasNotIgnored() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+        driver.onGesture = { it.focused = node(2) }
+
+        assertEquals(Navigation(moved = true, Stop(node(2), emptyList())), session.navigateNext())
+    }
+
+    @Test
+    fun aSlowSwipeWhoseFocusLeftAndCameBackWasNotIgnored() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+        driver.onGesture = {
+            it.record { seq -> JournalEvent.Focused(seq, 0, node(2)) }
+            it.record { seq -> JournalEvent.Focused(seq, 0, node(1)) }
+        }
+
+        assertFalse(session.navigateNext().moved)
+    }
+
+    @Test
+    fun aSwipeIsSlowOnlyComparedWithTheDurationAskedFor() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+        val slowSwipes = AkoeSession(driver, AkoeConfig(swipeMs = 700), {}, "app", {}, clock)
+
+        assertFalse(slowSwipes.navigateNext().moved)
+    }
+
+    @Test
+    fun navigateToDoesNotBlameTheAppForASlowSwipe() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.navigateTo { false } }
+    }
+
+    @Test
+    fun walkWindowDoesNotTakeAnIgnoredSlowSwipeForTheEdge() {
+        screen(node(1), node(2), node(3))
+        val onScreen = driver.onGesture
+        driver.onGesture = { fake ->
+            fake.gestureMs = if (gestures().size == 5) 711 else 0
+            if (fake.gestureMs == 0L) onScreen(fake)
+        }
+        driver.focused = node(1)
+
+        assertThrows(AkoeEnvironmentError::class.java) { session.walkWindow() }
+        assertEquals(5, gestures().size)
+    }
+
+    @Test
+    fun walkWindowTriesAgainWhenItsFirstSwipeWasSlowAndFocusedNothing() {
+        screen(node(1), node(2))
+        val onScreen = driver.onGesture
+        driver.onGesture = { fake ->
+            fake.gestureMs = if (gestures().size == 1) 711 else 0
+            if (fake.gestureMs == 0L) onScreen(fake)
+        }
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, session.walkWindow().end)
+    }
+
+    @Test
+    fun activateDoesNotBlameTheAppForASlowDoubleTapTalkBackIgnored() {
+        driver.focused = node(1)
+        driver.gestureMs = 711
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.activate() }
+
+        assertTrue(error.message, "The double tap took 711 ms instead of 200 ms" in error.message!!)
+        assertEquals(listOf("double-tap"), gestures())
+    }
+
+    @Test
+    fun activateAcceptsASlowDoubleTapThatClicked() {
+        driver.focused = node(1).copy(isClickable = true)
+        driver.gestureMs = 711
+        driver.onGesture = { it.record { seq -> JournalEvent.Clicked(seq, 0, node(1)) } }
+
+        session.activate()
+
+        assertEquals(listOf("double-tap"), gestures())
+    }
+
+    private fun FakeDriverClient.scrollWithoutAMove() = record { seq -> JournalEvent.Other(seq, 0, "scrolled") }
+
+    private fun FakeDriverClient.moveThrough(vararg nodes: FocusedNode) = nodes.forEach { node ->
+        focused = node
+        record { seq -> JournalEvent.Focused(seq, 0, node) }
+    }
+
+    @Test
+    fun twoMovesInOneSwipeAfterASwipeThatTimedOutAreAnEnvironmentError() {
+        driver.focused = node(1)
+        driver.onGesture = { it.scrollWithoutAMove() }
+        session.navigateNext()
+        driver.onGesture = { it.moveThrough(node(2), node(3)) }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, error.message!!.startsWith("TalkBack is behind"))
+        assertTrue(error.message, "tag-2" in error.message!!)
+    }
+
+    @Test
+    fun aMoveBetweenTwoSwipesAfterASwipeThatTimedOutIsAnEnvironmentError() {
+        driver.focused = node(1)
+        driver.onGesture = { it.scrollWithoutAMove() }
+        session.navigateNext()
+        driver.moveThrough(node(2))
+        driver.onGesture = { it.moveThrough(node(3)) }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, error.message!!.startsWith("TalkBack is behind"))
+        assertTrue(error.message, "tag-2" in error.message!!)
+    }
+
+    @Test
+    fun twoMovesInOneSwipeAreFineWhenNoSwipeTimedOut() {
+        driver.focused = node(1)
+        driver.onGesture = { it.moveThrough(node(2), node(3)) }
+
+        assertEquals(node(3), session.navigateNext().stop?.node)
+    }
+
+    @Test
+    fun aStaleFocusEventAfterASwipeThatTimedOutIsNotASecondMove() {
+        driver.focused = node(1)
+        driver.onGesture = { it.scrollWithoutAMove() }
+        session.navigateNext()
+        driver.onGesture = { it.moveThrough(node(1), node(2)) }
+
+        assertEquals(node(2), session.navigateNext().stop?.node)
+    }
+
+    @Test
     fun settledFocusIsAStepOfTheTimeline() {
         driver.focused = node(1)
 
