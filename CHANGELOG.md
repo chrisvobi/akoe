@@ -31,7 +31,7 @@ minor releases may contain breaking changes; they are always listed under **Chan
   during the run, the screen off, another app or a system dialog in front of the app) separately from accessibility
   failures. When Android does not start TalkBack again after it crashed, the error says to restart the device.
   A swipe or double tap that a slow device stretched and TalkBack did not act on is reported this way too, with the
-  time it took, and so is a TalkBack so far behind that two of its moves land in one swipe.
+  time it took, and so is a TalkBack so far behind that it moves past a stop before Akoe sees it there.
 - Akoe runs on devices with more than one Android user or a work profile, and for tests run as a secondary user.
 - `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
   step counts as finished (700 ms) and the longest a step may take (3 s). A step ends as soon as TalkBack has said

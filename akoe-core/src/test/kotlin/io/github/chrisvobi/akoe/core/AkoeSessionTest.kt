@@ -244,6 +244,20 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun aMoveBetweenTwoSwipesAfterASwipeThatTimedOutIsAnEnvironmentError() {
+        driver.focused = node(1)
+        driver.onGesture = { it.scrollWithoutAMove() }
+        session.navigateNext()
+        driver.moveThrough(node(2))
+        driver.onGesture = { it.moveThrough(node(3)) }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, error.message!!.startsWith("TalkBack is behind"))
+        assertTrue(error.message, "tag-2" in error.message!!)
+    }
+
+    @Test
     fun twoMovesInOneSwipeAreFineWhenNoSwipeTimedOut() {
         driver.focused = node(1)
         driver.onGesture = { it.moveThrough(node(2), node(3)) }

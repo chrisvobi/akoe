@@ -227,11 +227,12 @@ class AkoeSession internal constructor(
 
     private fun swipe(direction: SwipeDirection, retried: Boolean = false): TimelineStep {
         val gesture = "swipe ${direction.name.lowercase()}"
+        val start = driver.focused()
         return record(gesture, activation = false) {
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
         }.also {
             it.requireNotSlow(config.swipeMs, ignored = !retried && !it.moved && !it.focusLeft())
-            it.requireNotBehind(steps.dropLast(1))
+            it.requireNotBehind(steps.dropLast(1), start)
         }
     }
 
@@ -273,16 +274,17 @@ private fun TimelineStep.requireNotSlow(askedMs: Long, ignored: Boolean) {
     }
 }
 
-// Why: a scroll can outlast the step on a slow device; its focus move then lands in a later step and hides a stop.
-private fun TimelineStep.requireNotBehind(before: List<TimelineStep>) {
+// Why: a scroll can outlast the step on a slow device; its focus move then lands after it and hides a stop.
+private fun TimelineStep.requireNotBehind(before: List<TimelineStep>, start: FocusedNode?) {
     if (before.none { it.timedOut && !it.moved && it.action.startsWith("swipe") }) return
     val from = before.last().stop?.node?.identity
-    val hidden = events.filterIsInstance<JournalEvent.Focused>().map { it.node }
+    val hidden = (listOfNotNull(start) + events.filterIsInstance<JournalEvent.Focused>().map { it.node })
         .firstOrNull { it.identity != from && it.identity != stop?.node?.identity } ?: return
     throw AkoeEnvironmentError(
-        "TalkBack is behind: an earlier swipe did not move focus before the step timeout, and this $action moved it " +
-            "twice, past ${hidden.describe()}. The device is too slow to tell which stops TalkBack reached. Wait " +
-            "until it has finished starting, or raise AkoeConfig.stepTimeoutMs, and run again.",
+        "TalkBack is behind: an earlier swipe did not move focus before the step timeout, and by the end of this " +
+            "$action it had moved more than once, past ${hidden.describe()}. The device is too slow to tell which " +
+            "stops TalkBack reached. Wait until it has finished starting, or raise AkoeConfig.stepTimeoutMs, and run " +
+            "again.",
     )
 }
 
