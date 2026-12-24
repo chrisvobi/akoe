@@ -73,12 +73,7 @@ object AkoeDevice {
     val driver: DriverClient
         get() {
             if (!connected()) {
-                throw AkoeEnvironmentError(
-                    "TalkBack was turned off after AkoeRule started it: another rule or the test itself called " +
-                        "getUiAutomation(). Run a rule that does, such as GrantPermissionRule, before AkoeRule: give " +
-                        "it @get:Rule(order = 0) and AkoeRule @get:Rule(order = 1). For UiAutomator, first set " +
-                        "Configurator.getInstance().uiAutomationFlags to FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES.",
-                )
+                throw AkoeEnvironmentError("TalkBack was turned off after AkoeRule started it: $RECONNECT_HELP")
             }
             return client
         }

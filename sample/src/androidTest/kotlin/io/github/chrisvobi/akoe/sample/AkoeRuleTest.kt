@@ -5,11 +5,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.compose.ScreenWalk
 import io.github.chrisvobi.akoe.compose.assertSpeech
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import io.github.chrisvobi.akoe.core.AkoeDevice
+import io.github.chrisvobi.akoe.core.AkoeEnvironmentError
 import io.github.chrisvobi.akoe.core.WalkEnd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +93,16 @@ class AkoeRuleTest {
             forward[0].stop!!.assertSpeech("Item 1", "Button")
             back.assertIs(hasTestTag("item-2"))
         }
+    }
+
+    @Test
+    fun turningTalkBackOffDuringASessionIsAnEnvironmentError() = akoe.session {
+        focusOnTag("item-0")
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { navigateNext() }
+
+        assertTrue(error.message, "@get:Rule(order = 0)" in error.message!!)
     }
 }
 

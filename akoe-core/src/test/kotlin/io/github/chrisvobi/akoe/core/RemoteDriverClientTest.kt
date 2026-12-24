@@ -306,6 +306,7 @@ class RemoteDriverClientTest {
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { client.lastSeq() }
         assertTrue(error.message, error.message!!.contains("AUTHORIZE handshake is missing"))
+        assertTrue(error.message, error.message!!.contains("getUiAutomation()"))
     }
 
     @Test
