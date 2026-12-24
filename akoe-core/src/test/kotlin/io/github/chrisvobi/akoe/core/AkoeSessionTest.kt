@@ -202,6 +202,44 @@ class AkoeSessionTest {
         assertEquals(listOf("double-tap"), gestures())
     }
 
+    private fun FakeDriverClient.scrollWithoutAMove() = record { seq -> JournalEvent.Other(seq, 0, "scrolled") }
+
+    private fun FakeDriverClient.moveThrough(vararg nodes: FocusedNode) = nodes.forEach { node ->
+        focused = node
+        record { seq -> JournalEvent.Focused(seq, 0, node) }
+    }
+
+    @Test
+    fun twoMovesInOneSwipeAfterASwipeThatTimedOutAreAnEnvironmentError() {
+        driver.focused = node(1)
+        driver.onGesture = { it.scrollWithoutAMove() }
+        session.navigateNext()
+        driver.onGesture = { it.moveThrough(node(2), node(3)) }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, error.message!!.startsWith("TalkBack is behind"))
+        assertTrue(error.message, "tag-2" in error.message!!)
+    }
+
+    @Test
+    fun twoMovesInOneSwipeAreFineWhenNoSwipeTimedOut() {
+        driver.focused = node(1)
+        driver.onGesture = { it.moveThrough(node(2), node(3)) }
+
+        assertEquals(node(3), session.navigateNext().stop?.node)
+    }
+
+    @Test
+    fun aStaleFocusEventAfterASwipeThatTimedOutIsNotASecondMove() {
+        driver.focused = node(1)
+        driver.onGesture = { it.scrollWithoutAMove() }
+        session.navigateNext()
+        driver.onGesture = { it.moveThrough(node(1), node(2)) }
+
+        assertEquals(node(2), session.navigateNext().stop?.node)
+    }
+
     @Test
     fun settledFocusIsAStepOfTheTimeline() {
         driver.focused = node(1)
