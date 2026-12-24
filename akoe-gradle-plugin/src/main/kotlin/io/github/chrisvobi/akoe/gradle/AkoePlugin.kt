@@ -16,6 +16,7 @@ import org.gradle.work.DisableCachingByDefault
 private const val GROUP = "io.github.chrisvobi.akoe"
 private const val DRIVER_PACKAGE = "io.github.chrisvobi.akoe.driver"
 private const val LISTENER = "io.github.chrisvobi.akoe.core.AkoeRunListener"
+private const val RUNNER = "androidx.test.runner.AndroidJUnitRunner"
 
 internal class AkoePlugin : Plugin<Project> {
     override fun apply(project: Project) {
@@ -42,6 +43,9 @@ internal class AkoePlugin : Plugin<Project> {
                 )
             }
             testBuildType = dsl.testBuildType
+            // Why: without a runner AGP 8 uses the legacy one, which crashes before the first test.
+            val config = dsl.defaultConfig
+            config.testInstrumentationRunner = config.testInstrumentationRunner ?: RUNNER
         }
         val queries = manifest(
             project,
