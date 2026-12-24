@@ -133,6 +133,16 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun enableDoesNotWaitForAnotherServiceOfTalkBacksPackage() {
+        responses["settings get secure enabled_accessibility_services"] =
+            "$TALKBACK/com.google.android.accessibility.selecttospeak.SelectToSpeakService\n"
+
+        setup.enable()
+
+        assertTrue("settings delete secure enabled_accessibility_services" in commandsAtFirstPoll!!)
+    }
+
+    @Test
     fun missingTalkBackIsAnEnvironmentErrorBeforeAnySettingChanges() {
         responses["pm list packages $TALKBACK"] = "package:$TALKBACK.beta\n"
 

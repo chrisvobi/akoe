@@ -96,7 +96,7 @@ internal class DeviceSetup(
 
     fun enable() {
         // Why: a TalkBack stopped while it still starts, e.g. after a UiAutomation reconnect, ignores the first swipes.
-        if (TALKBACK in shell("settings get secure $SERVICES")) waitUntil(timeoutMs, clock, touchExploration)
+        if (".TalkBackService" in shell("settings get secure $SERVICES")) waitUntil(timeoutMs, clock, touchExploration)
         shell("settings put secure $TTS $DRIVER")
         PERMISSIONS.forEach { shell("pm grant --user $user $TALKBACK $it") }
         if (!stopTalkBack()) {
