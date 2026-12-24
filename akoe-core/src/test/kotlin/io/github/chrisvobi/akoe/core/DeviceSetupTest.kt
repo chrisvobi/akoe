@@ -153,7 +153,8 @@ class DeviceSetupTest {
 
     @Test
     fun touchExplorationThatNeverTurnsOnWithTalkBackBoundSaysToCheckTalkBack() {
-        responses["dumpsys accessibility"] = "     Bound services:{Service[label=TalkBack, feedbackType[]]}\n"
+        responses["dumpsys accessibility"] =
+            "     Bound services:{Service[label=TalkBack, feedbackType[FEEDBACK_SPOKEN]]}\n"
         talkBackStarts = false
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
@@ -176,8 +177,20 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun onlyTheDriverBoundSaysToRestartTheDevice() {
+        responses["dumpsys accessibility"] =
+            "     services:{Service[label=Akoe driver, feedbackType[FEEDBACK_GENERIC], capabilities=33]}\n"
+        talkBackStarts = false
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
+
+        assertTrue(error.message, "restart the device. (waited 0 ms;" in error.message!!)
+    }
+
+    @Test
     fun aLocalizedTalkBackLabelIsNotTakenForAnUnboundTalkBack() {
-        responses["dumpsys accessibility"] = "     Bound services:{Service[label=Talkback-Assistent]}\n"
+        responses["dumpsys accessibility"] =
+            "     Bound services:{Service[label=Talkback-Assistent, feedbackType[FEEDBACK_SPOKEN]]}\n"
         talkBackStarts = false
 
         val error = assertThrows(AkoeEnvironmentError::class.java) { setup.enable() }
