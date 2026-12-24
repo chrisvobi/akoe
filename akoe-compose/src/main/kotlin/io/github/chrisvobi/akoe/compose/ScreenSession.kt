@@ -27,8 +27,10 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
 
     /**
      * Moves TalkBack's focus straight to the node with this test tag, to set up a scenario. It bypasses
-     * TalkBack's traversal, so it proves nothing about whether a user can reach the node. Throws
-     * `AkoeEnvironmentError` if no node has the tag or the node does not take focus.
+     * TalkBack's traversal, so it proves nothing about whether a user can reach the node. The app must set
+     * `Modifier.semantics { testTagsAsResourceId = true }` on a parent of the node, and that does not reach into
+     * dialogs; without it, swipe there with [navigateTo]. Throws `AkoeEnvironmentError` if no node has the tag or the
+     * node does not take focus.
      */
     fun focusOnTag(tag: String) = session.focusOnTag(tag)
 

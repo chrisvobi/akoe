@@ -57,6 +57,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   scrolled away during the walk, such as a row at the top of a list. `assertSpeech` and `assertStopsSpeak` match
   whole pieces of what TalkBack said (`Stop.says`), so `assertSpeech("Save", "Button")` passes whether a TalkBack
   version says "Save" and "Button" or "Save, Button".
+  `assertStopsSpeak` takes one text for every stop of the walk, and says so when the counts differ.
+- Printing a `ScreenWalk` shows why the walk ended and what TalkBack said at every stop, also when the test passes.
 - `Stop.says(...)` checks a stop's speech the same way, e.g. `navigateTo { it.says("Cancel") }`.
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.

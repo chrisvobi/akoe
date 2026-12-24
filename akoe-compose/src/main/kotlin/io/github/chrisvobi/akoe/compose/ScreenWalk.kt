@@ -57,10 +57,20 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
         }
     }
 
-    /** Fails unless the walk has exactly one stop per text, each saying its text as a whole piece (see [Stop.says]). */
+    /**
+     * Fails unless [texts] has one text for every stop of the whole walk, in order, and each stop says its text as a
+     * whole piece (see [Stop.says]). To check only some stops, use [stopFor] with [assertSpeech].
+     */
     fun assertStopsSpeak(vararg texts: String): ScreenWalk = apply {
         requireComplete("assertStopsSpeak")
-        if (stops.size != texts.size || stops.zip(texts).any { (stop, text) -> !stop.says(text) }) {
+        if (stops.size != texts.size) {
+            fail(
+                "Expected the walk's stops to say ${texts.toList()}, but assertStopsSpeak needs one text for every " +
+                    "stop of the walk (texts: ${texts.size}, stops: ${stops.size}). To check a single stop, use " +
+                    "stopFor(matcher).assertSpeech(text).",
+            )
+        }
+        if (stops.zip(texts).any { (stop, text) -> !stop.says(text) }) {
             fail("Expected the walk's stops to say ${texts.toList()}, one text per stop.")
         }
     }
@@ -86,6 +96,10 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
             guess(matcher),
     )
 
+    /** Why the walk ended and what TalkBack said at each stop, one numbered line per stop, to print or log. */
+    override fun toString(): String =
+        "The walk ended $end after ${stops.size} stops:\n" + stops.numbered(nodes::describe)
+
     private fun guess(matcher: SemanticsMatcher): String = nodes.skipCause(matcher, stops)
         ?.let { "\nLikely cause (Akoe's guess from the Compose semantics, not TalkBack's): $it" }
         .orEmpty()
@@ -94,14 +108,11 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
 
     private fun requireComplete(assertion: String) {
         val needs = "$assertion needs a walk of the whole window"
-        if (end == WalkEnd.MAX_STEPS) throw AkoeEnvironmentError(withStops("$needs; raise maxSteps."))
+        if (end == WalkEnd.MAX_STEPS) throw AkoeEnvironmentError("$needs; raise maxSteps.\n$this")
         if (!complete()) fail("$needs, but this one ended $end.")
     }
 
-    private fun fail(message: String): Nothing = throw AkoeAssertionError(withStops(message))
-
-    private fun withStops(message: String) =
-        "$message\nThe walk ended $end after ${stops.size} stops:\n" + stops.numbered(nodes::describe)
+    private fun fail(message: String): Nothing = throw AkoeAssertionError("$message\n$this")
 }
 
 /**
