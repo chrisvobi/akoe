@@ -68,7 +68,7 @@ Checked by running the sample suite on Google Play emulator images:
 | 14 (API 34) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
 | 11 (API 30) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
 | 9 (API 28) | 7.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
-| 8.0 (API 26) | 7.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists; TalkBack can crash, see below |
+| 8.0 (API 26) | 7.2 | 29/29, 7 skipped, when TalkBack does not crash | Speech grouping; keyboard; long lists; crash, see below |
 
 The sample suite is written for TalkBack 16. On older TalkBack it skips the seven tests that expect TalkBack 16's
 keyboard and long-list behaviour; Akoe reports what the older TalkBack actually does.
