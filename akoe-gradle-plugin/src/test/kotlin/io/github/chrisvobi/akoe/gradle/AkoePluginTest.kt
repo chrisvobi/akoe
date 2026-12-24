@@ -101,6 +101,24 @@ class AkoePluginTest {
     }
 
     @Test
+    fun keepsARunnerDeclaredOnlyInTheTestManifest() {
+        dir.newFile("gradle.properties").writeText("android.default.androidx.test.runner=false")
+        project(extra = unpublished)
+        File(dir.newFolder("src", "androidTest"), "AndroidManifest.xml").writeText(
+            """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <instrumentation android:name="my.Runner" android:targetPackage="test.app" />
+            </manifest>
+            """.trimIndent(),
+        )
+
+        run("processDebugAndroidTestManifest")
+
+        val manifest = mergedManifest("debugAndroidTest").readText()
+        assertTrue(manifest, """android:name="my.Runner"""" in manifest && "AndroidJUnitRunner" !in manifest)
+    }
+
+    @Test
     fun refusesTestOrchestrator() {
         project(android = """testOptions { execution = "ANDROIDX_TEST_ORCHESTRATOR" }""")
 
