@@ -12,10 +12,12 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
+import java.io.File
 
 private const val GROUP = "io.github.chrisvobi.akoe"
 private const val DRIVER_PACKAGE = "io.github.chrisvobi.akoe.driver"
 private const val LISTENER = "io.github.chrisvobi.akoe.core.AkoeRunListener"
+private const val RUNNER = "androidx.test.runner.AndroidJUnitRunner"
 
 internal class AkoePlugin : Plugin<Project> {
     override fun apply(project: Project) {
@@ -42,6 +44,12 @@ internal class AkoePlugin : Plugin<Project> {
                 )
             }
             testBuildType = dsl.testBuildType
+            // Why: without a runner AGP 8 uses the legacy one, which crashes before the first test.
+            val manifest = project.file("src/androidTest/AndroidManifest.xml")
+            val config = dsl.defaultConfig
+            if (config.testInstrumentationRunner == null && !manifest.declaresInstrumentation()) {
+                config.testInstrumentationRunner = RUNNER
+            }
         }
         val queries = manifest(
             project,
@@ -72,6 +80,8 @@ internal class AkoePlugin : Plugin<Project> {
         project.dependencies.add("androidTestUtil", "$GROUP:akoe-driver:$AKOE_VERSION")
     }
 }
+
+private fun File.declaresInstrumentation() = exists() && "<instrumentation" in readText()
 
 private fun manifest(project: Project, name: String, dir: String, body: Provider<String>) =
     project.tasks.register(name, GeneratedManifest::class.java) {

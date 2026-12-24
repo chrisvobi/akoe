@@ -17,7 +17,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
 - Gradle plugin `io.github.chrisvobi.akoe`: apply it to the app module and it adds `akoe-compose` to the android
   tests, installs the driver APK before they run, lets the app see the driver (`<queries>` in the tested build
   type's manifest) and registers `AkoeRunListener` in the test APK's manifest, so a `listener` runner argument from a
-  product flavor or the command line does not replace it. It fails the build on any module that is not an Android app
+  product flavor or the command line does not replace it. An app that sets no `testInstrumentationRunner` gets
+  `AndroidJUnitRunner`, which Akoe needs. The plugin fails the build on any module that is not an Android app
   and for Android Test Orchestrator, which would restart TalkBack for every test. It needs Gradle 8.11 or newer.
 - Akoe allows TalkBack's notification and phone permissions for the run, so TalkBack's permission prompts (TalkBack
   12.2 asks for the phone one on every start) never cover the app under test.
@@ -57,6 +58,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   scrolled away during the walk, such as a row at the top of a list. `assertSpeech` and `assertStopsSpeak` match
   whole pieces of what TalkBack said (`Stop.says`), so `assertSpeech("Save", "Button")` passes whether a TalkBack
   version says "Save" and "Button" or "Save, Button".
+  `assertStopsSpeak` takes one text for every stop of the walk, and says so when the counts differ.
+- Printing a `ScreenWalk` shows why the walk ended and what TalkBack said at every stop, also when the test passes.
 - `Stop.says(...)` checks a stop's speech the same way, e.g. `navigateTo { it.says("Cancel") }`.
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.

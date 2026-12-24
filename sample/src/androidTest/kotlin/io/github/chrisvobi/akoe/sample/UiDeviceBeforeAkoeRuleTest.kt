@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UiDeviceBeforeAkoeRuleTest {
 
-    // Why: GrantPermissionRule makes the first call; UiDevice, with the flag the README recommends, makes the others.
+    // Why: GrantPermissionRule makes the first call; UiDevice, with the flag the docs recommend, makes the others.
     @get:Rule(order = 0)
     val other = object : ExternalResource() {
         override fun before() {

@@ -163,8 +163,19 @@ class ScreenWalkTest {
     fun assertStopsSpeakFailsOnAnExtraStopOrADifferentText() {
         val walk = walkOf(back, title)
 
-        assertFailure("Expected the walk's stops to say [Back], one text per stop.") { walk.assertStopsSpeak("Back") }
+        assertFailure(
+            "Expected the walk's stops to say [Back], but assertStopsSpeak needs one text for every stop of the walk " +
+                "(texts: 1, stops: 2). To check a single stop, use stopFor(matcher).assertSpeech(text).",
+        ) { walk.assertStopsSpeak("Back") }
         assertFailure("Expected the walk's stops to say [Back, Basket]") { walk.assertStopsSpeak("Back", "Basket") }
+    }
+
+    @Test
+    fun aWalkPrintsWhatTalkBackSaidAtEveryStop() {
+        assertEquals(
+            "The walk ended EDGE_THEN_WRAP after 2 stops:\n  1. [Back, Button]\n  2. [Cart]",
+            walkOf(back, title).toString(),
+        )
     }
 
     @Test

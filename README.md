@@ -9,143 +9,111 @@ it swipes and double-taps the way a TalkBack user does, records where TalkBack's
 what it says, and lets you assert on it.
 
 ```kotlin
-val compose = createAndroidComposeRule<MainActivity>()
-@get:Rule val akoe = AkoeRule(compose)
-
-@Test fun searchButton_isReachable() {
+@Test
+fun searchButtonIsReachable() {
     akoe.walkScreen()
         .assertReaches(hasTestTag("search-button"))
         .assertSkips(hasTestTag("decorative-image"))
 }
 ```
 
-> **Status: in development.** The API above is the target shape, proven in a proof of concept;
-> it is not published yet.
-
 - Compose only · minSdk 26 · Apache 2.0
-- Requires a device or emulator with TalkBack installed.
+- Needs a device or emulator with TalkBack installed, see [Supported devices](docs/devices.md).
+
+> **0.1.0, the first release, is not on Maven Central yet.** Everything below already works from a local build: run
+> `./gradlew publishToMavenLocal` in a clone of this repository, add `mavenLocal()` next to `mavenCentral()` in both
+> repository blocks, and use version `0.1.0-SNAPSHOT`.
+
+## Documentation
+
+| Page | What is in it |
+| --- | --- |
+| This page | Setup and your first test |
+| [Writing tests](docs/writing-tests.md) | Lists, dialogs and sheets, single composables, other rules, library modules, every call a test can make, examples |
+| [Troubleshooting](docs/troubleshooting.md) | Setup errors, what a failure tells you, known limits |
+| [Supported devices](docs/devices.md) | Android and TalkBack versions, and what differs between them |
+| API docs of [akoe-compose](https://javadoc.io/doc/io.github.chrisvobi.akoe/akoe-compose) and [akoe-core](https://javadoc.io/doc/io.github.chrisvobi.akoe/akoe-core) | Every class and function. Online with the first release; until then, build them with `./gradlew dokkaGenerate` |
 
 ## Setup
 
-Apply the plugin to your app module:
+Apply the plugin to your app module, in `build.gradle.kts`:
 
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.chrisvobi.akoe")
+    id("io.github.chrisvobi.akoe") version "0.1.0"
 }
 ```
 
-It adds `akoe-compose` to your android tests, installs Akoe's driver APK before `connectedAndroidTest` runs, lets
-the app under test see the driver and registers `AkoeRunListener`, which restores the device's TalkBack and
-text-to-speech settings after the run, even when a flavor or the command line sets its own `listener` argument.
+`pluginManagement` and `dependencyResolutionManagement` in `settings.gradle.kts` need `mavenCentral()` in their
+repositories, as new Android projects have.
+
+That is the whole setup for testing your app's activities. The plugin adds `akoe-compose` to your android tests, which
+brings Compose's `ui-test-junit4`, JUnit 4 and the AndroidX test runner. Only `createComposeRule()`, which tests a
+composable without an activity, needs [one more dependency](docs/writing-tests.md#composables-without-an-activity).
+
+The plugin also installs Akoe's driver APK before `connectedAndroidTest` runs, lets the app under test see the driver and
+registers `AkoeRunListener`, which restores the device's TalkBack and text-to-speech settings after the run. If your app
+sets no `testInstrumentationRunner`, the plugin sets `androidx.test.runner.AndroidJUnitRunner`. It keeps a runner you set
+yourself, e.g. for Hilt; that one must extend `AndroidJUnitRunner`.
+
 Only app modules (`com.android.application`) and runs without Android Test Orchestrator are supported; the build
 fails otherwise. Orchestrator runs each test in a new process, which would restart TalkBack for every test.
 
-Akoe is published to Maven Central under `io.github.chrisvobi.akoe` (from the first release on), so
-`pluginManagement` and `dependencyResolutionManagement` need `mavenCentral()` in their repositories, as new Android
-projects have.
+If the build fails, see [Setup errors](docs/troubleshooting.md#setup-errors). To test composables in a library module, see
+[Library modules](docs/writing-tests.md#library-modules).
 
-To test composables in a library module (`com.android.library`), set Akoe up by hand: add
-`androidTestImplementation("io.github.chrisvobi.akoe:akoe-compose:<version>")` and
-`androidTestUtil("io.github.chrisvobi.akoe:akoe-driver:<version>")`, put
-`<queries><package android:name="io.github.chrisvobi.akoe.driver" /></queries>` in `src/androidTest/AndroidManifest.xml`,
-set `testInstrumentationRunnerArguments["listener"] = "io.github.chrisvobi.akoe.core.AkoeRunListener"` and
-`testOptions.targetSdk` (without it, Android shows an "older version of Android" dialog over the test).
+## Your first test
 
-If a test class also uses `GrantPermissionRule`, or another rule that uses `UiAutomation`, give that rule a lower
-`order` than `AkoeRule`: `@get:Rule(order = 0)` and `@get:Rule(order = 1)`. It turns TalkBack off, so `AkoeRule` starts
-TalkBack again before each test, which takes a few seconds. UiAutomator does the same when a test first uses it: set
-`Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES` before.
+Put this in `src/androidTest/kotlin/` (or `java/`), with your own activity and a text from its screen:
 
-## Supported devices
+```kotlin
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import io.github.chrisvobi.akoe.compose.AkoeRule
+import org.junit.Rule
+import org.junit.Test
 
-Checked by running the sample suite on Google Play emulator images:
+class FirstTalkBackTest {
+    private val compose = createAndroidComposeRule<MainActivity>()
 
-| Android | TalkBack | Sample suite | Differences |
-| --- | --- | --- | --- |
-| 16 (API 36) | 16.0 | 36/36 | — (the version the suite is written for) |
-| 14 (API 34) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
-| 11 (API 30) | 12.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
-| 9 (API 28) | 7.2 | 29/29, 7 skipped | Speech grouping; keyboard; long lists |
-| 8.0 (API 26) | 7.2 | 29/29, 7 skipped, when TalkBack does not crash | Speech grouping; keyboard; long lists; crash, see below |
+    @get:Rule
+    val akoe = AkoeRule(compose)
 
-The sample suite is written for TalkBack 16. On older TalkBack it skips the seven tests that expect TalkBack 16's
-keyboard and long-list behaviour; Akoe reports what the older TalkBack actually does.
-
-What differs on TalkBack 7.2 and 12.2:
-
-- **Speech:** they say "Save, Button" as one text where TalkBack 16 says "Save" and "Button". `assertSpeech`,
-  `assertStopsSpeak` and `Stop.says` match whole pieces of speech, so the same test passes on all three.
-- **Keyboard:** swiping "next" from a text field does not move into the on-screen keyboard; TalkBack wraps inside the
-  app instead.
-- **Long lists:** after scrolling a `LazyColumn`, TalkBack sometimes focuses the newly shown last row, then goes on
-  from the row after the one it left (…, 25, 39, 26, …). A walk still covers every row, with the last one in that place,
-  so `assertOrder` can fail. Many walks on Android 9, some on Android 8.0, about one in ten on TalkBack 12.2. Real users
-  of these versions hear the same order.
-- **Collapsing top bars (7.2):** in a Compose test, TalkBack 7.2 can jump to the top of the screen the first time it
-  scrolls a list under a collapsing top bar, so the walk ends `LOOP` before the lower rows. It does not without the
-  Compose test rule.
-- **Tutorial (7.2):** the first time TalkBack 7.2 is turned on it opens its tutorial; when Akoe turns TalkBack off at
-  the end of a run, the tutorial says "TalkBack Disabled". It goes away when TalkBack is turned on again.
-- **Crash when turned off (7.2):** TalkBack 7.2 sometimes crashes as Akoe turns it off: after a run, or (seen on API 26)
-  between tests when another rule uses `UiAutomation`, see Setup. Android then does not start it again until the device
-  restarts, and every later test fails with "TalkBack did not turn on touch exploration". Restart the emulator and run
-  again.
-
-The Play Store images for API 26 to 34 do not ship TalkBack; install "Android Accessibility Suite" from the Play
-Store first (API 26 and 28 get TalkBack 7.2, API 30 and 34 get 12.2). Keep the emulator's screen on during a run
-(`adb shell svc power stayon true` and `adb emu power ac on`): with the screen off TalkBack does not start.
-
-Akoe also runs for a secondary Android user (work profiles are untested). TalkBack installed from the Play Store is installed
-for the main user only; `adb shell pm install-existing --user <id> com.google.android.marvin.talkback` adds it for
-another user. The first run for a new user can fail while that user's apps are still starting; run again.
-
-On a device that is still starting or short of CPU, a 200 ms swipe can take seconds, and TalkBack then often ignores it.
-Akoe reports that as an `AkoeEnvironmentError` ("The swipe right took 711 ms instead of 200 ms ..."), not as an
-accessibility failure. Wait until the device has finished starting, or give the emulator more CPU, and run again.
-
-## Examples
-
-The [sample app's tests](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/) show every feature on
-real screens:
-
-- [WalkAssertionsTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/WalkAssertionsTest.kt):
-  walk a screen and check what TalkBack reaches, skips and says: labeled, unlabeled and cleared icon buttons, a merged
-  card, hidden and decorative content, a disabled button, a dialog.
-- [SessionAssertionsTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/SessionAssertionsTest.kt): step
-  through a dialog gesture by gesture, and where focus goes when it closes.
-- [AkoeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/AkoeRuleTest.kt) and
-  [EmptyComposeRuleTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/EmptyComposeRuleTest.kt): a
-  long `LazyColumn` that TalkBack scrolls, with Compose 1.13's `junit4.v2` activity rule and the `junit4` empty rule.
-- [CardListTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/CardListTest.kt): a long list whose cards
-  hold their own buttons, under a collapsing top bar.
-- [KeyboardTest](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/KeyboardTest.kt): a text field with the
-  on-screen keyboard open.
-
-Tests marked `@KnownIssue` show a real accessibility bug and fail on purpose. They are excluded by default; run only
-them with `./gradlew :sample:connectedDebugAndroidTest -PknownIssues`. Android Studio's run button applies the same
-default filter, so it reports "no tests found" for them.
-
-## When a test fails
-
-An Akoe failure says what was expected, where TalkBack's focus went and what it said, and which TalkBack
-version and API level ran the test. `AkoeRule` also saves every TalkBack step of the failed test as JSON, and the
-message ends with where it is. With `./gradlew connectedAndroidTest` the file lands in
-`<module>/build/outputs/connected_android_test_additional_output/<variant>/connected/<device>/akoe/`. When `assertReaches` fails, the message also
-guesses a likely cause from the Compose semantics (for example a clickable node with no label); it is a heuristic, not
-TalkBack's own reasoning.
-
-Run without Gradle (`adb shell am instrument`), the file stays in the app's files dir and
-the message gives the command that pulls it:
-
-```bash
-adb exec-out run-as <app package> cat /data/user/0/<app package>/files/akoe/<Test>.<method>-<hash>.json > <Test>.<method>.json
+    @Test
+    fun talkBackReachesTheTitle() {
+        val walk = akoe.walkScreen()
+        println(walk)
+        walk.assertReaches(hasText("Notes"))
+    }
+}
 ```
 
-`run-as` needs a debuggable app (any debug build). In the file, each step's `startMs`/`endMs` are on the
-test's monotonic clock, and each event's `elapsedRealtimeMs` is the device's `SystemClock.elapsedRealtime()`,
-so compare times within one base only.
+**Only `AkoeRule` gets `@get:Rule`.** It runs the Compose rule itself, after TalkBack is on. With `@get:Rule` on both, the
+test fails with "Only a single call to `runTest` can be performed during one test".
+
+If Compose marks `createAndroidComposeRule` as deprecated, import it from `androidx.compose.ui.test.junit4.v2` instead;
+Akoe works with both.
+
+Start an emulator that has TalkBack, run `./gradlew connectedDebugAndroidTest`, and do not touch the emulator during the
+run. You do not need to turn TalkBack on. A test takes from 15 seconds to a few minutes, about a second per swipe.
+
+`println(walk)` shows what TalkBack said, also when the test passes. That is the quickest way to learn what to assert, and to
+notice a test that passes without checking anything:
+
+```
+The walk ended EDGE_THEN_WRAP after 4 stops:
+  1. [Notes, Heading]
+  2. [Delete all, Button, Double-tap to activate]
+  3. [Milk, In list]
+  4. [New note, Button. Out of list, Double-tap to activate]
+```
+
+It goes to the device log under the tag `System.out`. Gradle saves the log of each test in
+`<module>/build/outputs/androidTest-results/connected/<variant>/<device>/logcat-<class>-<method>.txt`.
+
+Next: [test lists, dialogs and sheets](docs/writing-tests.md), see the [sample app's tests](docs/writing-tests.md#examples), or find
+out [why a test fails](docs/troubleshooting.md#when-a-test-fails).
 
 ## Building
 

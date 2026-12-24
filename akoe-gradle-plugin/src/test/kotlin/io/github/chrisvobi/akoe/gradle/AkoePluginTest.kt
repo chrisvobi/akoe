@@ -78,6 +78,47 @@ class AkoePluginTest {
     }
 
     @Test
+    fun setsTheAndroidXRunnerOnlyWhereTheAppSetsNone() {
+        // Why: AGP 9 already defaults to the AndroidX runner; this brings back AGP 8's legacy default.
+        dir.newFile("gradle.properties").writeText("android.default.androidx.test.runner=false")
+        project(
+            android = """
+                flavorDimensions += "tier"
+                productFlavors {
+                    create("free") { testInstrumentationRunner = "my.Runner" }
+                    create("paid")
+                }
+            """.trimIndent(),
+            extra = unpublished,
+        )
+
+        run("processFreeDebugAndroidTestManifest", "processPaidDebugAndroidTestManifest")
+
+        val free = mergedManifest("freeDebugAndroidTest").readText()
+        val paid = mergedManifest("paidDebugAndroidTest").readText()
+        assertTrue(free, """android:name="my.Runner"""" in free)
+        assertTrue(paid, """android:name="androidx.test.runner.AndroidJUnitRunner"""" in paid)
+    }
+
+    @Test
+    fun keepsARunnerDeclaredOnlyInTheTestManifest() {
+        dir.newFile("gradle.properties").writeText("android.default.androidx.test.runner=false")
+        project(extra = unpublished)
+        File(dir.newFolder("src", "androidTest"), "AndroidManifest.xml").writeText(
+            """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <instrumentation android:name="my.Runner" android:targetPackage="test.app" />
+            </manifest>
+            """.trimIndent(),
+        )
+
+        run("processDebugAndroidTestManifest")
+
+        val manifest = mergedManifest("debugAndroidTest").readText()
+        assertTrue(manifest, """android:name="my.Runner"""" in manifest && "AndroidJUnitRunner" !in manifest)
+    }
+
+    @Test
     fun refusesTestOrchestrator() {
         project(android = """testOptions { execution = "ANDROIDX_TEST_ORCHESTRATOR" }""")
 
