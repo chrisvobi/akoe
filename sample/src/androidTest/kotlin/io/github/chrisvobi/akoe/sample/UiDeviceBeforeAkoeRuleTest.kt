@@ -2,7 +2,6 @@ package io.github.chrisvobi.akoe.sample
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,9 +32,6 @@ class UiDeviceBeforeAkoeRuleTest {
 
     @Test
     fun akoeStillStartsTalkBack() {
-        akoe.session {
-            focusOnTag("item-0")
-            navigateNext().assertIs(hasTestTag("item-1"))
-        }
+        assertSwipesMoveFocus(akoe)
     }
 }

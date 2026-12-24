@@ -29,12 +29,12 @@ class OtherUiAutomationRuleTest {
 
     @Test
     fun theFirstTestDrivesTalkBack() {
-        assertSwipesMoveFocus()
+        assertSwipesMoveFocus(akoe)
     }
 
     @Test
     fun theSecondTestDrivesTalkBack() {
-        assertSwipesMoveFocus()
+        assertSwipesMoveFocus(akoe)
     }
 
     @Test
@@ -45,9 +45,9 @@ class OtherUiAutomationRuleTest {
 
         assertTrue(error.message, "@get:Rule(order = 0)" in error.message!!)
     }
+}
 
-    private fun assertSwipesMoveFocus() = akoe.session {
-        focusOnTag("item-0")
-        navigateNext().assertIs(hasTestTag("item-1"))
-    }
+internal fun assertSwipesMoveFocus(akoe: AkoeRule) = akoe.session {
+    focusOnTag("item-0")
+    navigateNext().assertIs(hasTestTag("item-1"))
 }
