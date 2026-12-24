@@ -50,6 +50,12 @@ internal const val WAIT_FOR_FOCUS = "wait for focus"
 
 private const val DEFAULT_MAX_WALK_STEPS = 100
 
+// Why: TalkBack ignored swipes that took 511 ms longer than asked; real edge pauses came with up to 200 ms.
+private const val SLOW_GESTURE_MS = 300L
+
+// Why: the driver taps twice for 50 ms, 100 ms apart.
+private const val DOUBLE_TAP_MS = 200L
+
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
  * focus in another app is an environment error; the on-screen keyboard counts as part of the app. [onStop] sees every
@@ -178,16 +184,17 @@ class AkoeSession internal constructor(
         val doubleTap = { action: String ->
             record(action, activation = true) { driver.doubleTap().requireCompleted("double tap") }
         }
-        if (!doubleTap("double tap").missedClick()) return
-        val again = doubleTap("double tap again")
-        if (again.missedClick()) {
-            val node = again.stop?.node?.describe() ?: "the focused node"
+        var tap = doubleTap("double tap")
+        if (tap.missedClick()) tap = doubleTap("double tap again")
+        if (tap.missedClick()) {
+            val node = tap.stop?.node?.describe() ?: "the focused node"
             throw AkoeEnvironmentError(
                 "TalkBack did not react to two double taps on $node: no click, focus, speech or window event " +
                     "within ${config.stepTimeoutMs} ms of either. The device may be too slow for TalkBack to take " +
                     "the taps as a double tap.",
             )
         }
+        tap.requireNotSlow(DOUBLE_TAP_MS, ignored = tap.events.none { it.isReaction })
     }
 
     /**
@@ -222,7 +229,7 @@ class AkoeSession internal constructor(
         val gesture = "swipe ${direction.name.lowercase()}"
         return record(gesture, activation = false) {
             driver.swipe(direction, config.swipeMs).requireCompleted(gesture)
-        }
+        }.also { it.requireNotSlow(config.swipeMs, ignored = !it.moved && !it.focusLeft()) }
     }
 
     private fun record(action: String, activation: Boolean, gesture: () -> Unit): TimelineStep {
@@ -245,6 +252,21 @@ class AkoeSession internal constructor(
             steps.add(step)
             step.stop?.let(onStop)
         }
+    }
+}
+
+private val JournalEvent.isReaction
+    get() = !isGesture && this !is JournalEvent.Speech && this !is JournalEvent.SpeechStopped
+
+private fun TimelineStep.requireNotSlow(askedMs: Long, ignored: Boolean) {
+    val times = events.filter { it.isGesture }.map { it.time }
+    val tookMs = if (times.isEmpty()) 0 else times.last() - times.first()
+    if (ignored && tookMs > askedMs + SLOW_GESTURE_MS) {
+        throw AkoeEnvironmentError(
+            "The $action took $tookMs ms instead of $askedMs ms, and TalkBack did not act on it in time. The device " +
+                "is too slow for TalkBack to recognize the gesture, so this says nothing about the app. Wait until " +
+                "the device has finished starting, or give the emulator more CPU, and run again.",
+        )
     }
 }
 

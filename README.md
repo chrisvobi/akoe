@@ -101,6 +101,10 @@ Akoe also runs for a secondary Android user (work profiles are untested). TalkBa
 for the main user only; `adb shell pm install-existing --user <id> com.google.android.marvin.talkback` adds it for
 another user. The first run for a new user can fail while that user's apps are still starting; run again.
 
+On a device that is still starting or short of CPU, a 200 ms swipe can take seconds, and TalkBack then often ignores it.
+Akoe reports that as an `AkoeEnvironmentError` ("The swipe right took 711 ms instead of 200 ms ..."), not as an
+accessibility failure. Wait until the device has finished starting, or give the emulator more CPU, and run again.
+
 ## Examples
 
 The [sample app's tests](sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/) show every feature on
