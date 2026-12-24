@@ -26,8 +26,7 @@ private const val AKOE_CONNECTION = AccessibilityServiceInfo.FLAG_REQUEST_ENHANC
 object AkoeDevice {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
-    private var connections = 0
-    private var enabledOn = 0
+    private var ready = false
 
     // Why: any getUiAutomation() with other flags, e.g. GrantPermissionRule's, reconnects it and turns TalkBack off.
     private val uiAutomation: UiAutomation
@@ -36,7 +35,7 @@ object AkoeDevice {
             if (info.flags and AKOE_CONNECTION == 0) {
                 info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AKOE_CONNECTION
                 serviceInfo = info
-                connections++
+                ready = false
             }
         }
 
@@ -104,7 +103,7 @@ object AkoeDevice {
         // Why: a second snapshot would save the device as Akoe set it up.
         saved = saved ?: setup.snapshot()
         setup.enable()
-        enabledOn = connections
+        ready = true
         null
     } catch (e: AkoeEnvironmentError) {
         e
@@ -112,7 +111,7 @@ object AkoeDevice {
 
     private fun connected(): Boolean {
         uiAutomation
-        return enabledOn == connections
+        return ready
     }
 
     /**
