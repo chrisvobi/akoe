@@ -30,6 +30,6 @@ class SlowListTest {
     }
 
     private companion object {
-        const val SWIPES_PAST_THE_FIRST_SCROLL = 23
+        const val SWIPES_PAST_THE_FIRST_SCROLL = 27
     }
 }
