@@ -10,6 +10,6 @@ import androidx.compose.ui.MotionDurationScale
  * does not show what TalkBack does while something is animating, and rows that are very slow to compose can still be
  * skipped.
  */
-public object NoAnimations : MotionDurationScale {
+object NoAnimations : MotionDurationScale {
     override val scaleFactor: Float get() = 0f
 }

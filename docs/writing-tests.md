@@ -112,8 +112,9 @@ class LongListTalkBackTest {
 ```
 
 `createComposeRule` and `createEmptyComposeRule` take it the same way. With the `androidx.compose.ui.test.junit4.v2` import
-that call is deprecated; pass `ComposeUiTestConfig(effectContext = NoAnimations, testTimeout = Duration.INFINITE)` instead.
-Without `testTimeout`, Compose fails every test that takes over a minute, and a walk of a long list does.
+that call is deprecated; pass `ComposeUiTestConfig(effectContext = NoAnimations, testTimeout = Duration.INFINITE)` instead
+(`kotlin.time.Duration`). Without `testTimeout`, Compose fails every test that takes over a minute, as walks of long lists
+often do.
 
 It is a trade, so Akoe does not do it for you:
 
@@ -281,7 +282,7 @@ real screens:
 - [CardListTest](../sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/CardListTest.kt): a long list whose cards
   hold their own buttons, under a collapsing top bar.
 - [SlowListTest](../sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/SlowListTest.kt): a list whose rows are
-  slow to compose, walked with `NoAnimations`.
+  slow to compose, with `NoAnimations`.
 - [KeyboardTest](../sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/KeyboardTest.kt): a text field with the
   on-screen keyboard open.
 

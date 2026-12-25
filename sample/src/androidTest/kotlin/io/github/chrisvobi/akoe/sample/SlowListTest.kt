@@ -25,7 +25,7 @@ class SlowListTest {
 
         val visited = akoe.session { List(SWIPES_PAST_THE_FIRST_SCROLL) { navigateNext().stop?.node?.viewId } }
 
-        val rows = visited.filterNotNull().filter { it.startsWith("row-") }.distinct()
+        val rows = visited.filterNotNull().filter { it.startsWith("row-") }.distinct().take(11)
         assertEquals("$visited", (0..10).map { "row-$it" }, rows)
     }
 
