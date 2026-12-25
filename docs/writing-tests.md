@@ -2,9 +2,9 @@
 
 Set Akoe up and run a first test with the [README](../README.md) before you start here.
 
-[Lists, dialogs and sheets](#lists-dialogs-and-sheets) · [Composables without an activity](#composables-without-an-activity) ·
-[Other rules](#other-rules) · [Library modules](#library-modules) · [What a test can call](#what-a-test-can-call) ·
-[Examples](#examples)
+[Lists, dialogs and sheets](#lists-dialogs-and-sheets) · [Long lists](#long-lists) ·
+[Composables without an activity](#composables-without-an-activity) · [Other rules](#other-rules) ·
+[Library modules](#library-modules) · [What a test can call](#what-a-test-can-call) · [Examples](#examples)
 
 ## Lists, dialogs and sheets
 
@@ -88,6 +88,42 @@ class NotesTalkBackTest {
 - **`focusOnTag(tag)` jumps straight to a node.** It needs `Modifier.semantics { testTagsAsResourceId = true }` on a parent
   in the app's code, and does not reach into dialogs. Without that, swipe there:
   `navigateTo { akoe.matches(it, hasTestTag(tag)) }`. The matchers (`hasTestTag`, `hasText`, ...) need no such setup.
+
+## Long lists
+
+TalkBack can skip rows when a list takes long to scroll, and a Compose test rule makes the scroll animation slower than
+it is in the app. If a walk of a long list jumps over rows that are there, for example from row 8 to row 17, turn the
+animations off for that test class:
+
+```kotlin
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import io.github.chrisvobi.akoe.compose.AkoeRule
+import io.github.chrisvobi.akoe.compose.NoAnimations
+import org.junit.Rule
+
+class LongListTalkBackTest {
+    @OptIn(ExperimentalTestApi::class)
+    private val compose = createAndroidComposeRule<MainActivity>(NoAnimations)
+
+    @get:Rule
+    val akoe = AkoeRule(compose)
+}
+```
+
+`createComposeRule` and `createEmptyComposeRule` take it the same way. With the `androidx.compose.ui.test.junit4.v2` import
+that call is deprecated; pass `ComposeUiTestConfig(effectContext = NoAnimations, testTimeout = Duration.INFINITE)` instead.
+Without `testTimeout`, Compose fails every test that takes over a minute, and a walk of a long list does.
+
+It is a trade, so Akoe does not do it for you:
+
+- **With `NoAnimations`** TalkBack skips far fewer rows, but the test does not see what TalkBack does while something is
+  animating, such as focus landing on a panel that is fading out. Compose animations jump to their end; your app itself
+  does not change. Keep tests of dialogs, sheets and other animated screens in a class without it.
+- **Without it** the test is closer to what users get, but a walk of a long list can miss rows that TalkBack reads in the
+  app.
+- **It does not help when the rows themselves are very slow to compose.** TalkBack then skips rows without a Compose test
+  rule too, so users with a slow phone can hit it: make the rows faster.
 
 ## Composables without an activity
 
@@ -244,6 +280,8 @@ real screens:
   long `LazyColumn` that TalkBack scrolls, with Compose 1.13's `junit4.v2` activity rule and the `junit4` empty rule.
 - [CardListTest](../sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/CardListTest.kt): a long list whose cards
   hold their own buttons, under a collapsing top bar.
+- [SlowListTest](../sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/SlowListTest.kt): a list whose rows are
+  slow to compose, walked with `NoAnimations`.
 - [KeyboardTest](../sample/src/androidTest/kotlin/io/github/chrisvobi/akoe/sample/KeyboardTest.kt): a text field with the
   on-screen keyboard open.
 
