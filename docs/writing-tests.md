@@ -111,10 +111,10 @@ class LongListTalkBackTest {
 }
 ```
 
-`createComposeRule` and `createEmptyComposeRule` take it the same way. With the `androidx.compose.ui.test.junit4.v2` import
-that call is deprecated; pass `ComposeUiTestConfig(effectContext = NoAnimations, testTimeout = Duration.INFINITE)` instead
-(`kotlin.time.Duration`). Without `testTimeout`, Compose fails every test that takes over a minute, as walks of long lists
-often do.
+`createComposeRule` and `createEmptyComposeRule` take it the same way, and so do the `androidx.compose.ui.test.junit4.v2`
+functions in Compose 1.12. From Compose 1.13 the `v2` call is deprecated; pass
+`ComposeUiTestConfig(effectContext = NoAnimations, testTimeout = Duration.INFINITE)` instead (`kotlin.time.Duration`).
+Without `testTimeout`, Compose then fails every test that takes over a minute, as walks of long lists often do.
 
 It is a trade, so Akoe does not do it for you:
 
