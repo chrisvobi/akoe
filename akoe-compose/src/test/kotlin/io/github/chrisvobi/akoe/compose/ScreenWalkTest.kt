@@ -193,6 +193,12 @@ class ScreenWalkTest {
     }
 
     @Test
+    fun onlyAWholeWalkCanHaveJumpedOverRows() {
+        assertTrue("jumped" in failure { walkOf(back).assertReaches(tag("row")) })
+        assertTrue("jumped" !in failure { walkOf(back, end = WalkEnd.LOOP).assertReaches(tag("row")) })
+    }
+
+    @Test
     fun stopForReturnsTheStopForSpeechAssertions() {
         val walk = walkOf(back, title, search)
 

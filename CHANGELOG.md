@@ -100,8 +100,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   without a name by what TalkBack last said on it. Setup errors that depend on the device name the TalkBack version
   and API level.
 - When `assertReaches` or `assertOrder` fails, the message adds a likely cause guessed from the Compose semantics, such
-  as a clickable node with no label or a parent that clears its semantics. It is labelled as a guess, not TalkBack's
-  own reasoning.
+  as a clickable node with no label or a parent that clears its semantics. When TalkBack jumped over several rows of a
+  list, it points to `NoAnimations`. It is labelled as a guess, not
+  TalkBack's own reasoning.
 - `FocusedNode.isKeyboard` tells whether the node is in the on-screen keyboard. The driver APK must come from the same
   Akoe release. Focus in the keyboard counts as part of the app: `navigateNext`, `navigatePrevious` and `navigateTo`
   follow it there, and `assertFocused` fails with `AkoeAssertionError` saying focus is in the keyboard.

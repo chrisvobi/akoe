@@ -33,11 +33,17 @@ internal fun skipCause(
     }
 }
 
+// Why: a row the app hides is skipped on its own; TalkBack losing its place after a scroll skips several whole rows.
+internal fun jumpedOver(node: Int, rows: Collection<Set<Int>>, visited: List<Int>): Boolean {
+    val skipped = rows.filter { row -> row.none(visited::contains) }
+    return skipped.size in 2..<rows.size && skipped.any { node in it }
+}
+
 // Why: HideFromAccessibility only exists from Compose 1.8; akoe-compose builds against 1.7.
 private fun SemanticsConfiguration.isHidden() =
     any { it.key.name == "HideFromAccessibility" || it.key.name == "InvisibleToUser" }
 
-private fun SemanticsConfiguration.label(): String? = listOfNotNull(
+internal fun SemanticsConfiguration.label(): String? = listOfNotNull(
     getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" "),
     getOrNull(SemanticsProperties.Text)?.joinToString(" "),
     getOrNull(SemanticsProperties.EditableText)?.text,

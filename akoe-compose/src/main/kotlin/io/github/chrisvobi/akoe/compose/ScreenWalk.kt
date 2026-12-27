@@ -103,7 +103,7 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
     private val left: String?
         get() = exit?.let { "moved to another window: ${nodes.describe(it.node)}, saying ${it.speech.quoted()}" }
 
-    private fun guess(matcher: SemanticsMatcher): String = nodes.skipCause(matcher, stops)
+    private fun guess(matcher: SemanticsMatcher): String = nodes.skipCause(matcher, stops, complete())
         ?.let { "\nLikely cause (Akoe's guess from the Compose semantics, not TalkBack's): $it" }
         .orEmpty()
 

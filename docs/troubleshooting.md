@@ -20,8 +20,9 @@ there is none, so put the walk in its message: `assertTrue("$walk", ...)`.
 
 With `./gradlew connectedAndroidTest` the file lands in
 `<module>/build/outputs/connected_android_test_additional_output/<variant>/connected/<device>/akoe/`. When `assertReaches` fails, the message also
-guesses a likely cause from the Compose semantics (for example a clickable node with no label); it is a heuristic, not
-TalkBack's own reasoning.
+guesses a likely cause from the Compose semantics (for example a clickable node with no label), or says that TalkBack
+jumped over several rows of a list, see [Long lists](writing-tests.md#long-lists); it is a heuristic, not TalkBack's own
+reasoning.
 
 Run without Gradle (`adb shell am instrument`; the plugin's setup needs no extra arguments), the file stays in the app's
 files dir and the message gives the command that pulls it:
