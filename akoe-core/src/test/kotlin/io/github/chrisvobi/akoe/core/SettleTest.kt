@@ -146,6 +146,72 @@ class SettleTest {
     }
 
     @Test
+    fun aKeyboardThatOpensDuringTheEdgePauseDoesNotTimeItOut() {
+        driver.focused = node(1)
+        speechAt(196, "Error: Invalid input", "talkback_101")
+        at(271) { JournalEvent.Other(it, 271, "windows-changed") }
+        speechAt(1_076, "Showing English (US) (QWERTY)", "talkback_102")
+
+        val result = swipe()
+
+        assertFalse(result.moved)
+        assertFalse(result.timedOut)
+        assertEquals(NO_REACTION_MS, clock.now)
+    }
+
+    @Test
+    fun aMoveJustAsTheReactionWaitEndsKeepsItsSpeech() {
+        driver.read = { node(if (clock.now >= NO_REACTION_MS) 2 else 1) }
+        at(NO_REACTION_MS + 50) { JournalEvent.Focused(it, NO_REACTION_MS + 50, node(2)) }
+        speechAt(NO_REACTION_MS + 60, "Seed article 9")
+
+        val result = swipe()
+
+        assertTrue(result.moved)
+        assertFalse(result.timedOut)
+        assertEquals(listOf("Seed article 9"), result.speech)
+    }
+
+    @Test
+    fun aMoveJustBeforeTheStepTimeoutKeepsItsSpeech() {
+        driver.focused = node(1)
+        at(132) { JournalEvent.Other(it, 132, "scrolled") }
+        focusAt(2_900, 2)
+        speechAt(3_050, "Seed article 9")
+        speechAt(3_500, "Double-tap to activate", "talkback_2")
+
+        val result = swipe()
+
+        assertFalse(result.timedOut)
+        assertEquals(listOf("Seed article 9", "Double-tap to activate"), result.speech)
+        assertEquals(3_500L, clock.now)
+    }
+
+    @Test
+    fun aMoveTalkBackSpeaksLateKeepsItsSpeech() {
+        driver.focused = node(1)
+        at(942) { JournalEvent.FocusCleared(it, 942) }
+        focusAt(1_023, 2)
+        speechAt(3_865, "Notes")
+
+        val result = swipe()
+
+        assertEquals(listOf("Notes"), result.speech)
+    }
+
+    @Test
+    fun aMoveTalkBackSaysNothingAboutEndsAStepTimeoutAfterIt() {
+        driver.focused = node(1)
+        focusAt(500, 2)
+
+        val result = swipe()
+
+        assertTrue(result.moved)
+        assertTrue(result.timedOut)
+        assertEquals(500 + config.stepTimeoutMs, clock.now)
+    }
+
+    @Test
     fun theUsageHintEndsTheStepWithoutTheQuietWindow() {
         focusAt(100, 2)
         speechAt(100, "Item 2")
@@ -210,6 +276,7 @@ class SettleTest {
     @Test
     fun eventsDuringTheQuietWindowRestartIt() {
         focusAt(0, 2)
+        speechAt(0, "Item 2")
         at(300) { JournalEvent.Other(it, 300, "scrolled") }
 
         val result = swipe()
@@ -285,10 +352,11 @@ class SettleTest {
     @Test
     fun readsContinueFromTheLastCursorAndPumpWhileWaiting() {
         focusAt(200, 2)
+        speechAt(200, "Item 2")
 
         swipe()
 
-        assertEquals(listOf(0L, 2L, 2L, 3L), driver.reads.take(4))
+        assertEquals(listOf(0L, 2L, 2L, 4L), driver.reads.take(4))
         assertEquals(driver.reads.size - 1, pumps)
     }
 

@@ -31,6 +31,10 @@ internal class Settle(
     var moved = false
         private set
 
+    // Why: a move just before the step timeout still needs time to be spoken.
+    var waitsFrom = startedAt
+        private set
+
     private var changedAt = startedAt
     private var activity = false
     private var saidFrom: Int? = null
@@ -45,11 +49,12 @@ internal class Settle(
             val stale = event is JournalEvent.Focused && event.node.identity == from
             if (stale || event.isGesture) continue
             if (event is JournalEvent.Focused) {
+                if (!moved && expectFocusChange) waitsFrom = maxOf(startedAt, event.time)
                 moved = true
                 if (saidFrom == null) saidFrom = events.lastIndex
             }
-            // Why: a late hint from the stop before can land in TalkBack's edge pause, so speech alone is no activity.
-            if (event !is JournalEvent.Speech) activity = true
+            // Why: a late hint or an opening keyboard can land in TalkBack's edge pause; neither means focus will move.
+            if (event !is JournalEvent.Speech && !event.isWindowsChanged) activity = true
         }
     }
 
@@ -61,17 +66,30 @@ internal class Settle(
         // Why: after a double tap or on a new window TalkBack can say a title and a node before the hint.
         return when {
             awaitReaction && events.all { it.isGesture } -> false
-            moved -> (expectFocusChange && hintHeard()) || quiet >= quietMs
+
+            // Why: a stop without speech usually means TalkBack is late, and the next swipe would cut it off.
+            moved && expectFocusChange -> hintHeard() || (quiet >= quietMs && utterances().isNotEmpty())
+
+            moved -> quiet >= quietMs
+
             expectFocusChange && activity -> false
+
             else -> quiet >= quietMs && now - startedAt >= silentMs
         }
     }
 
+    fun missedMove(focused: () -> FocusedNode?): Boolean =
+        expectFocusChange && !moved && focused().let { it != null && it.identity != from }
+
     private fun spoken() = events.drop(saidFrom ?: 0).filterIsInstance<JournalEvent.Speech>()
 
     // Why: TalkBack says a node in one utterance and its usage hint ~500 ms later in another; nothing follows a hint.
-    private fun hintHeard() = spoken().filterNot { it.text.isNullOrEmpty() }.distinctBy { it.utteranceId }.size >= 2
+    private fun hintHeard() = utterances().size >= 2
+
+    private fun utterances() = spoken().filterNot { it.text.isNullOrEmpty() }.distinctBy { it.utteranceId }
 }
+
+private val JournalEvent.isWindowsChanged get() = this is JournalEvent.Other && type == "windows-changed"
 
 internal val JournalEvent.isGesture get() = this is JournalEvent.GestureStarted || this is JournalEvent.GestureEnded
 
@@ -113,11 +131,12 @@ private fun DriverClient.awaitSettled(
     clock: Clock,
 ): Boolean {
     var cursor = from
-    return waitUntil(timeoutMs, clock) {
+    return waitUntil({ settle.waitsFrom + timeoutMs }, clock) {
         val page = events(cursor)
         cursor = page.lastSeq
         settle.add(page.events)
-        settle.settled(clock.nowMs()).also { if (!it) pump.pump() }
+        // Why: focus can move just before its event reaches the journal.
+        (settle.settled(clock.nowMs()) && !settle.missedMove(::focused)).also { if (!it) pump.pump() }
     }
 }
 

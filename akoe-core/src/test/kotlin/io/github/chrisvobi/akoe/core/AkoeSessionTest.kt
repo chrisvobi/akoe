@@ -223,6 +223,66 @@ class AkoeSessionTest {
         assertEquals(listOf("double-tap"), gestures())
     }
 
+    @Test
+    fun aSlowDoubleTapOnAClickableNodeWithoutAClickWasIgnored() {
+        driver.focused = node(1).copy(isClickable = true)
+        driver.gestureMs = 711
+        driver.onGesture = { it.scrollWithoutAMove() }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.activate() }
+
+        assertTrue(error.message, "The double tap took 711 ms instead of 200 ms" in error.message!!)
+    }
+
+    @Test
+    fun activateRefusesWhenALateSwipeMovedFocusPastTheLastStop() {
+        driver.focused = node(1)
+        focusOnGesture(node(2), "Tasks")
+        session.navigateTo { it.says("Tasks") }
+        driver.focused = node(3)
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.activate() }
+
+        assertTrue(error.message, "tag-2" in error.message!! && "tag-3" in error.message!!)
+        assertEquals(listOf("swipe-right"), gestures())
+    }
+
+    @Test
+    fun activateFailsWhenFocusMovedDuringTheDoubleTapAndAnotherNodeWasClicked() {
+        driver.focused = node(1).copy(isClickable = true)
+        driver.onGesture = {
+            it.moveThrough(node(2))
+            it.record { seq -> JournalEvent.Clicked(seq, 0, node(2)) }
+        }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.activate() }
+
+        assertTrue(error.message, "tag-1" in error.message!! && "tag-2" in error.message!!)
+    }
+
+    @Test
+    fun activateAcceptsFocusThatMovedAfterTheLastDoubleTap() {
+        driver.focused = node(1)
+        session.activate()
+        driver.focused = node(2)
+
+        session.activate()
+
+        assertEquals(listOf("double-tap", "double-tap"), gestures())
+    }
+
+    @Test
+    fun aMoveAfterASwipeThatEndedWithoutOneIsAnEnvironmentErrorAtTheNextSwipe() {
+        driver.focused = node(1)
+        session.navigateNext()
+        driver.moveThrough(node(2))
+        driver.onGesture = { it.moveThrough(node(3)) }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
+
+        assertTrue(error.message, "tag-2" in error.message!!)
+    }
+
     private fun FakeDriverClient.scrollWithoutAMove() = record { seq -> JournalEvent.Other(seq, 0, "scrolled") }
 
     private fun FakeDriverClient.moveThrough(vararg nodes: FocusedNode) = nodes.forEach { node ->

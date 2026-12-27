@@ -50,12 +50,6 @@ internal const val WAIT_FOR_FOCUS = "wait for focus"
 
 private const val DEFAULT_MAX_WALK_STEPS = 100
 
-// Why: TalkBack ignored swipes that took 511 ms longer than asked; real edge pauses came with up to 200 ms.
-private const val SLOW_GESTURE_MS = 300L
-
-// Why: the driver taps twice for 50 ms, 100 ms apart.
-private const val DOUBLE_TAP_MS = 200L
-
 /**
  * Drives real TalkBack one gesture at a time and waits for it to settle after each. Navigation that ends with
  * focus in another app is an environment error; the on-screen keyboard counts as part of the app. [onStop] sees every
@@ -128,8 +122,8 @@ class AkoeSession internal constructor(
 
     /**
      * Swipes "next" until TalkBack stops at a node [predicate] accepts, and returns that stop. Fails with
-     * `AkoeAssertionError` if TalkBack comes back to nodes it already visited twice in a row, is stuck, or [maxSteps]
-     * swipes pass.
+     * `AkoeAssertionError` if TalkBack makes the same move between two nodes again, is stuck, or [maxSteps] swipes
+     * pass.
      */
     fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
@@ -178,9 +172,12 @@ class AkoeSession internal constructor(
      * Double-taps: TalkBack activates the focused node. When nothing at all follows a double tap on a node with a
      * click action for [AkoeConfig.stepTimeoutMs], TalkBack missed it: Akoe double-taps once more, and a second miss
      * is an environment error. A node without a click action is never tapped twice. A click that arrives only after
-     * the timeout is not told apart from a miss, so the node can be activated twice.
+     * the timeout is not told apart from a miss, so the node can be activated twice. It is also an environment error
+     * when focus is no longer on the last step's stop, so that Akoe never activates a node the test did not see.
      */
     fun activate() {
+        val start = driver.focused()
+        steps.lastOrNull()?.requireStillOn(start)
         val doubleTap = { action: String ->
             record(action, activation = true) { driver.doubleTap().requireCompleted("double tap") }
         }
@@ -194,7 +191,8 @@ class AkoeSession internal constructor(
                     "the taps as a double tap.",
             )
         }
-        tap.requireNotSlow(DOUBLE_TAP_MS, ignored = tap.events.none { it.isReaction })
+        tap.requireClickOn(start)
+        tap.requireNotSlow(DOUBLE_TAP_MS, ignored = !tap.acted(start))
     }
 
     /**
@@ -258,37 +256,6 @@ class AkoeSession internal constructor(
         }
     }
 }
-
-private val JournalEvent.isReaction
-    get() = !isGesture && this !is JournalEvent.Speech && this !is JournalEvent.SpeechStopped
-
-private fun TimelineStep.requireNotSlow(askedMs: Long, ignored: Boolean) {
-    val times = events.filter { it.isGesture }.map { it.time }
-    val tookMs = if (times.isEmpty()) 0 else times.last() - times.first()
-    if (ignored && tookMs > askedMs + SLOW_GESTURE_MS) {
-        throw AkoeEnvironmentError(
-            "The $action took $tookMs ms instead of $askedMs ms, and TalkBack did not act on it in time. The device " +
-                "is too slow for TalkBack to recognize the gesture, so this says nothing about the app. Wait until " +
-                "the device has finished starting, or give the emulator more CPU, and run again.",
-        )
-    }
-}
-
-// Why: a scroll can outlast the step on a slow device; its focus move then lands after it and hides a stop.
-private fun TimelineStep.requireNotBehind(before: List<TimelineStep>, start: FocusedNode?) {
-    if (before.none { it.timedOut && !it.moved && it.action.startsWith("swipe") }) return
-    val from = before.last().stop?.node?.identity
-    val hidden = (listOfNotNull(start) + events.filterIsInstance<JournalEvent.Focused>().map { it.node })
-        .firstOrNull { it.identity != from && it.identity != stop?.node?.identity } ?: return
-    throw AkoeEnvironmentError(
-        "TalkBack is behind: an earlier swipe did not move focus before the step timeout, and by the end of this " +
-            "$action it had moved more than once, past ${hidden.describe()}. The device is too slow to tell which " +
-            "stops TalkBack reached. Wait until it has finished starting, or raise AkoeConfig.stepTimeoutMs, and run " +
-            "again.",
-    )
-}
-
-internal fun TimelineStep.missedClick() = timedOut && events.all { it.isGesture }
 
 private fun TimelineStep.navigation(appPackage: String): Navigation {
     requireInApp(stop?.node, appPackage)
