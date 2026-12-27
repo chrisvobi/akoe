@@ -4,7 +4,7 @@ Checked by running the sample suite on Google Play emulator images:
 
 | Android | TalkBack | Sample suite | Differences |
 | --- | --- | --- | --- |
-| 16 (API 36) | 16.0 | 37/37 | — (the version the suite is written for) |
+| 16 (API 36) | 16.0 | 38/38 | — (the version the suite is written for) |
 | 14 (API 34) | 12.2 | 29/29, 8 skipped | Speech grouping; keyboard; long lists |
 | 11 (API 30) | 12.2 | 29/29, 8 skipped | Speech grouping; keyboard; long lists |
 | 9 (API 28) | 7.2 | 29/29, 8 skipped | Speech grouping; keyboard; long lists |
