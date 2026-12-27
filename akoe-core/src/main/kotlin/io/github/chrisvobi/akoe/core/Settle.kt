@@ -54,7 +54,7 @@ internal class Settle(
                 if (saidFrom == null) saidFrom = events.lastIndex
             }
             // Why: a late hint or an opening keyboard can land in TalkBack's edge pause; neither means focus will move.
-            if (event !is JournalEvent.Speech && !event.isWindowsChanged) activity = true
+            if (event !is JournalEvent.Speech && !event.isWindowEvent) activity = true
         }
     }
 
@@ -89,7 +89,7 @@ internal class Settle(
     private fun utterances() = spoken().filterNot { it.text.isNullOrEmpty() }.distinctBy { it.utteranceId }
 }
 
-private val JournalEvent.isWindowsChanged get() = this is JournalEvent.Other && type == "windows-changed"
+private val JournalEvent.isWindowEvent get() = this is JournalEvent.Other && type.startsWith("window")
 
 internal val JournalEvent.isGesture get() = this is JournalEvent.GestureStarted || this is JournalEvent.GestureEnded
 

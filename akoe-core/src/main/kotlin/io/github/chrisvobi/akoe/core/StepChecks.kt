@@ -13,11 +13,14 @@ internal fun TimelineStep.missedClick() = timedOut && events.all { it.isGesture 
 // Why: Android sends a click event whenever TalkBack clicks a clickable node; other events can be from anything.
 internal fun TimelineStep.acted(start: FocusedNode?) = events.any {
     if (start?.isClickable == true) {
-        it is JournalEvent.Clicked
+        it is JournalEvent.Clicked || it.isClickWithoutNode
     } else {
         !it.isGesture && it !is JournalEvent.Speech && it !is JournalEvent.SpeechStopped
     }
 }
+
+// Why: a click that closes its window can arrive when Android no longer has the clicked node.
+private val JournalEvent.isClickWithoutNode get() = this is JournalEvent.Unreadable && type == "clicked"
 
 internal fun TimelineStep.requireNotSlow(askedMs: Long, ignored: Boolean) {
     val times = events.filter { it.isGesture }.map { it.time }
@@ -38,9 +41,8 @@ internal fun TimelineStep.requireStillOn(focused: FocusedNode?) {
 }
 
 internal fun TimelineStep.requireClickOn(start: FocusedNode?) {
-    val click = events.indexOfFirst { it is JournalEvent.Clicked }
-    val moved = events.take(maxOf(click, 0)).filterIsInstance<JournalEvent.Focused>().lastOrNull()?.node ?: return
-    if (start != null && moved.identity != start.identity) throw movedAway(start, moved)
+    val clicked = events.filterIsInstance<JournalEvent.Clicked>().firstOrNull()?.node ?: return
+    if (start?.isClickable == true && clicked.identity != start.identity) throw movedAway(start, clicked)
 }
 
 private fun movedAway(from: FocusedNode, to: FocusedNode?) = AkoeEnvironmentError(

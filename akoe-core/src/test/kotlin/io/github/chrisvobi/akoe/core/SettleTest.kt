@@ -150,6 +150,7 @@ class SettleTest {
         driver.focused = node(1)
         speechAt(196, "Error: Invalid input", "talkback_101")
         at(271) { JournalEvent.Other(it, 271, "windows-changed") }
+        at(290) { JournalEvent.Other(it, 290, "window-state-changed") }
         speechAt(1_076, "Showing English (US) (QWERTY)", "talkback_102")
 
         val result = swipe()
