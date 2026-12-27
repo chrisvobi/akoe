@@ -379,12 +379,13 @@ class AkoeSessionTest {
     }
 
     @Test
-    fun focusOnTagDoesNothingWhenTheNodeHasFocusAlready() {
+    fun focusOnTagOnlyRecordsTheStopWhenTheNodeHasFocusAlready() {
         driver.focused = node(2)
 
         session.focusOnTag("tag-2")
 
-        assertTrue(session.timeline.isEmpty())
+        assertEquals(node(2), session.timeline.single().stop?.node)
+        assertTrue(driver.journal.isEmpty())
     }
 
     @Test

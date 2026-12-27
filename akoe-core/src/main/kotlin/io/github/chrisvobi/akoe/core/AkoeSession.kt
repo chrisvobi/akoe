@@ -171,9 +171,10 @@ class AkoeSession internal constructor(
     /**
      * Double-taps: TalkBack activates the focused node. When nothing at all follows a double tap on a node with a
      * click action for [AkoeConfig.stepTimeoutMs], TalkBack missed it: Akoe double-taps once more, and a second miss
-     * is an environment error. A node without a click action is never tapped twice. A click that arrives only after
-     * the timeout is not told apart from a miss, so the node can be activated twice. It is also an environment error
-     * when focus is no longer on the last step's stop, so that Akoe never activates a node the test did not see.
+     * is an environment error, and so is a double tap followed only by speech. A node without a click action is never
+     * tapped twice. A click that arrives only after the timeout is not told apart from a miss, so the node can be
+     * activated twice. It is also an environment error when focus is no longer on the last step's stop, so that Akoe
+     * never activates a node the test did not see.
      */
     fun activate() {
         val start = driver.focused()
@@ -193,6 +194,7 @@ class AkoeSession internal constructor(
         }
         tap.requireClickOn(start)
         tap.requireNotSlow(DOUBLE_TAP_MS, ignored = !tap.acted(start))
+        tap.requireReaction(start)
     }
 
     /**
@@ -202,7 +204,11 @@ class AkoeSession internal constructor(
      * elsewhere twice before it settles.
      */
     fun focusOnTag(tag: String) {
-        if (driver.focused()?.viewId == tag) return
+        driver.focused()?.takeIf { it.viewId == tag }?.let {
+            val now = clock.nowMs()
+            steps += TimelineStep("focus $tag", now, now, false, Stop(it, emptyList()), false, emptyList())
+            return
+        }
         // Why: TalkBack 7 focuses a new window's first node ~50 ms after it appears, even over Akoe's focus.
         repeat(2) {
             val step = record("focus $tag", activation = false) { driver.focusTag(tag, config, pump, clock) }

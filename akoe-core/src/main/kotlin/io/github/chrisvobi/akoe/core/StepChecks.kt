@@ -15,7 +15,7 @@ internal fun TimelineStep.acted(start: FocusedNode?) = events.any {
     if (start?.isClickable == true) {
         it is JournalEvent.Clicked || it.isClickWithoutNode
     } else {
-        !it.isGesture && it !is JournalEvent.Speech && it !is JournalEvent.SpeechStopped
+        !it.isGesture && !it.isSpeech
     }
 }
 
@@ -43,6 +43,18 @@ internal fun TimelineStep.requireStillOn(focused: FocusedNode?) {
 internal fun TimelineStep.requireClickOn(start: FocusedNode?) {
     val clicked = events.filterIsInstance<JournalEvent.Clicked>().firstOrNull()?.node ?: return
     if (start?.isClickable == true && clicked.identity != start.identity) throw movedAway(start, clicked)
+}
+
+// Why: a late hint from before the double tap can be all that follows one TalkBack ignored.
+internal fun TimelineStep.requireReaction(start: FocusedNode?) {
+    val onlySpeech = events.all { it.isGesture || it.isSpeech }
+    if (start?.isClickable == true && timedOut && onlySpeech) {
+        throw AkoeEnvironmentError(
+            "TalkBack did not click ${start.describe()} in time after the double tap: only speech followed it. The " +
+                "device may be too slow for TalkBack to take the taps as a double tap. Wait until it has finished " +
+                "starting, or raise AkoeConfig.stepTimeoutMs, and run again.",
+        )
+    }
 }
 
 private fun movedAway(from: FocusedNode, to: FocusedNode?) = AkoeEnvironmentError(

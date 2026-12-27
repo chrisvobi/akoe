@@ -66,7 +66,7 @@ internal class Settle(
         // Why: after a double tap or on a new window TalkBack can say a title and a node before the hint.
         return when {
             // Why: a late hint from before the double tap is no reaction to it.
-            awaitReaction && events.all { it.isGesture || it is JournalEvent.Speech } -> false
+            awaitReaction && events.all { it.isGesture || it.isSpeech } -> false
 
             // Why: a stop without speech usually means TalkBack is late, and the next swipe would cut it off.
             moved && expectFocusChange -> hintHeard() || (quiet >= quietMs && utterances().isNotEmpty())
@@ -93,6 +93,8 @@ internal class Settle(
 private val JournalEvent.isWindowEvent get() = this is JournalEvent.Other && type.startsWith("window")
 
 internal val JournalEvent.isGesture get() = this is JournalEvent.GestureStarted || this is JournalEvent.GestureEnded
+
+internal val JournalEvent.isSpeech get() = this is JournalEvent.Speech || this is JournalEvent.SpeechStopped
 
 internal fun DriverClient.step(
     config: AkoeConfig,

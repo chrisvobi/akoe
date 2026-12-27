@@ -66,6 +66,32 @@ class ActivateTest {
     }
 
     @Test
+    fun activateAcceptsANodeFocusOnTagFoundFocusedAlready() {
+        driver.focused = node(1)
+        session.navigateNext()
+        driver.focused = node(2)
+
+        session.focusOnTag("tag-2")
+        session.activate()
+
+        assertEquals(listOf("swipe-right", "double-tap"), gestures())
+    }
+
+    @Test
+    fun activateFailsWhenOnlyALateHintFollowsTheDoubleTap() {
+        driver.focused = node(1).copy(isClickable = true)
+        driver.onGesture = {
+            it.record { seq -> JournalEvent.Speech(seq, 0, "Double-tap to activate", "u") }
+            it.record { seq -> JournalEvent.SpeechStopped(seq, 0) }
+        }
+
+        val error = assertThrows(AkoeEnvironmentError::class.java) { session.activate() }
+
+        assertTrue(error.message, "did not click testTag 'tag-1'" in error.message!!)
+        assertEquals(listOf("double-tap"), gestures())
+    }
+
+    @Test
     fun activateFailsWhenTheDoubleTapClickedAnotherNode() {
         driver.focused = node(1).copy(isClickable = true)
         driver.onGesture = { it.record { seq -> JournalEvent.Clicked(seq, 0, node(2)) } }

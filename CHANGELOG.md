@@ -72,9 +72,10 @@ minor releases may contain breaking changes; they are always listed under **Chan
   new window's first node), and throws `AkoeEnvironmentError` when no node has the tag, the node does not take
   focus, or TalkBack moves focus away twice.
   When nothing at all follows `activate()` on a node with a click action for the step timeout, TalkBack missed the
-  double tap: Akoe double-taps once more, and throws `AkoeEnvironmentError` if that is missed too. A node without a
-  click action is never tapped twice. When focus is no longer where the last swipe or focus check left it, `activate()`
-  throws `AkoeEnvironmentError` instead of activating a node the test did not see.
+  double tap: Akoe double-taps once more, and throws `AkoeEnvironmentError` if that is missed too. It also throws
+  when only speech follows, because TalkBack did not click the node. A node without a click action is never tapped
+  twice. When focus is no longer where the last swipe or focus check left it, `activate()` throws
+  `AkoeEnvironmentError` instead of activating a node the test did not see.
 - `ScreenSession` assertions: `assertFocused(matcher)` waits for TalkBack's focus to settle on one node before it
   checks it, and fails if focus keeps moving for the whole step timeout. `navigateTo { stop -> ... }` swipes "next"
   until a stop matches, `navigation.assertIs(matcher)` checks where a gesture left focus, and `walkWindow()` walks the

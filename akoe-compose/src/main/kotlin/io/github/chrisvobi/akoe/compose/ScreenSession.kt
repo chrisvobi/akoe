@@ -22,7 +22,11 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
     /** Swipes left: TalkBack's "previous item". */
     fun navigatePrevious(): Navigation = session.navigatePrevious()
 
-    /** Double-taps: TalkBack activates the focused node. */
+    /**
+     * Double-taps: TalkBack activates the focused node. Throws `AkoeEnvironmentError` if TalkBack does not click a node
+     * with a click action, or if focus is no longer where the last swipe or focus check left it. After the test moves
+     * focus itself, e.g. by opening a screen, call [assertFocused] first.
+     */
     fun activate() = session.activate()
 
     /**
@@ -36,8 +40,8 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
 
     /**
      * Waits for TalkBack's focus to settle, then swipes "next" until TalkBack stops at a node [predicate] accepts, and
-     * returns that stop. Fails if TalkBack comes back to nodes it already visited twice in a row, is stuck, or
-     * [maxSteps] swipes pass.
+     * returns that stop. Fails if TalkBack makes the same move between two nodes again, is stuck, or [maxSteps]
+     * swipes pass.
      */
     fun navigateTo(maxSteps: Int = 100, predicate: (Stop) -> Boolean): Stop {
         session.settledFocus()
