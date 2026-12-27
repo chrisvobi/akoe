@@ -6,6 +6,7 @@ import io.github.chrisvobi.akoe.core.AkoeSession
 import io.github.chrisvobi.akoe.core.FocusedNode
 import io.github.chrisvobi.akoe.core.Navigation
 import io.github.chrisvobi.akoe.core.Stop
+import io.github.chrisvobi.akoe.core.quoted
 import io.github.chrisvobi.akoe.core.transcript
 
 /**
@@ -39,9 +40,10 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
     fun focusOnTag(tag: String) = session.focusOnTag(tag)
 
     /**
-     * Waits for TalkBack's focus to settle, then swipes "next" until TalkBack stops at a node [predicate] accepts, and
-     * returns that stop. Fails if TalkBack makes the same move between two nodes again, is stuck, or [maxSteps]
-     * swipes pass.
+     * Waits for TalkBack's focus to settle and returns the stop it is on if [predicate] accepts it, else swipes "next"
+     * until TalkBack stops at a node it accepts, and returns that stop. The first stop's speech is all TalkBack has
+     * said since it focused the node. To go on from a match to the next one, call [navigateNext] first. Fails if
+     * TalkBack makes the same move between two nodes again, is stuck, or [maxSteps] swipes pass.
      */
     fun navigateTo(maxSteps: Int = 100, predicate: (Stop) -> Boolean): Stop {
         session.settledFocus()
@@ -86,7 +88,7 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
         if (!nodes.matches(at, matcher)) {
             fail(
                 "Expected the gesture to focus ${matcher.description}, but TalkBack is on " +
-                    "${nodes.describe(at.node)}, saying ${at.speech}.",
+                    "${nodes.describe(at.node)}, saying ${at.speech.quoted()}.",
             )
         }
     }

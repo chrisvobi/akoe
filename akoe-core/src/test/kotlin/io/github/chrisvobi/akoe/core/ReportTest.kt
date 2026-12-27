@@ -15,7 +15,7 @@ class ReportTest {
     @Test
     fun describeNamesTextDescriptionAndIdOrElseTheClass() {
         assertEquals("contentDescription \"Back\", testTag 'back'", back.describe())
-        assertEquals("a android.view.View with no text", icon.describe())
+        assertEquals("a node with no text (android.view.View)", icon.describe())
         assertEquals("text \"q\", in the on-screen keyboard", icon.copy(text = "q", isKeyboard = true).describe())
         assertEquals(
             "text \"OK\", viewId 'com.example:id/ok'",
@@ -26,7 +26,7 @@ class ReportTest {
     @Test
     fun numberedListsWhatEachStopSaidOrItsNode() {
         assertEquals(
-            "  1. [Back, Button]\n  2. a android.view.View with no text",
+            "  1. [\"Back\", \"Button\"]\n  2. a node with no text (android.view.View)",
             listOf(Stop(back, listOf("Back", "Button")), Stop(icon, emptyList())).numbered(),
         )
     }
@@ -45,7 +45,7 @@ class ReportTest {
         assertEquals(
             """
             TalkBack steps:
-              1. swipe right -> [Back, Button]
+              1. swipe right -> ["Back", "Button"]
               2. swipe right -> focus stayed, contentDescription "Back", testTag 'back'
               3. double tap -> nothing has focus (TalkBack did not go quiet in time)
               4. double tap again -> contentDescription "Back", testTag 'back' (TalkBack did not react)
@@ -57,14 +57,30 @@ class ReportTest {
     }
 
     @Test
+    fun transcriptShowsANodeWithoutANameByWhatTalkBackLastSaidThere() {
+        val steps = listOf(
+            step("swipe right", Stop(icon, listOf("Search", "Button"))),
+            step("swipe right", Stop(back, listOf("Back"))),
+            step("swipe left", Stop(icon, listOf("Search, 2 filters", "Button"))),
+            step("double tap", Stop(icon, emptyList()), moved = false),
+            step("wait for focus", Stop(icon.copy(identity = 3), emptyList())),
+        )
+
+        val lines = steps.transcript().lines()
+
+        assertEquals("  4. double tap -> [\"Search, 2 filters\", \"Button\"]", lines[4])
+        assertEquals("  5. wait for focus -> a node with no text (android.view.View)", lines[5])
+    }
+
+    @Test
     fun transcriptKeepsTheLastTenStepsWithTheirNumbers() {
         val steps = (1..12).map { step("swipe right", Stop(back, listOf("Back $it"))) }
 
         val lines = steps.transcript().lines()
 
         assertEquals("The last 10 of 12 TalkBack steps:", lines.first())
-        assertEquals("  3. swipe right -> [Back 3]", lines[1])
-        assertEquals("  12. swipe right -> [Back 12]", lines.last())
+        assertEquals("  3. swipe right -> [\"Back 3\"]", lines[1])
+        assertEquals("  12. swipe right -> [\"Back 12\"]", lines.last())
         assertEquals("No TalkBack steps yet.", emptyList<TimelineStep>().transcript())
     }
 }

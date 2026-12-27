@@ -7,6 +7,7 @@ import io.github.chrisvobi.akoe.core.Stop
 import io.github.chrisvobi.akoe.core.Walk
 import io.github.chrisvobi.akoe.core.WalkEnd
 import io.github.chrisvobi.akoe.core.numbered
+import io.github.chrisvobi.akoe.core.quoted
 
 /**
  * A walk of the screen, with assertions over what TalkBack recorded; they never move TalkBack again, and they check
@@ -65,13 +66,13 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
         requireComplete("assertStopsSpeak")
         if (stops.size != texts.size) {
             fail(
-                "Expected the walk's stops to say ${texts.toList()}, but assertStopsSpeak needs one text for every " +
-                    "stop of the walk (texts: ${texts.size}, stops: ${stops.size}). To check a single stop, use " +
-                    "stopFor(matcher).assertSpeech(text).",
+                "Expected the walk's stops to say ${texts.toList().quoted()}, but assertStopsSpeak needs one text " +
+                    "for every stop of the walk (texts: ${texts.size}, stops: ${stops.size}). To check a single " +
+                    "stop, use stopFor(matcher).assertSpeech(text).",
             )
         }
         if (stops.zip(texts).any { (stop, text) -> !stop.says(text) }) {
-            fail("Expected the walk's stops to say ${texts.toList()}, one text per stop.")
+            fail("Expected the walk's stops to say ${texts.toList().quoted()}, one text per stop.")
         }
     }
 
@@ -80,12 +81,7 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
      * a dialog to the screen behind it.
      */
     fun assertStaysInWindow(): ScreenWalk = apply {
-        exit?.let {
-            fail(
-                "Expected TalkBack to stay in the window, it moved to another window: ${nodes.describe(it.node)}, " +
-                    "saying ${it.speech}.",
-            )
-        }
+        left?.let { fail("Expected TalkBack to stay in the window, it $it.") }
         requireComplete("assertStaysInWindow")
     }
 
@@ -96,9 +92,16 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
             guess(matcher),
     )
 
-    /** Why the walk ended and what TalkBack said at each stop, one numbered line per stop, to print or log. */
+    /**
+     * Why the walk ended and what TalkBack said at each stop, one numbered line per stop, and the stop in another
+     * window that ended it, to print or log.
+     */
     override fun toString(): String =
-        "The walk ended $end after ${stops.size} stops:\n" + stops.numbered(nodes::describe)
+        "The walk ended $end after ${stops.size} stops:\n" + stops.numbered(nodes::describe) +
+            left?.let { "\nIt $it" }.orEmpty()
+
+    private val left: String?
+        get() = exit?.let { "moved to another window: ${nodes.describe(it.node)}, saying ${it.speech.quoted()}" }
 
     private fun guess(matcher: SemanticsMatcher): String = nodes.skipCause(matcher, stops)
         ?.let { "\nLikely cause (Akoe's guess from the Compose semantics, not TalkBack's): $it" }
@@ -122,6 +125,8 @@ class ScreenWalk internal constructor(private val walk: Walk, private val nodes:
 fun Stop.assertSpeech(vararg utterances: String): Stop = apply {
     require(utterances.isNotEmpty()) { "assertSpeech needs at least one utterance" }
     if (!says(*utterances)) {
-        throw AkoeAssertionError("Expected TalkBack to say ${utterances.toList()} in this order, it said $speech.")
+        throw AkoeAssertionError(
+            "Expected TalkBack to say ${utterances.toList().quoted()} in this order, it said ${speech.quoted()}.",
+        )
     }
 }

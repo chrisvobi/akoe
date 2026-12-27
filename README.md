@@ -103,10 +103,10 @@ notice a test that passes without checking anything:
 
 ```
 The walk ended EDGE_THEN_WRAP after 4 stops:
-  1. [Notes, Heading]
-  2. [Delete all, Button, Double-tap to activate]
-  3. [Milk, In list]
-  4. [New note, Button. Out of list, Double-tap to activate]
+  1. ["Notes", "Heading"]
+  2. ["Delete all", "Button", "Double-tap to activate"]
+  3. ["Milk", "In list"]
+  4. ["New note", "Button. Out of list", "Double-tap to activate"]
 ```
 
 It goes to the device log under the tag `System.out`. Gradle saves the log of each test in

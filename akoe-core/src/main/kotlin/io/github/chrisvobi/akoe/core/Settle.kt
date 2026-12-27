@@ -10,6 +10,8 @@ fun interface FramePump {
 // Why: before it scrolls, TalkBack can stay silent for its 1000 ms scroll timeout and longer (1334 ms seen).
 internal const val NO_REACTION_MS = 2_000L
 
+internal const val HEARD_EVENTS = 500
+
 internal class StepResult(
     val moved: Boolean,
     val focused: FocusedNode?,
@@ -188,4 +190,20 @@ internal fun DriverClient.settledFocus(
     }
     requireInApp(node, appPackage)
     return SettledFocus(node, settled)
+}
+
+// Why: focus can land before the session or between its steps, e.g. on a new screen, so no step has its speech.
+internal fun DriverClient.heard(node: FocusedNode): List<String> {
+    val events = mutableListOf<JournalEvent>()
+    val newest = lastSeq()
+    var cursor = (newest - HEARD_EVENTS).coerceAtLeast(0)
+    while (cursor < newest) {
+        val page = events(cursor)
+        events += page.events
+        cursor = page.lastSeq
+    }
+    val focused = events.filterIsInstance<JournalEvent.Focused>().lastOrNull()
+    if (focused?.node?.identity != node.identity) return emptyList()
+    val since = events.takeLastWhile { it !is JournalEvent.Focused }
+    return since.filterIsInstance<JournalEvent.Speech>().mapNotNull { it.text }
 }

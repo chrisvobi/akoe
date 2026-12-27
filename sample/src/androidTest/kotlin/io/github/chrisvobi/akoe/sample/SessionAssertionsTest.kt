@@ -8,6 +8,7 @@ import io.github.chrisvobi.akoe.compose.AkoeRule
 import io.github.chrisvobi.akoe.core.AkoeAssertionError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +26,15 @@ class SessionAssertionsTest {
             activate()
 
             walkWindow().assertStaysInWindow().assertStopsSpeak("Are you sure?", "Cancel", "Confirm")
+        }
+    }
+
+    @Test
+    fun navigateToFindsTheNodeThatHasFocusWhenTheScreenOpens() {
+        akoe.session {
+            // Why: one swipe goes past Back, so this passes only if Akoe looks before it swipes.
+            navigateTo(maxSteps = 1) { it.says("Back", "Button") }
+            assertFocused(hasTestTag("back"))
         }
     }
 
@@ -70,10 +80,6 @@ class SessionAssertionsTest {
             lines.first(),
         )
         assertEquals("TalkBack steps:", lines[1])
-        assertEquals(
-            error.message,
-            "wait for focus -> text \"Back\", testTag 'back'",
-            lines.last().substringAfter(". "),
-        )
+        assertTrue(error.message, lines.last().substringAfter(". ").startsWith("wait for focus -> [\"Back"))
     }
 }
