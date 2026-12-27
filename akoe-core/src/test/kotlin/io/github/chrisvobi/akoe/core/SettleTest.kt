@@ -434,6 +434,17 @@ class SettleTest {
     }
 
     @Test
+    fun waitForQuietCountsItsTimeoutFromTheCallNotFromTheNewestEvent() {
+        window()
+        clock.now = 10_000
+        driver.onEvents = { if (it.reads.size == 2) window() }
+
+        driver.waitForQuiet(config, { pumps++ }, clock)
+
+        assertEquals(10_000 + config.quietMs, clock.now)
+    }
+
+    @Test
     fun settledFocusWaitsUntilFocusStaysOnOneNode() {
         var pumps = 0
         val polls = focusSequence(null, null, node(1), node(2))

@@ -132,7 +132,8 @@ private fun DriverClient.awaitSettled(
     clock: Clock,
 ): Boolean {
     var cursor = from
-    return waitUntil({ settle.waitsFrom + timeoutMs }, clock) {
+    val calledAt = clock.nowMs()
+    return waitUntil({ maxOf(calledAt, settle.waitsFrom) + timeoutMs }, clock) {
         val page = events(cursor)
         cursor = page.lastSeq
         settle.add(page.events)
