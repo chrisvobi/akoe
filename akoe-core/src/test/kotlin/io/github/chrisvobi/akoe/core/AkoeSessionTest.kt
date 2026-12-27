@@ -211,6 +211,19 @@ class AkoeSessionTest {
         val error = assertThrows(AkoeEnvironmentError::class.java) { session.navigateNext() }
 
         assertTrue(error.message, "tag-2" in error.message!!)
+        assertTrue(error.message, "the test moved focus itself" in error.message!!)
+        assertTrue(error.message, "assertFocused" in error.message!!)
+    }
+
+    @Test
+    fun aFocusCheckBetweenTwoSwipesAcceptsAMoveTheTestMade() {
+        driver.focused = node(1)
+        session.navigateNext()
+        driver.moveThrough(node(2))
+        session.settledFocus()
+        driver.onGesture = { it.moveThrough(node(3)) }
+
+        assertEquals(node(3), session.navigateNext().stop?.node)
     }
 
     private fun FakeDriverClient.scrollWithoutAMove() = record { seq -> JournalEvent.Other(seq, 0, "scrolled") }

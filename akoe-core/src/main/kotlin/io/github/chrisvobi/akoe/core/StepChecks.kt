@@ -60,6 +60,14 @@ internal fun TimelineStep.requireNotBehind(before: List<TimelineStep>, start: Fo
     val moves = if (before.any { it.timedOut && it.isStillSwipe }) within else between
     val from = last?.stop?.node?.identity
     val hidden = moves.firstOrNull { it.identity != from && it.identity != stop?.node?.identity } ?: return
+    if (hidden.identity == start?.identity) {
+        throw AkoeEnvironmentError(
+            "TalkBack is behind, or the test moved focus itself: an earlier swipe ended before focus moved, and " +
+                "focus was on ${hidden.describe()} when this $action began. If the test moved it, e.g. by opening a " +
+                "screen, check where it is, e.g. with assertFocused, before the next swipe. If not, the device is " +
+                "too slow: wait until it has finished starting, or raise AkoeConfig.stepTimeoutMs, and run again.",
+        )
+    }
     throw AkoeEnvironmentError(
         "TalkBack is behind: an earlier swipe ended before focus moved, and by the end of this $action it had moved " +
             "more than once, past ${hidden.describe()}. The device is too slow to tell which stops TalkBack reached. " +
