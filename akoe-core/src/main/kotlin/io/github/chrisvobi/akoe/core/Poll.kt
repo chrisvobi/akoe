@@ -19,8 +19,12 @@ internal object MonotonicClock : Clock {
 
 internal fun waitUntil(timeoutMs: Long, clock: Clock, condition: () -> Boolean): Boolean {
     val deadline = clock.nowMs() + timeoutMs
+    return waitUntil({ deadline }, clock, condition)
+}
+
+internal fun waitUntil(deadline: () -> Long, clock: Clock, condition: () -> Boolean): Boolean {
     while (!condition()) {
-        if (clock.nowMs() >= deadline) return false
+        if (clock.nowMs() >= deadline()) return false
         clock.sleep(POLL_INTERVAL_MS)
     }
     return true

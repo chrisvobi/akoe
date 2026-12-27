@@ -32,10 +32,12 @@ minor releases may contain breaking changes; they are always listed under **Chan
   during the run, the screen off, another app or a system dialog in front of the app) separately from accessibility
   failures. When Android does not start TalkBack again after it crashed, the error says to restart the device.
   A swipe or double tap that a slow device stretched and TalkBack did not act on is reported this way too, with the
-  time it took, and so is a TalkBack so far behind that it moves past a stop before Akoe sees it there.
+  time it took, and so is a TalkBack so far behind that it moves past a stop before Akoe sees it there, or that moves
+  focus to another node just before `activate()`.
 - Akoe runs on devices with more than one Android user or a work profile, and for tests run as a secondary user.
 - `AkoeConfig` sets how long a swipe takes (200 ms), how long TalkBack must stay quiet before a
-  step counts as finished (700 ms) and the longest a step may take (3 s). A step ends as soon as TalkBack has said
+  step counts as finished (700 ms) and the longest a step waits for focus to move, and then again for TalkBack to
+  speak (3 s each). A step ends as soon as TalkBack has said
   the node and its usage hint, and a swipe TalkBack does not react to (its pause at the end of a screen) ends after
   2 s instead of the step timeout, so a slow scroll is not taken for the end of the screen.
 - `AkoeRule` runs a Compose test with real TalkBack: wrap the Compose rule (`junit4`, or Compose 1.13's `junit4.v2`)
@@ -51,9 +53,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   test, the `AkoeEnvironmentError` says so and how to fix it.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
-  why the walk ended (`WalkEnd`). A walk goes on when TalkBack focuses a row again after scrolling a list, and ends
-  `LOOP` only when its next move reaches nothing new either. Focus that moves into system UI or another app, or that
-  starts in the on-screen keyboard, is an `AkoeEnvironmentError`.
+  why the walk ended (`WalkEnd`). A walk goes on when TalkBack focuses rows again after scrolling a list, and ends
+  `LOOP` only when TalkBack makes the same move between two nodes again. Focus that moves into system UI or
+  another app, or that starts in the on-screen keyboard, is an `AkoeEnvironmentError`.
 - `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
   `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.
   `assertSkips`, `assertOrder` and `assertStopsSpeak` fail on a walk that did not cover the whole screen; if it ran
@@ -70,8 +72,10 @@ minor releases may contain breaking changes; they are always listed under **Chan
   new window's first node), and throws `AkoeEnvironmentError` when no node has the tag, the node does not take
   focus, or TalkBack moves focus away twice.
   When nothing at all follows `activate()` on a node with a click action for the step timeout, TalkBack missed the
-  double tap: Akoe double-taps once more, and throws `AkoeEnvironmentError` if that is missed too. A node without a
-  click action is never tapped twice.
+  double tap: Akoe double-taps once more, and throws `AkoeEnvironmentError` if that is missed too. It also throws
+  when only speech follows, because TalkBack did not click the node. A node without a click action is never tapped
+  twice. When focus is no longer where the last swipe or focus check left it, `activate()` throws
+  `AkoeEnvironmentError` instead of activating a node the test did not see.
 - `ScreenSession` assertions: `assertFocused(matcher)` waits for TalkBack's focus to settle on one node before it
   checks it, and fails if focus keeps moving for the whole step timeout. `navigateTo { stop -> ... }` swipes "next"
   until a stop matches, `navigation.assertIs(matcher)` checks where a gesture left focus, and `walkWindow()` walks the

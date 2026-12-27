@@ -118,6 +118,14 @@ class WalkTest {
     }
 
     @Test
+    fun twoRowsTalkBackFocusesAgainAfterAScrollAreNotALoop() {
+        val walk = walkOver(8, to(1), to(2), to(8), to(2), to(3), pauseAt(3), to(2))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(8, 1, 2, 3), walk.ids())
+    }
+
+    @Test
     fun aStartTalkBackFocusesAgainAfterAScrollIsNotAWrap() {
         val walk = walkOver(1, to(2), to(1), to(3), pauseAt(3), to(1))
 
