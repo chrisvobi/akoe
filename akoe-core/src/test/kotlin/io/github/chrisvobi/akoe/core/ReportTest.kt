@@ -38,6 +38,7 @@ class ReportTest {
             step("swipe right", Stop(back, emptyList()), moved = false),
             step("double tap", null, timedOut = true).copy(events = listOf(JournalEvent.FocusCleared(1, 0))),
             step("double tap again", Stop(back, emptyList()), timedOut = true),
+            step("swipe right", Stop(back, emptyList()), timedOut = true),
             step("focus delete", null).copy(error = "No node has testTag 'delete'."),
         )
 
@@ -48,7 +49,8 @@ class ReportTest {
               2. swipe right -> focus stayed, contentDescription "Back", testTag 'back'
               3. double tap -> nothing has focus (TalkBack did not go quiet in time)
               4. double tap again -> contentDescription "Back", testTag 'back' (TalkBack did not react)
-              5. focus delete -> failed: No node has testTag 'delete'.
+              5. swipe right -> contentDescription "Back", testTag 'back' (TalkBack said nothing in time)
+              6. focus delete -> failed: No node has testTag 'delete'.
             """.trimIndent(),
             steps.transcript(),
         )

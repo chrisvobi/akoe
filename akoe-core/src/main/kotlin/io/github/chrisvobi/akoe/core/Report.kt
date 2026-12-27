@@ -48,11 +48,15 @@ private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
     }
     val late = when {
         action == WAIT_FOR_FOCUS -> " (focus did not settle)"
+        isSilentMove -> " (TalkBack said nothing in time)"
         missedClick() -> " (TalkBack did not react)"
         else -> " (TalkBack did not go quiet in time)"
     }
     return "$action -> $outcome" + if (timedOut) late else ""
 }
+
+private val TimelineStep.isSilentMove
+    get() = moved && !action.startsWith("double tap") && stop?.speech?.all { it.isEmpty() } == true
 
 /**
  * The timeline file name for a test, at most 60 characters: its simple class name and method, cut if long, and a hash
