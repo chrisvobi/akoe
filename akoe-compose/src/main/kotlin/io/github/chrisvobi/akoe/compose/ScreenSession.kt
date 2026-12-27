@@ -40,9 +40,9 @@ class ScreenSession internal constructor(private val session: AkoeSession, priva
     fun focusOnTag(tag: String) = session.focusOnTag(tag)
 
     /**
-     * Waits for TalkBack's focus to settle and returns the stop it is on if [predicate] accepts it, else swipes "next"
-     * until TalkBack stops at a node it accepts, and returns that stop. The first stop's speech is all TalkBack has
-     * said since it focused the node. To go on from a match to the next one, call [navigateNext] first. Fails if
+     * Waits for TalkBack to settle on a node and speak it, and returns that stop if [predicate] accepts it, else swipes
+     * "next" until TalkBack stops at a node it accepts, and returns that stop. The first stop's speech is all TalkBack
+     * has said since it focused the node. To go on from a match to the next one, call [navigateNext] first. Fails if
      * TalkBack makes the same move between two nodes again, is stuck, or [maxSteps] swipes pass.
      */
     fun navigateTo(maxSteps: Int = 100, predicate: (Stop) -> Boolean): Stop {

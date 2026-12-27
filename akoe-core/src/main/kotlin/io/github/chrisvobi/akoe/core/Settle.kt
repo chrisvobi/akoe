@@ -193,7 +193,17 @@ internal fun DriverClient.settledFocus(
 }
 
 // Why: focus can land before the session or between its steps, e.g. on a new screen, so no step has its speech.
-internal fun DriverClient.heard(node: FocusedNode): List<String> {
+internal fun DriverClient.heard(node: FocusedNode): List<String> =
+    sinceFocus(node).filterIsInstance<JournalEvent.Speech>().mapNotNull { it.text }
+
+// Why: on a slow device TalkBack speaks a node seconds after it focused it.
+internal fun DriverClient.awaitHeard(config: AkoeConfig, pump: FramePump, clock: Clock) {
+    val focus = focused()?.let(::sinceFocus)?.firstOrNull() ?: return
+    val settle = Settle(null, true, config.quietMs, focus.time)
+    awaitSettled(settle, focus.seq - 1, config.stepTimeoutMs, pump, clock)
+}
+
+private fun DriverClient.sinceFocus(node: FocusedNode): List<JournalEvent> {
     val events = mutableListOf<JournalEvent>()
     val newest = lastSeq()
     var cursor = (newest - HEARD_EVENTS).coerceAtLeast(0)
@@ -202,8 +212,7 @@ internal fun DriverClient.heard(node: FocusedNode): List<String> {
         events += page.events
         cursor = page.lastSeq
     }
-    val focused = events.filterIsInstance<JournalEvent.Focused>().lastOrNull()
-    if (focused?.node?.identity != node.identity) return emptyList()
-    val since = events.takeLastWhile { it !is JournalEvent.Focused }
-    return since.filterIsInstance<JournalEvent.Speech>().mapNotNull { it.text }
+    val at = events.indexOfLast { it is JournalEvent.Focused }
+    val focus = events.getOrNull(at) as? JournalEvent.Focused
+    return if (focus?.node?.identity == node.identity) events.drop(at) else emptyList()
 }

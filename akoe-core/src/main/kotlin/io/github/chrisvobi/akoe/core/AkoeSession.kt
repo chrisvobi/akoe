@@ -126,12 +126,13 @@ class AkoeSession internal constructor(
 
     /**
      * Returns the focused stop if [predicate] accepts it, else swipes "next" until TalkBack stops at a node it accepts,
-     * and returns that stop. The focused stop's speech is what TalkBack has said since it focused the node. Fails with
-     * `AkoeAssertionError` if TalkBack makes the same move between two nodes again, is stuck, or [maxSteps] swipes
-     * pass.
+     * and returns that stop. The focused stop's speech is what TalkBack has said since it focused the node; Akoe waits
+     * for it at most [AkoeConfig.stepTimeoutMs]. Fails with `AkoeAssertionError` if TalkBack makes the same move
+     * between two nodes again, is stuck, or [maxSteps] swipes pass.
      */
     fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
+        driver.awaitHeard(config, pump, clock)
         val start = driver.focused()?.let { Stop(it, driver.heard(it)) }
         if (start != null) {
             onStop(start)

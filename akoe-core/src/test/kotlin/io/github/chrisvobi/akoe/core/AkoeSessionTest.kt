@@ -648,6 +648,40 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun navigateToWaitsForLateSpeechOfTheFocusedNode() {
+        focusAndSay(node(1))
+        val late = mutableListOf(2_000L to "Delete", 2_200L to "Button")
+        driver.onEvents = {
+            if (late.isNotEmpty() && clock.now >= late.first().first) {
+                val (time, text) = late.removeFirst()
+                it.record { seq -> JournalEvent.Speech(seq, time, text, "u") }
+            }
+        }
+
+        val stop = session.navigateTo { it.says("Delete", "Button") }
+
+        assertEquals(Stop(node(1), listOf("Delete", "Button")), stop)
+        assertEquals(emptyList<String>(), gestures())
+    }
+
+    @Test
+    fun navigateToWaitsForASilentFocusedNodeOnlyUntilTheStepTimeout() {
+        focusAndSay(node(1))
+
+        assertEquals(Stop(node(1), emptyList()), session.navigateTo { true })
+        assertTrue("${clock.now}", clock.now in config.stepTimeoutMs..config.stepTimeoutMs + config.quietMs)
+    }
+
+    @Test
+    fun navigateToDoesNotWaitForSpeechWithoutAFocusEventForTheNode() {
+        driver.focused = node(1)
+
+        session.navigateTo { true }
+
+        assertEquals(0L, clock.now)
+    }
+
+    @Test
     fun navigateToFailsOnceTalkBackGoesRoundTheWindow() {
         driver.focused = node(1)
         screen(node(1), node(2), node(3))

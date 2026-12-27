@@ -81,7 +81,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   checks it, and fails if focus keeps moving for the whole step timeout. `navigateTo { stop -> ... }` returns the stop
   TalkBack is on if it matches, or else swipes "next" until one does, `navigation.assertIs(matcher)` checks where a
   gesture left focus, and `walkWindow()` walks the window that has focus, such as a dialog. `navigateTo` and
-  `walkWindow` first wait for focus to settle, e.g. into a dialog `activate()` just opened.
+  `walkWindow` first wait for focus to settle, e.g. into a dialog `activate()` just opened; `navigateTo` also waits for
+  TalkBack to speak that node.
 - `ScreenWalk.assertStaysInWindow()` fails if TalkBack's focus leaves the walked window, e.g. from a dialog to the
   screen behind it.
 - `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a
