@@ -8,13 +8,13 @@ enum class WalkEnd {
      */
     EDGE_THEN_WRAP,
 
-    /** TalkBack came back to the start without pausing at an edge, and its next move reached nothing new. */
+    /** TalkBack came back to the start without pausing at an edge, and its next move was the same as the first time. */
     WRAP,
 
     /**
      * Focus came back to an earlier stop that is not the start, other than the wrap after an edge pause, or to a stop
-     * on the way to the top, and its next move reached nothing new. Coming back once is no loop: after scrolling a list
-     * TalkBack can focus the row it just left again before it goes on.
+     * on the way to the top, and TalkBack then made a move it had made before. Coming back alone is no loop: after
+     * scrolling a list TalkBack can focus rows it just left again before it goes on.
      */
     LOOP,
 
@@ -69,17 +69,17 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
     return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
 }
 
-// Why: after a scroll TalkBack can focus the row it just left again, clipped at the edge, before it goes on.
-internal class Returns(start: Int? = null) {
-    private val seen = mutableSetOf<Int>().apply { start?.let(::add) }
+// Why: after a scroll TalkBack can focus rows it just left again before it goes on; only a repeated move is a loop.
+internal class Returns(private var at: Int? = null) {
+    private val moves = mutableSetOf<Pair<Int?, Int>>()
 
-    var first: Int? = null
+    var from: Int? = null
         private set
 
     fun loops(identity: Int): Boolean {
-        val loops = identity in seen && first != null
-        first = if (seen.add(identity)) null else first ?: identity
-        return loops
+        from = at
+        at = identity
+        return !moves.add(from to identity)
     }
 }
 
@@ -133,7 +133,7 @@ private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int, returns: Returns):
         // Why: a top bar that collapsed while the list scrolled can put new stops between the edge and the wrap.
         visitedAt < edgeAt -> WalkEnd.EDGE_THEN_WRAP.also { if (visitedAt == 0) set(0, stop) }
 
-        loops -> if (returns.first == start.identity) WalkEnd.WRAP else WalkEnd.LOOP
+        loops -> if (returns.from == start.identity) WalkEnd.WRAP else WalkEnd.LOOP
 
         else -> null
     }
