@@ -43,6 +43,9 @@ minor releases may contain breaking changes; they are always listed under **Chan
   clock, so lists TalkBack scrolls keep animating. At the end of each test it closes the on-screen keyboard if the
   test left it open, so TalkBack does not announce it in the next test, or fails with `AkoeEnvironmentError` if it
   stays open.
+- `NoAnimations` turns Compose animations off for a test when you pass it to the Compose rule:
+  `createAndroidComposeRule<MainActivity>(NoAnimations)`. Use it when TalkBack skips rows of a long list in a test; it
+  makes that much rarer. Leave it out when the test is about something that animates.
 - `AkoeRule` works next to rules that use `UiAutomation`, such as `GrantPermissionRule`, which turn TalkBack off: give
   them a lower `order`, and it starts TalkBack again before each test. When something turns TalkBack off later in the
   test, the `AkoeEnvironmentError` says so and how to fix it.

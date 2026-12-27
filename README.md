@@ -112,7 +112,8 @@ The walk ended EDGE_THEN_WRAP after 4 stops:
 It goes to the device log under the tag `System.out`. Gradle saves the log of each test in
 `<module>/build/outputs/androidTest-results/connected/<variant>/<device>/logcat-<class>-<method>.txt`.
 
-Next: [test lists, dialogs and sheets](docs/writing-tests.md), see the [sample app's tests](docs/writing-tests.md#examples), or find
+Next: [test lists, dialogs and sheets](docs/writing-tests.md), [turn animations off](docs/writing-tests.md#long-lists) if
+TalkBack skips rows of a long list, see the [sample app's tests](docs/writing-tests.md#examples), or find
 out [why a test fails](docs/troubleshooting.md#when-a-test-fails).
 
 ## Building
