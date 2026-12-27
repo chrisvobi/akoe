@@ -238,6 +238,18 @@ class SettleTest {
     }
 
     @Test
+    fun aDoubleTapOnAClickableNodeWaitsForTheClickEvenAfterALateHint() {
+        driver.focused = node(1).copy(isClickable = true)
+        speechAt(850, "Double-tap to activate")
+        at(2_000) { JournalEvent.Clicked(it, 2_000, node(1)) }
+
+        val result = driver.step(config, { pumps++ }, activation = true, clock) { driver.doubleTap() }
+
+        assertTrue(result.events.last() is JournalEvent.Clicked)
+        assertEquals(2_000 + config.quietMs, clock.now)
+    }
+
+    @Test
     fun withoutAHintTheStepEndsAfterTheQuietWindow() {
         focusAt(100, 2)
         speechAt(100, "Item 2")

@@ -65,7 +65,8 @@ internal class Settle(
         // Why: silentMs counts from the swipe, because a screen can keep speaking on its own.
         // Why: after a double tap or on a new window TalkBack can say a title and a node before the hint.
         return when {
-            awaitReaction && events.all { it.isGesture } -> false
+            // Why: a late hint from before the double tap is no reaction to it.
+            awaitReaction && events.all { it.isGesture || it is JournalEvent.Speech } -> false
 
             // Why: a stop without speech usually means TalkBack is late, and the next swipe would cut it off.
             moved && expectFocusChange -> hintHeard() || (quiet >= quietMs && utterances().isNotEmpty())
