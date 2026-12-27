@@ -2,6 +2,7 @@ package io.github.chrisvobi.akoe.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,11 +17,13 @@ class AkoeSessionTest {
     private val session = AkoeSession(driver, config, { pumps++ }, "app", observed::add, clock)
 
     private fun focusOnGesture(node: FocusedNode, vararg speech: String) {
-        driver.onGesture = {
-            it.focused = node
-            it.record { seq -> JournalEvent.Focused(seq, 0, node) }
-            speech.forEach { text -> it.record { seq -> JournalEvent.Speech(seq, 0, text, "u") } }
-        }
+        driver.onGesture = { focusAndSay(node, *speech) }
+    }
+
+    private fun focusAndSay(node: FocusedNode, vararg speech: String) {
+        driver.focused = node
+        driver.record { seq -> JournalEvent.Focused(seq, 0, node) }
+        speech.forEach { text -> driver.record { seq -> JournalEvent.Speech(seq, 0, text, "u") } }
     }
 
     private fun focusOnGestures(vararg nodes: FocusedNode?) {
@@ -287,6 +290,15 @@ class AkoeSessionTest {
             TimelineStep("wait for focus", 0, clock.now, false, Stop(node(1), emptyList()), false, emptyList()),
             session.timeline.single(),
         )
+    }
+
+    @Test
+    fun settledFocusRecordsWhatTalkBackSaidOnTheNodeBefore() {
+        focusAndSay(node(1), "Open menu")
+
+        session.settledFocus()
+
+        assertEquals(Stop(node(1), listOf("Open menu")), session.timeline.single().stop)
     }
 
     @Test
@@ -605,14 +617,79 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun navigateToFindsTheFocusedNodeByWhatTalkBackSaidBeforeTheSessionWithoutASwipe() {
+        focusAndSay(node(2), "Other")
+        focusAndSay(node(1), "Open menu", "Button")
+
+        val stop = session.navigateTo { it.says("Open menu", "Button") }
+
+        assertEquals(Stop(node(1), listOf("Open menu", "Button")), stop)
+        assertEquals(emptyList<String>(), gestures())
+        assertSame(stop, observed.single())
+    }
+
+    @Test
+    fun navigateToDoesNotGiveTheFocusedNodeTheSpeechOfAnotherNode() {
+        focusAndSay(node(2), "Save")
+        driver.focused = node(1)
+        focusOnGesture(node(2), "Save")
+
+        assertEquals(node(2), session.navigateTo { it.says("Save") }.node)
+        assertEquals(listOf("swipe-right"), gestures())
+    }
+
+    @Test
+    fun navigateToReadsTheNewestSpeechOfAFullJournal() {
+        repeat(2 * HEARD_EVENTS) { driver.record { seq -> JournalEvent.Other(seq, 0, "scrolled") } }
+        focusAndSay(node(1), "Open menu")
+
+        assertEquals(node(1), session.navigateTo { it.says("Open menu") }.node)
+        assertTrue("${driver.reads}", driver.reads.first() > 0)
+    }
+
+    @Test
+    fun navigateToWaitsForLateSpeechOfTheFocusedNode() {
+        focusAndSay(node(1))
+        val late = mutableListOf(2_000L to "Delete", 2_200L to "Button")
+        driver.onEvents = {
+            if (late.isNotEmpty() && clock.now >= late.first().first) {
+                val (time, text) = late.removeFirst()
+                it.record { seq -> JournalEvent.Speech(seq, time, text, "u") }
+            }
+        }
+
+        val stop = session.navigateTo { it.says("Delete", "Button") }
+
+        assertEquals(Stop(node(1), listOf("Delete", "Button")), stop)
+        assertEquals(emptyList<String>(), gestures())
+    }
+
+    @Test
+    fun navigateToWaitsForASilentFocusedNodeOnlyUntilTheStepTimeout() {
+        focusAndSay(node(1))
+
+        assertEquals(Stop(node(1), emptyList()), session.navigateTo { true })
+        assertTrue("${clock.now}", clock.now in config.stepTimeoutMs..config.stepTimeoutMs + config.quietMs)
+    }
+
+    @Test
+    fun navigateToDoesNotWaitForSpeechWithoutAFocusEventForTheNode() {
+        driver.focused = node(1)
+
+        session.navigateTo { true }
+
+        assertEquals(0L, clock.now)
+    }
+
+    @Test
     fun navigateToFailsOnceTalkBackGoesRoundTheWindow() {
         driver.focused = node(1)
         screen(node(1), node(2), node(3))
 
         val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
 
-        assertTrue(error.message, error.message!!.contains("went round the window. It visited 4 stops"))
-        assertTrue(error.message, error.message!!.contains("3. [Item 1]"))
+        assertTrue(error.message, error.message!!.contains("went round the window. It visited 5 stops"))
+        assertTrue(error.message, error.message!!.contains("4. [\"Item 1\"]"))
         assertEquals(5, gestures().size)
     }
 
@@ -639,7 +716,7 @@ class AkoeSessionTest {
         driver.focused = node(1)
         driver.onGesture = { it.focused = null }
 
-        val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { true } }
+        val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
 
         assertTrue(error.message, error.message!!.contains("TalkBack focused nothing after a swipe."))
     }
@@ -652,7 +729,7 @@ class AkoeSessionTest {
 
         val error = assertThrows(AkoeAssertionError::class.java) { session.navigateTo { false } }
 
-        assertTrue(error.message, error.message!!.contains("went round the window. It visited 4 stops"))
+        assertTrue(error.message, error.message!!.contains("went round the window. It visited 5 stops"))
     }
 
     @Test

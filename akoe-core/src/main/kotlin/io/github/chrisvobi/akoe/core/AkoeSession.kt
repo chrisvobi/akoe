@@ -22,6 +22,10 @@ data class Stop(val node: FocusedNode, val speech: List<String>) {
     }
 }
 
+/** What TalkBack said, each text in quotes, because a text can hold commas itself. */
+@InternalAkoeApi
+fun List<String>.quoted(): String = joinToString(prefix = "[", postfix = "]") { "\"$it\"" }
+
 /**
  * One navigation gesture. [moved] is false when TalkBack kept focus where it was, e.g. its pause at the
  * end of a window. [stop] is where focus is afterwards, or null if nothing has focus.
@@ -121,15 +125,22 @@ class AkoeSession internal constructor(
     }
 
     /**
-     * Swipes "next" until TalkBack stops at a node [predicate] accepts, and returns that stop. Fails with
-     * `AkoeAssertionError` if TalkBack makes the same move between two nodes again, is stuck, or [maxSteps] swipes
-     * pass.
+     * Returns the focused stop if [predicate] accepts it, else swipes "next" until TalkBack stops at a node it accepts,
+     * and returns that stop. The focused stop's speech is what TalkBack has said since it focused the node; Akoe waits
+     * for it at most [AkoeConfig.stepTimeoutMs]. Fails with `AkoeAssertionError` if TalkBack makes the same move
+     * between two nodes again, is stuck, or [maxSteps] swipes pass.
      */
     fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
-        var last = driver.focused()?.identity
+        driver.awaitHeard(config, pump, clock)
+        val start = driver.focused()?.let { Stop(it, driver.heard(it)) }
+        if (start != null) {
+            onStop(start)
+            if (predicate(start)) return start
+        }
+        var last = start?.node?.identity
         val returns = Returns(last)
-        val visited = mutableListOf<Stop>()
+        val visited = listOfNotNull(start).toMutableList()
         var paused = false
         repeat(maxSteps) {
             val navigation = navigateNext()
@@ -150,8 +161,8 @@ class AkoeSession internal constructor(
 
     /**
      * Waits until TalkBack's focus has stayed on one node for [AkoeConfig.quietMs] and, for a Compose node, its id is
-     * readable, at most [AkoeConfig.stepTimeoutMs]. The wait is a step of the [timeline]. Focus outside the app is an
-     * environment error.
+     * readable, at most [AkoeConfig.stepTimeoutMs]. The wait is a step of the [timeline], with what TalkBack has said
+     * since it focused the node. Focus outside the app is an environment error.
      */
     @InternalAkoeApi
     fun settledFocus(): SettledFocus {
@@ -163,7 +174,7 @@ class AkoeSession internal constructor(
             throw e
         }
         return settled.also { focus ->
-            val stop = focus.node?.let { Stop(it, emptyList()) }
+            val stop = focus.node?.let { Stop(it, driver.heard(it)) }
             steps += TimelineStep(WAIT_FOR_FOCUS, start, clock.nowMs(), false, stop, !focus.settled, emptyList())
         }
     }

@@ -84,7 +84,11 @@ class NotesTalkBackTest {
 - **`assertStopsSpeak` takes one text for every stop** of the whole walk. To check that a certain node says something, use
   `stopFor(matcher).assertSpeech(...)`; to check that any stop does, `walk.stops.any { it.says("...") }`.
 - **`says` and `assertSpeech` match whole pieces**, case-sensitive: `says("disabled")` matches "Button. disabled", and
-  `says("Save")` does not match "Save draft".
+  `says("Save")` does not match "Save draft". Printed walks and failure messages put each text TalkBack sent in quotes; a
+  piece can be a part of one, between ", " or ". ".
+- **`navigateTo` looks at the node TalkBack is on before it swipes.** To go on from one match to the next, such as the
+  second of two "Delete" buttons, call `navigateNext()` in between. When a button opens a dialog that has a button of the same name, check that the dialog
+  has focus first, e.g. with `walkWindow()`, or `navigateTo` can find the old button again.
 - **`focusOnTag(tag)` jumps straight to a node.** It needs `Modifier.semantics { testTagsAsResourceId = true }` on a parent
   in the app's code, and does not reach into dialogs. Without that, swipe there:
   `navigateTo { akoe.matches(it, hasTestTag(tag)) }`. The matchers (`hasTestTag`, `hasText`, ...) need no such setup.
@@ -235,7 +239,7 @@ Inside `session { }` (`ScreenSession`):
 | Call | What it does |
 | --- | --- |
 | `navigateNext()`, `navigatePrevious()` | One swipe; returns a `Navigation`: `moved`, `stop` |
-| `navigateTo(maxSteps = 100) { stop -> ... }` | Swipes "next" until a stop fits; returns it, or fails |
+| `navigateTo(maxSteps = 100) { stop -> ... }` | Checks the focused stop, then swipes "next" until one fits; returns it, or fails |
 | `activate()` | Double-taps the focused node |
 | `walkWindow(maxSteps = 100)` | Walks the window that has focus, e.g. a dialog; returns a `ScreenWalk` |
 | `assertFocused(matcher)` | Waits for focus to settle, then checks where it is |

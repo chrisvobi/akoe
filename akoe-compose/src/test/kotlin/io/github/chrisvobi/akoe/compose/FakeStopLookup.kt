@@ -16,8 +16,12 @@ internal class FakeStopLookup(
 
     override fun describe(node: FocusedNode) = describeNode(node)
 
-    override fun skipCause(matcher: SemanticsMatcher, stops: List<Stop>) =
-        if (matcher.description == "icon") "it has no label." else null
+    override fun skipCause(matcher: SemanticsMatcher, stops: List<Stop>, wholeWindow: Boolean) =
+        when (matcher.description) {
+            "icon" -> "it has no label."
+            "row" -> "TalkBack jumped over it.".takeIf { wholeWindow }
+            else -> null
+        }
 
     override fun forWalk() = this
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.text.AnnotatedString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,5 +82,16 @@ class SkipCauseTest {
         val button = config(merging = true) { clickable() }
 
         assertNull(skipCause(button, emptyList(), listOf(button, config { text("Save") })))
+    }
+
+    @Test
+    fun talkBackJumpedOverRowsWhenItSkippedSeveralWholeRowsOfAList() {
+        val rows = listOf(setOf(10, 11), setOf(20, 21), setOf(30, 31), setOf(40, 41))
+
+        assertTrue(jumpedOver(node = 21, rows, visited = listOf(11, 40)))
+        assertFalse("only one row", jumpedOver(node = 21, rows, visited = listOf(11, 30, 40)))
+        assertFalse("part of a read row", jumpedOver(node = 10, rows, visited = listOf(11, 40)))
+        assertFalse("never in the list", jumpedOver(node = 21, rows, visited = listOf(1, 2)))
+        assertFalse("not in a list", jumpedOver(node = 21, emptyList(), visited = listOf(11)))
     }
 }

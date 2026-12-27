@@ -57,7 +57,7 @@ class ScreenWalkTest {
 
         assertEquals(
             "TalkBack never stopped at search.\nThe walk ended EDGE_THEN_WRAP after 2 stops:\n" +
-                "  1. [Back, Button]\n  2. [Cart]",
+                "  1. [\"Back\", \"Button\"]\n  2. [\"Cart\"]",
             message,
         )
     }
@@ -136,7 +136,8 @@ class ScreenWalkTest {
         )
 
         assertFailure(
-            "Expected TalkBack to stay in the window, it moved to another window: text \"Delete\", saying [Delete].",
+            "Expected TalkBack to stay in the window, it moved to another window: text \"Delete\", " +
+                "saying [\"Delete\"].",
         ) { walkOf(back, title, end = WalkEnd.OTHER_WINDOW, exit = behind).assertStaysInWindow() }
     }
 
@@ -164,18 +165,37 @@ class ScreenWalkTest {
         val walk = walkOf(back, title)
 
         assertFailure(
-            "Expected the walk's stops to say [Back], but assertStopsSpeak needs one text for every stop of the walk " +
-                "(texts: 1, stops: 2). To check a single stop, use stopFor(matcher).assertSpeech(text).",
+            "Expected the walk's stops to say [\"Back\"], but assertStopsSpeak needs one text for every stop of " +
+                "the walk (texts: 1, stops: 2). To check a single stop, use stopFor(matcher).assertSpeech(text).",
         ) { walk.assertStopsSpeak("Back") }
-        assertFailure("Expected the walk's stops to say [Back, Basket]") { walk.assertStopsSpeak("Back", "Basket") }
+        assertFailure(
+            "Expected the walk's stops to say [\"Back\", \"Basket\"]",
+        ) { walk.assertStopsSpeak("Back", "Basket") }
     }
 
     @Test
     fun aWalkPrintsWhatTalkBackSaidAtEveryStop() {
         assertEquals(
-            "The walk ended EDGE_THEN_WRAP after 2 stops:\n  1. [Back, Button]\n  2. [Cart]",
+            "The walk ended EDGE_THEN_WRAP after 2 stops:\n  1. [\"Back\", \"Button\"]\n  2. [\"Cart\"]",
             walkOf(back, title).toString(),
         )
+    }
+
+    @Test
+    fun aWalkThatLeftTheWindowPrintsWhereItWent() {
+        val key = FocusedNode(7, null, "ime", "Key", "q", null, Bounds(0, 0, 1, 1), 1, isKeyboard = true)
+        val walk = walkOf(title, end = WalkEnd.OTHER_WINDOW, exit = Stop(key, listOf("Q", "Double-tap to type")))
+        val left = "The walk ended OTHER_WINDOW after 1 stops:\n  1. [\"Cart\"]\nIt moved to another window: " +
+            "text \"q\", in the on-screen keyboard, saying [\"Q\", \"Double-tap to type\"]"
+
+        assertEquals(left, walk.toString())
+        assertTrue(failure { walk.assertReaches(tag("search")) }.endsWith(left))
+    }
+
+    @Test
+    fun onlyAWholeWalkCanHaveJumpedOverRows() {
+        assertTrue("jumped" in failure { walkOf(back).assertReaches(tag("row")) })
+        assertTrue("jumped" !in failure { walkOf(back, end = WalkEnd.LOOP).assertReaches(tag("row")) })
     }
 
     @Test
@@ -196,8 +216,8 @@ class ScreenWalkTest {
     @Test
     fun assertSpeechNeedsTheUtterancesInOrder() {
         assertEquals(
-            "Expected TalkBack to say [Button, Search] in this order, " +
-                "it said [Search, Button, Double-tap to activate].",
+            "Expected TalkBack to say [\"Button\", \"Search\"] in this order, " +
+                "it said [\"Search\", \"Button\", \"Double-tap to activate\"].",
             failure { search.assertSpeech("Button", "Search") },
         )
     }

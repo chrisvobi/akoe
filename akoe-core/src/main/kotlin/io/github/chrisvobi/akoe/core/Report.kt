@@ -17,7 +17,7 @@ fun FocusedNode.describe(): String {
         text?.let { "text \"$it\"" },
         contentDescription?.let { "contentDescription \"$it\"" },
         viewId?.let { if (":id/" in it) "viewId '$it'" else "testTag '$it'" },
-    ).ifEmpty { listOf("a $className with no text") }.joinToString(", ")
+    ).ifEmpty { listOf("a node with no text ($className)") }.joinToString(", ")
     return if (isKeyboard) "$name, in the on-screen keyboard" else name
 }
 
@@ -26,18 +26,28 @@ fun FocusedNode.describe(): String {
 fun List<Stop>.numbered(describe: (FocusedNode) -> String = FocusedNode::describe): String =
     withIndex().joinToString("\n") { (i, stop) -> "  ${i + 1}. ${stop.said(describe)}" }
 
-/** The last steps of a timeline, one numbered line each, under a heading; [describe] names silent nodes. */
+/**
+ * The last steps of a timeline, one numbered line each, under a heading; [describe] names silent nodes. A node
+ * without a name is shown by what TalkBack last said on it.
+ */
 @InternalAkoeApi
 fun List<TimelineStep>.transcript(describe: (FocusedNode) -> String = FocusedNode::describe): String {
     if (isEmpty()) return "No TalkBack steps yet."
     val skipped = (size - TRANSCRIPT_STEPS).coerceAtLeast(0)
     val heading = if (skipped > 0) "The last $TRANSCRIPT_STEPS of $size TalkBack steps:" else "TalkBack steps:"
-    val lines = drop(skipped).withIndex().map { (i, step) -> "  ${skipped + i + 1}. ${step.line(describe)}" }
+    fun name(node: FocusedNode, before: List<Stop>): String {
+        val heard = before.lastOrNull { it.node.identity == node.identity && it.speech.isNotEmpty() }
+        val unnamed = node.copy(text = null, contentDescription = null, viewId = null).describe()
+        return describe(node).let { if (it == unnamed && heard != null) heard.speech.quoted() else it }
+    }
+    val lines = indices.drop(skipped).map { i ->
+        "  ${i + 1}. ${this[i].line { name(it, take(i).mapNotNull(TimelineStep::stop)) }}"
+    }
     return (listOf(heading) + lines).joinToString("\n")
 }
 
 private fun Stop.said(describe: (FocusedNode) -> String): String =
-    if (speech.isEmpty()) describe(node) else speech.toString()
+    if (speech.isEmpty()) describe(node) else speech.quoted()
 
 private fun TimelineStep.line(describe: (FocusedNode) -> String): String {
     val outcome = when {

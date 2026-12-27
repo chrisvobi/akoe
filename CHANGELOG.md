@@ -64,7 +64,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   whole pieces of what TalkBack said (`Stop.says`), so `assertSpeech("Save", "Button")` passes whether a TalkBack
   version says "Save" and "Button" or "Save, Button".
   `assertStopsSpeak` takes one text for every stop of the walk, and says so when the counts differ.
-- Printing a `ScreenWalk` shows why the walk ended and what TalkBack said at every stop, also when the test passes.
+- Printing a `ScreenWalk` shows why the walk ended, what TalkBack said at every stop, with each text in quotes, and the
+  stop in another window that ended it, also when the test passes.
 - `Stop.says(...)` checks a stop's speech the same way, e.g. `navigateTo { it.says("Cancel") }`.
 - `AkoeRule.session { }` drives TalkBack step by step in a `ScreenSession` with `navigateNext()`,
   `navigatePrevious()`, `activate()`, `focusOnTag(tag)` and `currentFocus()`, and returns the block's result.
@@ -77,10 +78,11 @@ minor releases may contain breaking changes; they are always listed under **Chan
   twice. When focus is no longer where the last swipe or focus check left it, `activate()` throws
   `AkoeEnvironmentError` instead of activating a node the test did not see.
 - `ScreenSession` assertions: `assertFocused(matcher)` waits for TalkBack's focus to settle on one node before it
-  checks it, and fails if focus keeps moving for the whole step timeout. `navigateTo { stop -> ... }` swipes "next"
-  until a stop matches, `navigation.assertIs(matcher)` checks where a gesture left focus, and `walkWindow()` walks the
-  window that has focus, such as a dialog. `navigateTo` and
-  `walkWindow` first wait for focus to settle, e.g. into a dialog `activate()` just opened.
+  checks it, and fails if focus keeps moving for the whole step timeout. `navigateTo { stop -> ... }` returns the stop
+  TalkBack is on if it matches, or else swipes "next" until one does, `navigation.assertIs(matcher)` checks where a
+  gesture left focus, and `walkWindow()` walks the window that has focus, such as a dialog. `navigateTo` and
+  `walkWindow` first wait for focus to settle, e.g. into a dialog `activate()` just opened; `navigateTo` also waits for
+  TalkBack to speak that node.
 - `ScreenWalk.assertStaysInWindow()` fails if TalkBack's focus leaves the walked window, e.g. from a dialog to the
   screen behind it.
 - `AkoeRule.matches(stop, matcher)` tells whether a `SemanticsMatcher` matches the Compose node TalkBack focused at a
@@ -95,11 +97,13 @@ minor releases may contain breaking changes; they are always listed under **Chan
   copy it on Windows, where long paths fail. Under Gradle's `connectedAndroidTest` it lands in the
   module's `build/outputs/connected_android_test_additional_output/`; otherwise, or when that folder cannot be written,
   it stays in the app's files dir and the message gives the `adb` command that pulls it.
-- `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text. Setup errors
-  that depend on the device name the TalkBack version and API level.
+- `ScreenSession` failures list the last TalkBack steps and name a focused button by its Compose text, or a node
+  without a name by what TalkBack last said on it. Setup errors that depend on the device name the TalkBack version
+  and API level.
 - When `assertReaches` or `assertOrder` fails, the message adds a likely cause guessed from the Compose semantics, such
-  as a clickable node with no label or a parent that clears its semantics. It is labelled as a guess, not TalkBack's
-  own reasoning.
+  as a clickable node with no label or a parent that clears its semantics. When TalkBack jumped over several rows of a
+  list, it points to `NoAnimations`. It is labelled as a guess, not
+  TalkBack's own reasoning.
 - `FocusedNode.isKeyboard` tells whether the node is in the on-screen keyboard. The driver APK must come from the same
   Akoe release. Focus in the keyboard counts as part of the app: `navigateNext`, `navigatePrevious` and `navigateTo`
   follow it there, and `assertFocused` fails with `AkoeAssertionError` saying focus is in the keyboard.

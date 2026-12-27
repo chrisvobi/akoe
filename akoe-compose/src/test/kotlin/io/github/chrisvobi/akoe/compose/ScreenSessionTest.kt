@@ -91,7 +91,7 @@ class ScreenSessionTest {
         toDelete.assertIs(tag("delete"))
         assertEquals(
             "Expected the gesture to focus back, but TalkBack is on node 2, saying " +
-                "[Delete, Button].\nNo TalkBack steps yet.",
+                "[\"Delete\", \"Button\"].\nNo TalkBack steps yet.",
             failure { toDelete.assertIs(tag("back")) },
         )
         assertEquals(
