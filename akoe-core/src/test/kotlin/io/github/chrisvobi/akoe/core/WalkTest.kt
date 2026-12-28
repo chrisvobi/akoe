@@ -19,6 +19,11 @@ class WalkTest {
 
     private fun pauseAt(identity: Int) = step(moved = false, stop(identity))
 
+    private fun pauseWhileTheListScrollsUnder(identity: Int): TimelineStep {
+        val moved = node(identity).copy(bounds = Bounds(0, 900, 1, 901))
+        return step(moved = false, Stop(moved, emptyList()))
+    }
+
     private fun walkOver(start: Int, vararg script: TimelineStep, maxSteps: Int = 100): Walk {
         val steps = script.iterator()
         return walk(stop(start), maxSteps) { steps.next() }
@@ -185,6 +190,16 @@ class WalkTest {
     }
 
     @Test
+    fun aJumpToTheTopAfterAPauseWhileTheListScrolledDoesNotEndTheWalk() {
+        val lastPage = arrayOf(to(2), to(3), pauseAt(3), to(1))
+
+        val walk = walkOver(1, to(2), pauseWhileTheListScrollsUnder(2), to(1), *lastPage)
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, 3), walk.ids())
+    }
+
+    @Test
     fun aBusyScreenThatHidesTheSecondEdgePauseStillEndsTheWalk() {
         val busy = step(moved = false, stop(4, "Slide 2"), timedOut = true)
 
@@ -311,6 +326,13 @@ class WalkTest {
         assertEquals(stop(2, "Two"), rewound.top)
         assertEquals(WalkEnd.OTHER_WINDOW, rewound.missed)
         assertEquals(behind, rewound.exit)
+    }
+
+    @Test
+    fun rewindDoesNotTakeAPauseWhileTheListScrollsForTheTop() {
+        val scrolls = pauseWhileTheListScrollsUnder(2)
+
+        assertEquals(stop(1, "One") to null, rewindFrom(3, to(2, "Two"), scrolls, to(1, "One"), pauseAt(1)))
     }
 
     @Test

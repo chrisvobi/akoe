@@ -44,7 +44,8 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
     val stops = mutableListOf(start)
     var edgeAt = 0
     var paused = false
-    var atEdge = false
+    var wrapsNext = false
+    var last = start.node
     var end: WalkEnd? = null
     var exit: Stop? = null
     val round = Round(start.node.identity)
@@ -54,20 +55,21 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
         val stop = step.stop
         if (stop == null) {
             end = WalkEnd.FOCUS_LOST
-        } else if (step.moved || stop.node.identity != round.at) {
-            end = stops.arrive(stop, round, wrapped = atEdge && !step.scrolled())
+        } else if (step.moved || stop.node.identity != last.identity) {
+            end = stops.arrive(stop, round, wrapped = wrapsNext && !step.scrolled())
             if (end == WalkEnd.OTHER_WINDOW) exit = stop
             paused = false
-            atEdge = false
+            wrapsNext = false
         } else {
-            atEdge = step.isPause()
+            wrapsNext = step.isPauseAt(last)
             if (paused) {
                 end = WalkEnd.STUCK
-            } else if (atEdge) {
+            } else if (step.isPause()) {
                 if (round.pausesAgain()) end = WalkEnd.EDGE_THEN_WRAP else edgeAt = stops.size
             }
             paused = true
         }
+        stop?.let { last = it.node }
     }
     if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
     return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
@@ -125,7 +127,7 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
             stop.node.windowId != from.node.windowId -> Rewind(top, WalkEnd.OTHER_WINDOW, stop)
 
             !back.moved && stop.node.identity == top.node.identity ->
-                if (back.isPause() || stalled) Rewind(top, null) else null.also { stalled = true }
+                if (back.isPauseAt(top.node) || stalled) Rewind(top, null) else null.also { stalled = true }
 
             round.movesTo(stop.node.identity) != null -> Rewind(stop, WalkEnd.LOOP)
 
@@ -140,6 +142,9 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
 
 // Why: the edge pause is silent (a late hint may land in it); a busy step that says something is only slow.
 private fun TimelineStep.isPause() = !focusLeft() && (!timedOut || stop?.speech.isNullOrEmpty())
+
+// Why: in a list that scrolls without an event TalkBack pauses too, but the focused row moves on the screen.
+private fun TimelineStep.isPauseAt(node: FocusedNode) = isPause() && stop?.node?.bounds == node.bounds
 
 internal fun TimelineStep.focusLeft() =
     events.any { it is JournalEvent.Focused && it.node.identity != stop?.node?.identity }
