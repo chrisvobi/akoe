@@ -2,8 +2,10 @@
 
 Set Akoe up and run a first test with the [README](../README.md) before you start here.
 
-[Lists, dialogs and sheets](#lists-dialogs-and-sheets) · [Long lists](#long-lists) ·
-[Composables without an activity](#composables-without-an-activity) · [Other rules](#other-rules) ·
+[Lists, dialogs and sheets](#lists-dialogs-and-sheets) · [Back and the keyboard](#back-and-the-keyboard) ·
+[Helper functions](#helper-functions) · [Long lists](#long-lists) ·
+[Composables without an activity](#composables-without-an-activity) ·
+[Activities that need an Intent](#activities-that-need-an-intent) · [Other rules](#other-rules) ·
 [Library modules](#library-modules) · [What a test can call](#what-a-test-can-call) · [Examples](#examples)
 
 ## Lists, dialogs and sheets
@@ -67,7 +69,7 @@ class NotesTalkBackTest {
             navigateTo { it.says("New note") }
             activate()
             walkWindow().assertStaysInWindow()
-            compose.onNode(hasSetTextAction()).performTextInput("Bread")
+            compose.onNode(hasSetTextAction() and hasText("Title")).performTextInput("Bread")
             navigateTo { it.says("Save") }
             activate()
         }
@@ -79,6 +81,8 @@ class NotesTalkBackTest {
 - **Compose test calls and TalkBack steps mix freely**, like `performTextInput` above. A Compose call proves nothing about
   TalkBack: `performClick()` works on a button TalkBack never reaches. TalkBack scrolls lists as it goes, so a row you saw before may
   be gone from the Compose tree; check it with a walk.
+- **Compose matchers also see the screen behind a dialog or sheet.** `onNode(hasSetTextAction())` alone fails when that
+  screen has a text field too, so the sheet test adds the field's label, "Title".
 - **Focus after a dialog, a sheet or Back** often lands on another element, such as the first one on the screen, unless
   the app moves it back. The last line of the dialog test then fails, and that is a real accessibility bug.
 - **`assertStopsSpeak` takes one text for every stop** of the whole walk. To check that a certain node says something, use
@@ -92,6 +96,49 @@ class NotesTalkBackTest {
 - **`focusOnTag(tag)` jumps straight to a node.** It needs `Modifier.semantics { testTagsAsResourceId = true }` on a parent
   in the app's code, and does not reach into dialogs. Without that, swipe there:
   `navigateTo { akoe.matches(it, hasTestTag(tag)) }`. The matchers (`hasTestTag`, `hasText`, ...) need no such setup.
+
+## Back and the keyboard
+
+Akoe has no call for Back; press it from the test, inside `session { }` or outside it:
+
+- `Espresso.pressBack()` does what a user's Back does: it closes an open keyboard, dialog or sheet first. It needs
+  `androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")`, which new Android Studio projects have.
+- `compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }` needs no dependency, but goes to the
+  activity: with a dialog or sheet open it leaves that alone and can close your screen instead.
+
+Then check where focus landed, with `assertFocused` or `navigateTo`, before the next `activate()`.
+
+**Close the keyboard before a walk.** Typing opens it, and TalkBack 16 swipes from the last element of the app into it, so the
+walk ends `OTHER_WINDOW`. Press the field's own key with `performImeAction()`, if that closes the keyboard in your app, or call
+`Espresso.closeSoftKeyboard()`, which needs the same dependency as `pressBack()`:
+
+```kotlin
+compose.onNode(hasSetTextAction()).performTextInput("Milk")
+Espresso.closeSoftKeyboard()
+akoe.walkScreen().assertReaches(hasText("Milk"))
+```
+
+## Helper functions
+
+Steps you repeat fit in extension functions. `ScreenSession` and `ScreenWalk` come from `akoe.compose`, `Stop` from
+`akoe.core`:
+
+```kotlin
+import io.github.chrisvobi.akoe.compose.ScreenSession
+import io.github.chrisvobi.akoe.compose.ScreenWalk
+import io.github.chrisvobi.akoe.core.Stop
+
+fun ScreenSession.openWith(button: String): ScreenWalk {
+    navigateTo { it.says(button) }
+    activate()
+    return walkWindow()
+}
+
+fun ScreenWalk.stopSaying(text: String): Stop = stops.first { it.says(text) }
+```
+
+A dialog test then starts with `openWith("Delete all").assertStaysInWindow()`. Find a stop by what it says, not by
+`stop.node.text`: that is null on a row or button that merges its texts, whose words are only in `speech`.
 
 ## Long lists
 
@@ -169,10 +216,45 @@ class SaveBarTest {
 
 Without the dependency the test fails with "Unable to resolve activity for: Intent".
 
+## Activities that need an Intent
+
+`createAndroidComposeRule` starts the activity without extras. To pass an `Intent`, use `createEmptyComposeRule()` and
+launch the activity in the test:
+
+```kotlin
+import android.content.Intent
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import io.github.chrisvobi.akoe.compose.AkoeRule
+import org.junit.Rule
+import org.junit.Test
+
+class NoteTalkBackTest {
+    @get:Rule
+    val akoe = AkoeRule(createEmptyComposeRule())
+
+    @Test
+    fun theNoteFromTheIntentIsRead() {
+        val intent = Intent(ApplicationProvider.getApplicationContext(), NoteActivity::class.java)
+            .putExtra("title", "Shopping list")
+        ActivityScenario.launch<NoteActivity>(intent).use {
+            akoe.walkScreen().assertReaches(hasText("Shopping list"))
+        }
+    }
+}
+```
+
 ## Other rules
 
 Rules that prepare the app or the device get a lower `order` than `AkoeRule`, like `seed` above. With Hilt,
 `HiltAndroidRule` is `order = 0` and `AkoeRule` is `order = 1`.
+
+**All tests of a run share one app process**, since Akoe does not support Orchestrator. What the app keeps in memory, such
+as a singleton with its settings, carries over to the next test even when you replace the stored data. Reset it in such a
+rule. If you cannot, run one test class per Gradle call, with
+`-Pandroid.testInstrumentationRunnerArguments.class=<class>`.
 
 If the app asks for a runtime permission when it starts, grant it first, or the prompt covers the app. `GrantPermissionRule`
 needs `androidTestImplementation("androidx.test:rules:1.7.0")`:
@@ -259,8 +341,10 @@ On a `ScreenWalk`; the assertions return the walk, so they chain:
 | `stopFor(matcher)` | The first `Stop` at a matching node, or fails |
 | `stops`, `end`, `exit` | Every `Stop`, why the walk ended (`WalkEnd`), and the stop outside the window that ended it |
 
-A walk that covered the whole screen ends `EDGE_THEN_WRAP` or `WRAP`. The other ends are `LOOP`, `STUCK`, `FOCUS_LOST`,
-`OTHER_WINDOW` and `MAX_STEPS`; on those, every assertion except `assertReaches` and `stopFor` fails.
+A walk that covered the whole screen ends `EDGE_THEN_WRAP` or `WRAP`: TalkBack went all the way round. That does not mean it
+read every row, so check the rows that matter with `assertReaches`. The other ends are `LOOP`, `STUCK`, `FOCUS_LOST`,
+`OTHER_WINDOW` and `MAX_STEPS`; on those, every assertion except `assertReaches` and `stopFor` fails. `OTHER_WINDOW` is often the
+[open keyboard](#back-and-the-keyboard).
 
 A `Stop` has `speech` (the texts TalkBack said, as a list), `node` (the focused node: `text`, `contentDescription`,
 `className`, `bounds`, `isClickable`, ...), `says(text, ...)` and `assertSpeech(text, ...)`. `assertSpeech` is an extension
