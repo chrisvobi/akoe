@@ -53,8 +53,8 @@ minor releases may contain breaking changes; they are always listed under **Chan
   test, the `AkoeEnvironmentError` says so and how to fix it.
 - `AkoeRule.walkScreen(maxSteps = 100)` swipes TalkBack's "previous" back to the top of the screen, then "next"
   through it until it wraps, and returns a `ScreenWalk`: every `Stop` (the focused node and what TalkBack said) and
-  why the walk ended (`WalkEnd`). A walk goes on when TalkBack focuses rows again after scrolling a list, and ends
-  `LOOP` only when TalkBack makes the same move between two nodes again. Focus that moves into system UI or
+  why the walk ended (`WalkEnd`). A walk goes on when TalkBack comes back to rows it has read, also after a pause or
+  a jump to the top of the screen, until it has gone round without reaching a new one. Focus that moves into system UI or
   another app, or that starts in the on-screen keyboard, is an `AkoeEnvironmentError`.
 - `ScreenWalk` assertions: `assertReaches`, `assertSkips`, `assertOrder`, `assertStopsSpeak` and
   `stopFor(matcher).assertSpeech(...)`. They chain, never move TalkBack again, and fail with `AkoeAssertionError`.

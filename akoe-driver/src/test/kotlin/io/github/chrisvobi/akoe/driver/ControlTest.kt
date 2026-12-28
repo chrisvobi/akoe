@@ -110,6 +110,14 @@ class ControlTest {
     }
 
     @Test
+    fun canScrollAsksTheDeviceForTheDirection() {
+        val replies = listOf("up", "down").map { control.call(APP_UID, APP, "canScroll", it).getBoolean("canScroll") }
+
+        assertEquals(listOf(true, false), replies)
+        assertTrue(control.call(APP_UID, APP, "canScroll", "left").has("error"))
+    }
+
+    @Test
     fun swipeDispatchesTheStrokesBetweenGestureEvents() {
         val result = control.call(APP_UID, APP, "swipe", """{"direction":"right","durationMs":300}""")
 
@@ -210,6 +218,8 @@ class ControlTest {
         }
 
         override fun focused() = focusedNode
+
+        override fun canScroll(up: Boolean) = up
 
         override fun focusByTestTag(tag: String) = when {
             tag != "search" -> TagFocus.Missing

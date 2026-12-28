@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP
 import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -111,21 +113,23 @@ internal class DriverService :
             ("isClickable" to it.actionList.any { a -> a.id == AccessibilityNodeInfo.ACTION_CLICK })
     }
 
+    override fun canScroll(up: Boolean): Boolean {
+        // Why: a list that scrolls without an event leaves its old actions in the cache; refresh() reads them again.
+        val root = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.window?.root ?: return false
+        val scroll = if (up) ACTION_SCROLL_UP else ACTION_SCROLL_DOWN
+        return find(root) { it.isScrollable && it.refresh() && scroll in it.actionList } != null
+    }
+
     override fun focusByTestTag(tag: String): TagFocus {
-        val node = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it, tag) } }
+        val node = windows.firstNotNullOfOrNull { window ->
+            window.root?.let { root -> find(root) { it.viewIdResourceName == tag } }
+        }
             ?: return TagFocus.Missing
         // Why: Compose refuses focus for a node that has it; refresh() so a stale cached flag does not count.
         val focused = (node.refresh() && node.isAccessibilityFocused) ||
             node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
         return if (focused) TagFocus.Focused(snapshot(node)) else TagFocus.Refused
     }
-
-    private fun find(node: AccessibilityNodeInfo, tag: String): AccessibilityNodeInfo? =
-        if (node.viewIdResourceName == tag) {
-            node
-        } else {
-            (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, tag) } }
-        }
 
     private fun snapshot(node: AccessibilityNodeInfo): Map<String, Any?> {
         val bounds = Rect().also(node::getBoundsInScreen)
@@ -147,3 +151,10 @@ internal class DriverService :
         return node.extras.takeIf { it.containsKey(COMPOSE_ID_KEY) }?.getInt(COMPOSE_ID_KEY)
     }
 }
+
+private fun find(node: AccessibilityNodeInfo, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
+    if (matches(node)) {
+        node
+    } else {
+        (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, matches) } }
+    }

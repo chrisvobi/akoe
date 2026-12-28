@@ -8,6 +8,8 @@ internal interface Device {
 
     fun focused(): Map<String, Any?>?
 
+    fun canScroll(up: Boolean): Boolean
+
     fun focusByTestTag(tag: String): TagFocus
 }
 

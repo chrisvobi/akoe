@@ -16,6 +16,14 @@
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity
+            android:name=".PinnedBarListActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
+            android:name=".FloatingButtonListActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
             android:name=".SlowListActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />

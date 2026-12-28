@@ -344,8 +344,8 @@ On a `ScreenWalk`; the assertions return the walk, so they chain:
 | `stopFor(matcher)` | The first `Stop` at a matching node, or fails |
 | `stops`, `end`, `exit` | Every `Stop`, why the walk ended (`WalkEnd`), and the stop outside the window that ended it |
 
-A walk that covered the whole screen ends `EDGE_THEN_WRAP` or `WRAP`: TalkBack went all the way round. That does not mean it
-read every row, so check the rows that matter with `assertReaches`. The other ends are `LOOP`, `STUCK`, `FOCUS_LOST`,
+A walk that covered the whole screen ends `EDGE_THEN_WRAP` or `WRAP`: TalkBack went all the way round and
+reached nothing new. TalkBack can still jump over a row, so check the rows that matter with `assertReaches`. The other ends are `LOOP`, `STUCK`, `FOCUS_LOST`,
 `OTHER_WINDOW` and `MAX_STEPS`; on those, every assertion except `assertReaches` and `stopFor` fails. `OTHER_WINDOW` is often the
 [open keyboard](#back-and-the-keyboard).
 

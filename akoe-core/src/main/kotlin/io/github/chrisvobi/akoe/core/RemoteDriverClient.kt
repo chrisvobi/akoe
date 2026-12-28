@@ -3,7 +3,7 @@ package io.github.chrisvobi.akoe.core
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 6
+internal const val PROTOCOL_VERSION = 7
 
 private const val BOUNDS_EDGES = 4
 
@@ -59,6 +59,9 @@ internal class RemoteDriverClient(
 
     override fun focused(): FocusedNode? = read("focused") { it.optJSONObject("node")?.let(::parseNode) }
 
+    override fun canScroll(direction: SwipeDirection): Boolean =
+        read("canScroll", direction.name.lowercase()) { it.getBoolean("canScroll") }
+
     override fun focusByTestTag(tag: String): TagFocus = read("focusByTestTag", tag) { reply ->
         reply.optJSONObject("node")?.let { TagFocus.Focused(parseNode(it)) }
             ?: when (val reason = reply.getString("reason")) {
@@ -89,12 +92,8 @@ internal class RemoteDriverClient(
     }
 
     private fun <T> read(method: String, arg: String? = null, read: (JSONObject) -> T): T {
-        val reply = checked(method, request(method, arg))
-        return parse(method, reply) { read(reply) }
-    }
-
-    private fun checked(method: String, reply: JSONObject): JSONObject {
-        if (reply.isNull("error")) return reply
+        val reply = request(method, arg)
+        if (reply.isNull("error")) return parse(method, reply) { read(reply) }
         val error = reply.getString("error")
         if (reply.optString("code") == "not-connected") {
             throw AkoeEnvironmentError(
