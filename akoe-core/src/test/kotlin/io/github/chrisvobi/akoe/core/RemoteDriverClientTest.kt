@@ -243,6 +243,14 @@ class RemoteDriverClientTest {
     }
 
     @Test
+    fun canScrollAsksForTheDirection() {
+        reply("canScroll", "up", """{"canScroll":true}""")
+        reply("canScroll", "down", """{"canScroll":false}""")
+
+        assertEquals(listOf(true, false), listOf(SwipeDirection.UP, SwipeDirection.DOWN).map(client::canScroll))
+    }
+
+    @Test
     fun focusByTestTagIsMissingWhenNoNodeHasTheTag() {
         reply("focusByTestTag", "nope", """{"node":null,"reason":"missing"}""")
 

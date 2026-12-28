@@ -48,6 +48,8 @@ class FakeDriverClient : DriverClient {
 
     override fun focused() = read()
 
+    override fun canScroll(direction: SwipeDirection) = false
+
     override fun focusByTestTag(tag: String): TagFocus {
         onFocusByTestTag(this)
         val node = nodesByTag[tag]

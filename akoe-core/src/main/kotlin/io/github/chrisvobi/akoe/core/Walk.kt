@@ -39,29 +39,27 @@ enum class WalkEnd {
  */
 data class Walk(val stops: List<Stop>, val end: WalkEnd, val exit: Stop? = null)
 
-internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
+internal fun walk(start: Stop, maxSteps: Int, canScrollDown: () -> Boolean, next: () -> TimelineStep): Walk {
     require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
     val stops = mutableListOf(start)
     var edgeAt = 0
     var paused = false
-    var wrapsNext = false
+    var atEnd = false
     var last = start.node
     var end: WalkEnd? = null
-    var exit: Stop? = null
     val round = Round(start.node.identity)
-    var steps = 0
-    while (end == null && steps++ < maxSteps) {
-        val step = next()
+    val steps = mutableListOf<TimelineStep>()
+    while (end == null && steps.size < maxSteps) {
+        val step = next().also(steps::add)
         val stop = step.stop
         if (stop == null) {
             end = WalkEnd.FOCUS_LOST
         } else if (step.moved || stop.node.identity != last.identity) {
-            end = stops.arrive(stop, round, wrapped = wrapsNext && !step.scrolled())
-            if (end == WalkEnd.OTHER_WINDOW) exit = stop
+            atEnd = atEnd && !steps.mayGoOn()
+            end = stops.arrive(stop, round, walked = if (atEnd) edgeAt else 0)
             paused = false
-            wrapsNext = false
         } else {
-            wrapsNext = step.isPauseAt(last)
+            atEnd = step.isBottom(last, canScrollDown)
             if (paused) {
                 end = WalkEnd.STUCK
             } else if (step.isPause()) {
@@ -72,7 +70,7 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
         stop?.let { last = it.node }
     }
     if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
-    return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
+    return Walk(stops, end ?: WalkEnd.MAX_STEPS, steps.last().stop.takeIf { end == WalkEnd.OTHER_WINDOW })
 }
 
 // Why: after a scroll TalkBack can visit the whole screen again before new rows; only a round without any is the end.
@@ -108,10 +106,15 @@ internal class Round(start: Int? = null) {
     fun isEdge(identity: Int?) = identity != null && identity == edge
 }
 
+// Why: TalkBack pauses on a bar that stays on screen while the list under it is still scrolled down.
+private fun Round.isTop(paused: Boolean, canScrollUp: () -> Boolean) = paused && (!canScrollUp() || pausesAgain())
+
+private fun Round.loopsAt(identity: Int) = movesTo(identity)?.none(::isEdge) ?: false
+
 internal class Rewind(val top: Stop?, val missed: WalkEnd?, val exit: Stop? = null)
 
 // Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
-internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Rewind {
+internal fun rewind(from: Stop, maxSteps: Int, canScrollUp: () -> Boolean, previous: () -> TimelineStep): Rewind {
     // Why: a leftover edge pause at the top makes the first "previous" wrap, so the rewind climbs back to its start.
     val round = Round()
     var top = from
@@ -127,9 +130,13 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
             stop.node.windowId != from.node.windowId -> Rewind(top, WalkEnd.OTHER_WINDOW, stop)
 
             !back.moved && stop.node.identity == top.node.identity ->
-                if (back.isPauseAt(top.node) || stalled) Rewind(top, null) else null.also { stalled = true }
+                if (round.isTop(back.isPauseAt(top.node) || stalled, canScrollUp)) {
+                    Rewind(top, null)
+                } else {
+                    null.also { stalled = true }
+                }
 
-            round.movesTo(stop.node.identity) != null -> Rewind(stop, WalkEnd.LOOP)
+            round.loopsAt(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
 
             else -> null.also {
                 top = stop
@@ -140,24 +147,14 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
     return result ?: Rewind(top, WalkEnd.MAX_STEPS)
 }
 
-// Why: the edge pause is silent (a late hint may land in it); a busy step that says something is only slow.
-private fun TimelineStep.isPause() = !focusLeft() && (!timedOut || stop?.speech.isNullOrEmpty())
-
-// Why: in a list that scrolls without an event TalkBack pauses too, but the focused row moves on the screen.
-private fun TimelineStep.isPauseAt(node: FocusedNode) = isPause() && stop?.node?.bounds == node.bounds
-
-internal fun TimelineStep.focusLeft() =
-    events.any { it is JournalEvent.Focused && it.node.identity != stop?.node?.identity }
-
-private fun TimelineStep.scrolled() = events.any { it is JournalEvent.Other && it.type == "scrolled" }
-
-private fun MutableList<Stop>.arrive(stop: Stop, round: Round, wrapped: Boolean): WalkEnd? {
+private fun MutableList<Stop>.arrive(stop: Stop, round: Round, walked: Int): WalkEnd? {
     val start = first().node
     if (stop.node.windowId != start.windowId) return WalkEnd.OTHER_WINDOW
-    if (none { it.node.identity == stop.node.identity }) add(stop)
+    val known = indexOfFirst { it.node.identity == stop.node.identity }
+    if (known == -1) add(stop)
     val repeated = round.movesTo(stop.node.identity)
     return when {
-        wrapped && stop.node.identity == start.identity -> WalkEnd.EDGE_THEN_WRAP.also { set(0, stop) }
+        known in 0 until walked -> WalkEnd.EDGE_THEN_WRAP.also { if (known == 0) set(0, stop) }
         repeated == null -> null
         repeated.any(round::isEdge) -> WalkEnd.EDGE_THEN_WRAP
         start.identity in repeated -> WalkEnd.WRAP

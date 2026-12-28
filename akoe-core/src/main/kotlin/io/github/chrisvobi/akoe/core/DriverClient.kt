@@ -24,6 +24,12 @@ interface DriverClient {
     fun focused(): FocusedNode?
 
     /**
+     * Whether something in the window with accessibility focus can scroll [direction], e.g. up when a list is not at
+     * its top. [direction] is [SwipeDirection.UP] or [SwipeDirection.DOWN].
+     */
+    fun canScroll(direction: SwipeDirection): Boolean
+
+    /**
      * Moves accessibility focus straight to the node with this test tag. A node can refuse focus for a
      * moment after TalkBack starts. It bypasses TalkBack's traversal: use it to set up a scenario, never
      * as a reachability check.

@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val PROTOCOL_VERSION = 6
+internal const val PROTOCOL_VERSION = 7
 
 internal const val MAX_EVENTS_PER_CALL = 500
 
@@ -42,6 +42,8 @@ internal class Control(
                 )
             }
 
+            "canScroll" -> withDevice { canScroll(it, arg) }
+
             "focusByTestTag" -> withDevice { focusByTestTag(it, arg) }
 
             else -> failure("unknown method: $method")
@@ -50,6 +52,11 @@ internal class Control(
 
     private fun withDevice(block: (Device) -> JSONObject): JSONObject =
         device()?.let(block) ?: failure("accessibility service is not connected").put("code", "not-connected")
+
+    private fun canScroll(device: Device, direction: String?): JSONObject = when (direction) {
+        "up", "down" -> JSONObject().put("canScroll", device.canScroll(up = direction == "up"))
+        else -> failure("unknown direction: $direction")
+    }
 
     private fun focusByTestTag(device: Device, tag: String?): JSONObject {
         if (tag.isNullOrEmpty()) return failure("missing testTag")

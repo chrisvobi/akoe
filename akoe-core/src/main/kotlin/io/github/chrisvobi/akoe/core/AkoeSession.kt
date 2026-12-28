@@ -105,7 +105,7 @@ class AkoeSession internal constructor(
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
         val from = driver.focused()?.let { Stop(it, emptyList()) } ?: warmUp()
         requireWalkStart(from.node, appPackage)
-        val rewound = rewind(from, maxSteps) { swipe(SwipeDirection.LEFT) }
+        val rewound = rewind(from, maxSteps, { driver.canScroll(SwipeDirection.UP) }) { swipe(SwipeDirection.LEFT) }
         rewound.exit?.let { exit ->
             requireInApp(exit.node, appPackage)
             return Walk(listOfNotNull(rewound.top), WalkEnd.OTHER_WINDOW, exit)
@@ -118,7 +118,7 @@ class AkoeSession internal constructor(
                 swipe(SwipeDirection.LEFT).stop
             } ?: warmUp()
         requireWalkStart(start.node, appPackage)
-        val walk = walk(start, maxSteps) { swipe(SwipeDirection.RIGHT) }
+        val walk = walk(start, maxSteps, { driver.canScroll(SwipeDirection.DOWN) }) { swipe(SwipeDirection.RIGHT) }
         walk.exit?.let { requireInApp(it.node, appPackage) }
         val complete = walk.end == WalkEnd.EDGE_THEN_WRAP || walk.end == WalkEnd.WRAP
         return rewound.missed?.takeIf { complete }?.let { walk.copy(end = it) } ?: walk

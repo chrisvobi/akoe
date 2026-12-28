@@ -24,9 +24,14 @@ class WalkTest {
         return step(moved = false, Stop(moved, emptyList()))
     }
 
-    private fun walkOver(start: Int, vararg script: TimelineStep, maxSteps: Int = 100): Walk {
+    private fun walkOver(
+        start: Int,
+        vararg script: TimelineStep,
+        maxSteps: Int = 100,
+        canScrollDown: Boolean = false,
+    ): Walk {
         val steps = script.iterator()
-        return walk(stop(start), maxSteps) { steps.next() }
+        return walk(stop(start), maxSteps, { canScrollDown }) { steps.next() }
     }
 
     private fun Walk.ids() = stops.map { it.node.identity }
@@ -42,10 +47,17 @@ class WalkTest {
 
     @Test
     fun aWalkStartedMidListIsRotatedToStartAfterTheEdge() {
-        val walk = walkOver(3, to(4), pauseAt(4), to(1), to(2), to(3), to(4), pauseAt(4))
+        val walk = walkOver(3, to(4), pauseAt(4), to(1), to(2), to(3))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3, 4), walk.ids())
+    }
+
+    @Test
+    fun aWalkStartedAtTheLastItemIsRotatedToo() {
+        val walk = walkOver(3, pauseAt(3), to(1), to(2), to(3))
+
+        assertEquals(listOf(1, 2, 3), walk.ids())
     }
 
     @Test
@@ -93,7 +105,7 @@ class WalkTest {
 
     @Test
     fun anEdgePauseThenWrapToTheFirstVisibleRowOfAScrolledListEndsTheWalk() {
-        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(2), to(3), pauseAt(3))
+        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(2))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3), walk.ids())
@@ -109,8 +121,7 @@ class WalkTest {
 
     @Test
     fun aRowTalkBackFocusesAgainAfterAScrollIsNotALoop() {
-        val lap = arrayOf(pauseAt(6), to(4), to(6), pauseAt(6))
-        val walk = walkOver(1, to(2, "Two"), to(3), to(2), to(4), to(5), to(4), to(6), *lap)
+        val walk = walkOver(1, to(2, "Two"), to(3), to(2), to(4), to(5), to(4), to(6), pauseAt(6), to(4))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3, 4, 5, 6), walk.ids())
@@ -119,7 +130,7 @@ class WalkTest {
 
     @Test
     fun twoRowsTalkBackFocusesAgainAfterAScrollAreNotALoop() {
-        val walk = walkOver(8, to(1), to(2), to(8), to(2), to(3), pauseAt(3), to(2), to(3), pauseAt(3))
+        val walk = walkOver(8, to(1), to(2), to(8), to(2), to(3), pauseAt(3), to(2))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(8, 1, 2, 3), walk.ids())
@@ -149,7 +160,7 @@ class WalkTest {
 
     @Test
     fun aWrapThroughATopBarThatCollapsedDuringTheWalkEndsIt() {
-        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(4), to(2), to(3), pauseAt(3))
+        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(4), to(2))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(4, 1, 2, 3), walk.ids())
@@ -162,7 +173,7 @@ class WalkTest {
         val lastPage = arrayOf(to(9), to(10), to(11), to(12), to(button), pauseAt(button))
         val nothingNew = arrayOf(to(10), to(11), to(12), to(button), pauseAt(button))
 
-        val walk = walkOver(1, *firstPages, *lastPage, *nothingNew)
+        val walk = walkOver(1, *firstPages, *lastPage, *nothingNew, canScrollDown = true)
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 9, button, 10, 11, 12), walk.ids())
@@ -200,10 +211,39 @@ class WalkTest {
     }
 
     @Test
+    fun aWrapToTheStartDoesNotEndTheWalkWhileAListCanScrollDown() {
+        val lastPage = arrayOf(to(1), to(3), pauseAt(3))
+
+        val walk = walkOver(1, to(2), pauseAt(2), *lastPage, *lastPage, canScrollDown = true)
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, 3), walk.ids())
+    }
+
+    @Test
+    fun aWrapToTheStartDoesNotEndTheWalkWhenAListScrolledWithoutAnEvent() {
+        val button = 99
+        val scrolledSilently = step(
+            moved = true,
+            stop(button),
+            events = listOf(
+                JournalEvent.GestureEnded(1, 0, "swipe-right", GestureOutcome.COMPLETED),
+                JournalEvent.Focused(2, 1100, node(button)),
+            ),
+        )
+        val lastPage = arrayOf(to(3), to(button), pauseAt(button), to(1), to(3), to(button), pauseAt(button))
+
+        val walk = walkOver(1, to(2), scrolledSilently, pauseAt(button), to(1), *lastPage)
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, button, 3), walk.ids())
+    }
+
+    @Test
     fun aBusyScreenThatHidesTheSecondEdgePauseStillEndsTheWalk() {
         val busy = step(moved = false, stop(4, "Slide 2"), timedOut = true)
 
-        val walk = walkOver(1, to(2), to(3), to(4), pauseAt(4), to(3), to(4), busy, to(3))
+        val walk = walkOver(1, to(2), to(3), to(4), pauseAt(4), to(3), to(4), busy, to(3), canScrollDown = true)
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3, 4), walk.ids())
@@ -276,9 +316,14 @@ class WalkTest {
         assertEquals(WalkEnd.FOCUS_LOST, walk.end)
     }
 
-    private fun rewindFrom(start: Int, vararg script: TimelineStep, maxSteps: Int = 100): Pair<Stop?, WalkEnd?> {
+    private fun rewindFrom(
+        start: Int,
+        vararg script: TimelineStep,
+        maxSteps: Int = 100,
+        canScrollUp: () -> Boolean = { false },
+    ): Pair<Stop?, WalkEnd?> {
         val steps = script.iterator()
-        val rewound = rewind(stop(start, "Start"), maxSteps) { steps.next() }
+        val rewound = rewind(stop(start, "Start"), maxSteps, canScrollUp) { steps.next() }
         return rewound.top to rewound.missed
     }
 
@@ -320,6 +365,7 @@ class WalkTest {
         val rewound = rewind(
             stop(3, "Start"),
             100,
+            { false },
             listOf(to(2, "Two"), step(moved = true, behind)).iterator()::next,
         )
 
@@ -333,6 +379,24 @@ class WalkTest {
         val scrolls = pauseWhileTheListScrollsUnder(2)
 
         assertEquals(stop(1, "One") to null, rewindFrom(3, to(2, "Two"), scrolls, to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindGoesOnPastAPauseOnABarWhileTheListUnderItIsScrolledDown() {
+        val scrolledUp = listOf(true, false).iterator()
+        val script = arrayOf(pauseAt(1), to(9), to(3), to(2), to(1, "Bar"), pauseAt(1))
+
+        assertEquals(stop(1, "Bar") to null, rewindFrom(1, *script, canScrollUp = scrolledUp::next))
+        assertEquals(false, scrolledUp.hasNext())
+    }
+
+    @Test
+    fun rewindTakesTheSamePauseTwiceForTheTopWhenTalkBackScrollsNothingUp() {
+        val round = arrayOf(to(9), to(3), to(2), to(1, "Bar"), pauseAt(1))
+
+        val rewound = rewindFrom(2, to(1, "Bar"), pauseAt(1), *round, *round, canScrollUp = { true })
+
+        assertEquals(stop(1, "Bar") to null, rewound)
     }
 
     @Test
