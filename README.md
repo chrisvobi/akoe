@@ -29,7 +29,7 @@ fun searchButtonIsReachable() {
 | Page | What is in it |
 | --- | --- |
 | This page | Setup and your first test |
-| [Writing tests](docs/writing-tests.md) | Lists, dialogs and sheets, single composables, other rules, library modules, every call a test can make, examples |
+| [Writing tests](docs/writing-tests.md) | Lists, dialogs and sheets, Back and the keyboard, single composables, Intents, other rules, library modules, every call a test can make, examples |
 | [Troubleshooting](docs/troubleshooting.md) | Setup errors, what a failure tells you, known limits |
 | [Supported devices](docs/devices.md) | Android and TalkBack versions, and what differs between them |
 | API docs of [akoe-compose](https://javadoc.io/doc/io.github.chrisvobi.akoe/akoe-compose) and [akoe-core](https://javadoc.io/doc/io.github.chrisvobi.akoe/akoe-core) | Every class and function. Online with the first release; until then, build them with `./gradlew dokkaGenerate` |
@@ -96,7 +96,8 @@ If Compose marks `createAndroidComposeRule` as deprecated, import it from `andro
 Akoe works with both.
 
 Start an emulator that has TalkBack, run `./gradlew connectedDebugAndroidTest`, and do not touch the emulator during the
-run. You do not need to turn TalkBack on. A test takes from 15 seconds to a few minutes, about a second per swipe.
+run. You do not need to turn TalkBack on. A test takes from 15 seconds to a few minutes, about a second per swipe. If the
+app asks for a permission when it starts, grant it first, see [Other rules](docs/writing-tests.md#other-rules).
 
 `println(walk)` shows what TalkBack said, also when the test passes. That is the quickest way to learn what to assert, and to
 notice a test that passes without checking anything:
