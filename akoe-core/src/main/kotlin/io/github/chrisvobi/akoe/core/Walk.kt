@@ -3,18 +3,18 @@ package io.github.chrisvobi.akoe.core
 /** Why a walk stopped. */
 enum class WalkEnd {
     /**
-     * TalkBack paused at the end of the window, then wrapped to a stop it visited before the pause: the start or, in a
-     * scrolled list, the first row still on screen. The usual end.
+     * TalkBack paused at the end of the window, then wrapped to the start, or went round what is still on screen and
+     * paused at the same place again without reaching a new stop. The usual end.
      */
     EDGE_THEN_WRAP,
 
-    /** TalkBack came back to the start without pausing at an edge, and its next move was the same as the first time. */
+    /** TalkBack went round from the start to the start again without pausing at an edge or reaching a new stop. */
     WRAP,
 
     /**
-     * Focus came back to an earlier stop that is not the start, other than the wrap after an edge pause, or to a stop
-     * on the way to the top, and TalkBack then made a move it had made before. Coming back alone is no loop: after
-     * scrolling a list TalkBack can focus rows it just left again before it goes on.
+     * TalkBack goes round a few stops without the start or the edge among them. It is a loop only once TalkBack makes
+     * the same move twice without reaching a new stop in between: after scrolling a list it can focus stops it visited
+     * before, even the whole screen, and then go on to new ones.
      */
     LOOP,
 
@@ -44,43 +44,66 @@ internal fun walk(start: Stop, maxSteps: Int, next: () -> TimelineStep): Walk {
     val stops = mutableListOf(start)
     var edgeAt = 0
     var paused = false
+    var atEdge = false
     var end: WalkEnd? = null
     var exit: Stop? = null
-    var last = start.node.identity
-    val returns = Returns(last)
+    val round = Round(start.node.identity)
     var steps = 0
     while (end == null && steps++ < maxSteps) {
         val step = next()
         val stop = step.stop
         if (stop == null) {
             end = WalkEnd.FOCUS_LOST
-        } else if (step.moved || stop.node.identity != last) {
-            paused = false
-            last = stop.node.identity
-            end = stops.arrive(stop, edgeAt, returns)
+        } else if (step.moved || stop.node.identity != round.at) {
+            end = stops.arrive(stop, round, wrapped = atEdge && !step.scrolled())
             if (end == WalkEnd.OTHER_WINDOW) exit = stop
+            paused = false
+            atEdge = false
         } else {
-            if (paused) end = WalkEnd.STUCK
+            atEdge = step.isPause()
+            if (paused) {
+                end = WalkEnd.STUCK
+            } else if (atEdge) {
+                if (round.pausesAgain()) end = WalkEnd.EDGE_THEN_WRAP else edgeAt = stops.size
+            }
             paused = true
-            if (step.isPause()) edgeAt = stops.size
         }
     }
     if (end == WalkEnd.EDGE_THEN_WRAP) return Walk(stops.drop(edgeAt) + stops.take(edgeAt), end)
     return Walk(stops, end ?: WalkEnd.MAX_STEPS, exit)
 }
 
-// Why: after a scroll TalkBack can focus rows it just left again before it goes on; only a repeated move is a loop.
-internal class Returns(private var at: Int? = null) {
-    private val moves = mutableSetOf<Pair<Int?, Int>>()
+// Why: after a scroll TalkBack can visit the whole screen again before new rows; only a round without any is the end.
+internal class Round(start: Int? = null) {
+    private val visited = setOfNotNull(start).toMutableSet()
+    private val moves = mutableListOf<Pair<Int?, Int>>()
+    private val pauses = mutableSetOf<Pair<Int?, Int?>>()
+    private var from: Int? = null
+    private var edge: Int? = null
 
-    var from: Int? = null
+    var at: Int? = start
         private set
 
-    fun loops(identity: Int): Boolean {
+    fun movesTo(identity: Int): List<Int?>? {
+        val move = at to identity
         from = at
         at = identity
-        return !moves.add(from to identity)
+        if (visited.add(identity)) {
+            moves.clear()
+            edge = null
+            return null
+        }
+        val before = moves.indexOf(move)
+        moves += move
+        return if (before == -1) null else moves.drop(before).map { it.first }
     }
+
+    fun pausesAgain(): Boolean {
+        edge = at
+        return !pauses.add(from to at)
+    }
+
+    fun isEdge(identity: Int?) = identity != null && identity == edge
 }
 
 internal class Rewind(val top: Stop?, val missed: WalkEnd?, val exit: Stop? = null)
@@ -88,7 +111,7 @@ internal class Rewind(val top: Stop?, val missed: WalkEnd?, val exit: Stop? = nu
 // Why: TalkBack's wrap after the edge does not scroll a list back, so a walk must start at the top.
 internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Rewind {
     // Why: a leftover edge pause at the top makes the first "previous" wrap, so the rewind climbs back to its start.
-    val returns = Returns()
+    val round = Round()
     var top = from
     var stalled = false
     var result: Rewind? = null
@@ -104,7 +127,7 @@ internal fun rewind(from: Stop, maxSteps: Int, previous: () -> TimelineStep): Re
             !back.moved && stop.node.identity == top.node.identity ->
                 if (back.isPause() || stalled) Rewind(top, null) else null.also { stalled = true }
 
-            returns.loops(stop.node.identity) -> Rewind(stop, WalkEnd.LOOP)
+            round.movesTo(stop.node.identity) != null -> Rewind(stop, WalkEnd.LOOP)
 
             else -> null.also {
                 top = stop
@@ -121,20 +144,18 @@ private fun TimelineStep.isPause() = !focusLeft() && (!timedOut || stop?.speech.
 internal fun TimelineStep.focusLeft() =
     events.any { it is JournalEvent.Focused && it.node.identity != stop?.node?.identity }
 
-private fun MutableList<Stop>.arrive(stop: Stop, edgeAt: Int, returns: Returns): WalkEnd? {
+private fun TimelineStep.scrolled() = events.any { it is JournalEvent.Other && it.type == "scrolled" }
+
+private fun MutableList<Stop>.arrive(stop: Stop, round: Round, wrapped: Boolean): WalkEnd? {
     val start = first().node
-    val loops = returns.loops(stop.node.identity)
-    val visitedAt = indexOfFirst { it.node.identity == stop.node.identity }
+    if (stop.node.windowId != start.windowId) return WalkEnd.OTHER_WINDOW
+    if (none { it.node.identity == stop.node.identity }) add(stop)
+    val repeated = round.movesTo(stop.node.identity)
     return when {
-        stop.node.windowId != start.windowId -> WalkEnd.OTHER_WINDOW
-
-        visitedAt == -1 -> null.also { add(stop) }
-
-        // Why: a top bar that collapsed while the list scrolled can put new stops between the edge and the wrap.
-        visitedAt < edgeAt -> WalkEnd.EDGE_THEN_WRAP.also { if (visitedAt == 0) set(0, stop) }
-
-        loops -> if (returns.from == start.identity) WalkEnd.WRAP else WalkEnd.LOOP
-
-        else -> null
+        wrapped && stop.node.identity == start.identity -> WalkEnd.EDGE_THEN_WRAP.also { set(0, stop) }
+        repeated == null -> null
+        repeated.any(round::isEdge) -> WalkEnd.EDGE_THEN_WRAP
+        start.identity in repeated -> WalkEnd.WRAP
+        else -> WalkEnd.LOOP
     }
 }

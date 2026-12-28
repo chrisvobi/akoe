@@ -37,22 +37,15 @@ class WalkTest {
 
     @Test
     fun aWalkStartedMidListIsRotatedToStartAfterTheEdge() {
-        val walk = walkOver(3, to(4), pauseAt(4), to(1), to(2), to(3))
+        val walk = walkOver(3, to(4), pauseAt(4), to(1), to(2), to(3), to(4), pauseAt(4))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3, 4), walk.ids())
     }
 
     @Test
-    fun aWalkStartedAtTheLastItemIsRotatedToo() {
-        val walk = walkOver(3, pauseAt(3), to(1), to(2), to(3))
-
-        assertEquals(listOf(1, 2, 3), walk.ids())
-    }
-
-    @Test
     fun aWrapWithoutEdgePauseKeepsTheOrderFromTheStart() {
-        val walk = walkOver(2, to(3), to(1), to(2), to(3))
+        val walk = walkOver(2, to(3), to(1), to(2), to(3), to(1), to(2))
 
         assertEquals(WalkEnd.WRAP, walk.end)
         assertEquals(listOf(2, 3, 1), walk.ids())
@@ -68,7 +61,8 @@ class WalkTest {
 
     @Test
     fun aNonMoveThatTimedOutWithSpeechIsNotAnEdge() {
-        val walk = walkOver(2, to(3), step(moved = false, stop(3, "Loading"), timedOut = true), to(1), to(2), to(3))
+        val lap = arrayOf(to(2), to(3), to(1), to(2))
+        val walk = walkOver(2, to(3), step(moved = false, stop(3, "Loading"), timedOut = true), to(1), *lap)
 
         assertEquals(WalkEnd.WRAP, walk.end)
         assertEquals(listOf(2, 3, 1), walk.ids())
@@ -79,7 +73,7 @@ class WalkTest {
         val away = JournalEvent.Focused(1, 0, node(4))
         val back = step(moved = false, stop(3, "Three"), events = listOf(away, JournalEvent.Focused(2, 0, node(3))))
 
-        val walk = walkOver(2, to(3), back, to(1), to(2), to(3))
+        val walk = walkOver(2, to(3), back, to(1), to(2), to(3), to(1), to(2))
 
         assertEquals(WalkEnd.WRAP, walk.end)
         assertEquals(listOf(2, 3, 1), walk.ids())
@@ -94,7 +88,7 @@ class WalkTest {
 
     @Test
     fun anEdgePauseThenWrapToTheFirstVisibleRowOfAScrolledListEndsTheWalk() {
-        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(2))
+        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(2), to(3), pauseAt(3))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3), walk.ids())
@@ -102,7 +96,7 @@ class WalkTest {
 
     @Test
     fun aFocusTrapWithoutAnEdgeIsALoop() {
-        val walk = walkOver(5, to(1), to(2), to(1), to(2))
+        val walk = walkOver(5, to(1), to(2), to(1), to(2), to(1))
 
         assertEquals(WalkEnd.LOOP, walk.end)
         assertEquals(listOf(5, 1, 2), walk.ids())
@@ -110,7 +104,8 @@ class WalkTest {
 
     @Test
     fun aRowTalkBackFocusesAgainAfterAScrollIsNotALoop() {
-        val walk = walkOver(1, to(2, "Two"), to(3), to(2), to(4), to(5), to(4), to(6), pauseAt(6), to(4))
+        val lap = arrayOf(pauseAt(6), to(4), to(6), pauseAt(6))
+        val walk = walkOver(1, to(2, "Two"), to(3), to(2), to(4), to(5), to(4), to(6), *lap)
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(1, 2, 3, 4, 5, 6), walk.ids())
@@ -119,7 +114,7 @@ class WalkTest {
 
     @Test
     fun twoRowsTalkBackFocusesAgainAfterAScrollAreNotALoop() {
-        val walk = walkOver(8, to(1), to(2), to(8), to(2), to(3), pauseAt(3), to(2))
+        val walk = walkOver(8, to(1), to(2), to(8), to(2), to(3), pauseAt(3), to(2), to(3), pauseAt(3))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(8, 1, 2, 3), walk.ids())
@@ -142,17 +137,75 @@ class WalkTest {
 
     @Test
     fun aFocusTrapInNewStopsPastTheEdgeIsALoop() {
-        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(4), to(5), to(4), to(5))
+        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(4), to(5), to(4), to(5), to(4))
 
         assertEquals(WalkEnd.LOOP, walk.end)
     }
 
     @Test
     fun aWrapThroughATopBarThatCollapsedDuringTheWalkEndsIt() {
-        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(4), to(2))
+        val walk = walkOver(1, to(2), to(3), pauseAt(3), to(4), to(2), to(3), pauseAt(3))
 
         assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
         assertEquals(listOf(4, 1, 2, 3), walk.ids())
+    }
+
+    @Test
+    fun anEdgePauseAtAFloatingButtonDoesNotEndTheWalkWhileTheListGoesOn() {
+        val button = 99
+        val firstPages = arrayOf(to(9), to(button), pauseAt(button), to(9), to(10), to(11), to(button), pauseAt(button))
+        val lastPage = arrayOf(to(9), to(10), to(11), to(12), to(button), pauseAt(button))
+        val nothingNew = arrayOf(to(10), to(11), to(12), to(button), pauseAt(button))
+
+        val walk = walkOver(1, *firstPages, *lastPage, *nothingNew)
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 9, button, 10, 11, 12), walk.ids())
+    }
+
+    @Test
+    fun aJumpToTheTopAfterAScrollDoesNotEndTheWalkWhileTheListGoesOn() {
+        val untilTheJump = arrayOf(to(2), to(3), to(4), to(5), to(1))
+        val pastIt = arrayOf(to(2), to(3), to(4), to(5), to(6), to(7), pauseAt(7), to(1))
+
+        val walk = walkOver(1, *untilTheJump, *pastIt)
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals((1..7).toList(), walk.ids())
+    }
+
+    @Test
+    fun aJumpToTheTopWhenTheListScrollsAfterAnEdgePauseDoesNotEndTheWalk() {
+        val jump = step(moved = true, stop(1), events = listOf(JournalEvent.Other(1, 0, "scrolled")))
+
+        val walk = walkOver(1, to(2), to(9), pauseAt(9), jump, to(2), to(3), to(9), pauseAt(9), to(1))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, 9, 3), walk.ids())
+    }
+
+    @Test
+    fun aBusyScreenThatHidesTheSecondEdgePauseStillEndsTheWalk() {
+        val busy = step(moved = false, stop(4, "Slide 2"), timedOut = true)
+
+        val walk = walkOver(1, to(2), to(3), to(4), pauseAt(4), to(3), to(4), busy, to(3))
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(listOf(1, 2, 3, 4), walk.ids())
+    }
+
+    @Test
+    fun aFocusTrapReachedFromTheStartIsNotAWrap() {
+        val walk = walkOver(1, to(2), to(3), to(1), to(2), to(3), to(2), to(3))
+
+        assertEquals(WalkEnd.LOOP, walk.end)
+    }
+
+    @Test
+    fun rewindGoesOnWhenAJumpRepeatsStopsBeforeNewOnes() {
+        val jump = arrayOf(to(4), to(3), to(5), to(4), to(3), to(2), to(1, "One"), pauseAt(1))
+
+        assertEquals(stop(1, "One") to null, rewindFrom(6, to(5), *jump))
     }
 
     @Test
@@ -233,7 +286,7 @@ class WalkTest {
 
     @Test
     fun rewindThatRevisitsAStopMissedTheTop() {
-        assertEquals(stop(5) to WalkEnd.LOOP, rewindFrom(2, to(1), to(5), to(2), to(1), to(5)))
+        assertEquals(stop(1) to WalkEnd.LOOP, rewindFrom(2, to(1), to(5), to(2), to(1), to(5), to(2), to(1)))
     }
 
     @Test

@@ -127,8 +127,8 @@ class AkoeSession internal constructor(
     /**
      * Returns the focused stop if [predicate] accepts it, else swipes "next" until TalkBack stops at a node it accepts,
      * and returns that stop. The focused stop's speech is what TalkBack has said since it focused the node; Akoe waits
-     * for it at most [AkoeConfig.stepTimeoutMs]. Fails with `AkoeAssertionError` if TalkBack makes the same move
-     * between two nodes again, is stuck, or [maxSteps] swipes pass.
+     * for it at most [AkoeConfig.stepTimeoutMs]. Fails with `AkoeAssertionError` if TalkBack goes round without
+     * reaching a new node, is stuck, or [maxSteps] swipes pass.
      */
     fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
@@ -138,23 +138,23 @@ class AkoeSession internal constructor(
             onStop(start)
             if (predicate(start)) return start
         }
-        var last = start?.node?.identity
-        val returns = Returns(last)
+        val round = Round(start?.node?.identity)
         val visited = listOfNotNull(start).toMutableList()
         var paused = false
         repeat(maxSteps) {
             val navigation = navigateNext()
             val stop = navigation.stop ?: fail("TalkBack focused nothing after a swipe.", visited)
             if (predicate(stop)) return stop
-            val moved = navigation.moved || stop.node.identity != last
+            val moved = navigation.moved || stop.node.identity != round.at
             if (moved) {
                 visited += stop
-                if (returns.loops(stop.node.identity)) fail("TalkBack went round the window.", visited)
+                if (round.movesTo(stop.node.identity) != null) fail("TalkBack went round the window.", visited)
             } else if (paused) {
                 fail("Two swipes in a row left TalkBack focus where it was.", visited)
+            } else if (round.pausesAgain()) {
+                fail("TalkBack went round the window.", visited)
             }
             paused = !moved
-            last = stop.node.identity
         }
         fail("No match within $maxSteps swipes.", visited)
     }
