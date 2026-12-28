@@ -665,6 +665,41 @@ class AkoeSessionTest {
     }
 
     @Test
+    fun navigateToWaitsForTheUsageHintAfterTypingWhichTalkBackSaysInTwoUtterances() {
+        focusAndSay(node(1))
+        clock.now = config.quietMs
+        val hint = "Double-tap and hold to long press"
+        val late = mutableListOf(1_600L to "Editing. ", 1_605L to "hello", 2_166L to hint)
+        driver.onEvents = {
+            while (late.isNotEmpty() && clock.now >= late.first().first) {
+                val (time, text) = late.removeFirst()
+                it.record { seq -> JournalEvent.Speech(seq, time, text, "talkback_$time") }
+            }
+        }
+
+        assertEquals(listOf("Editing. ", "hello", hint), session.navigateTo { true }.speech)
+    }
+
+    @Test
+    fun navigateToKeepsTheComposeIdItKnowsWhenALaterReadOfTheNodeHasNone() {
+        val readable = node(1).copy(isCompose = true, composeId = 30)
+        focusAndSay(readable, "Name")
+        session.settledFocus()
+        driver.focused = readable.copy(composeId = null, bounds = Bounds(0, 1, 1, 2))
+
+        assertEquals(readable.copy(bounds = Bounds(0, 1, 1, 2)), session.navigateTo { true }.node)
+    }
+
+    @Test
+    fun navigateToDoesNotGiveANodeTheComposeIdOfAnotherNode() {
+        focusAndSay(node(1).copy(isCompose = true, composeId = 30), "Name")
+        session.settledFocus()
+        driver.focused = node(2).copy(isCompose = true)
+
+        assertEquals(null, session.navigateTo { true }.node.composeId)
+    }
+
+    @Test
     fun navigateToWaitsForASilentFocusedNodeOnlyUntilTheStepTimeout() {
         focusAndSay(node(1))
 

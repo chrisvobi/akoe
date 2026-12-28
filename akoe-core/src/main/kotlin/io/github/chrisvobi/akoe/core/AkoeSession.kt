@@ -133,7 +133,7 @@ class AkoeSession internal constructor(
     fun navigateTo(maxSteps: Int = DEFAULT_MAX_WALK_STEPS, predicate: (Stop) -> Boolean): Stop {
         require(maxSteps > 0) { "maxSteps must be positive, was $maxSteps" }
         driver.awaitHeard(config, pump, clock)
-        val start = driver.focused()?.let { Stop(it, driver.heard(it)) }
+        val start = driver.focused()?.withIdOf(steps.lastOrNull()?.stop?.node)?.let { Stop(it, driver.heard(it)) }
         if (start != null) {
             onStop(start)
             if (predicate(start)) return start
@@ -278,6 +278,10 @@ private fun TimelineStep.navigation(appPackage: String): Navigation {
     requireInApp(stop?.node, appPackage)
     return Navigation(moved, stop)
 }
+
+// Why: while an opening keyboard moves a node, reads of its Compose id fail now and then; the id never changes.
+private fun FocusedNode.withIdOf(known: FocusedNode?): FocusedNode =
+    if (composeId == null && known?.identity == identity) copy(composeId = known.composeId) else this
 
 internal fun requireInApp(node: FocusedNode?, appPackage: String) {
     if (node != null && !node.isKeyboard && node.packageName != appPackage) {

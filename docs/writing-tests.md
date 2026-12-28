@@ -93,6 +93,8 @@ class NotesTalkBackTest {
 - **`navigateTo` looks at the node TalkBack is on before it swipes.** To go on from one match to the next, such as the
   second of two "Delete" buttons, call `navigateNext()` in between. When a button opens a dialog that has a button of the same name, check that the dialog
   has focus first, e.g. with `walkWindow()`, or `navigateTo` can find the old button again.
+- **Right after typing, `navigateTo` returns what TalkBack said while you typed**, e.g. "Editing" and the text. To hear what it
+  says on arriving at the field, swipe away and back: `navigateNext()`, then `navigatePrevious().stop`.
 - **`focusOnTag(tag)` jumps straight to a node.** It needs `Modifier.semantics { testTagsAsResourceId = true }` on a parent
   in the app's code, and does not reach into dialogs. Without that, swipe there:
   `navigateTo { akoe.matches(it, hasTestTag(tag)) }`. The matchers (`hasTestTag`, `hasText`, ...) need no such setup.
