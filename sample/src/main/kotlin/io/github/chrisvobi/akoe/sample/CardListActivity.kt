@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 open class CardListActivity : ComponentActivity() {
 
     protected open val hasFloatingButton = false
+    protected open val hasPinnedBar = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,11 +42,15 @@ open class CardListActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun cards() {
-        // Why: the collapsing bar takes the first scroll, so TalkBack gets no scroll event and stays silent for longer.
-        val collapse = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        val scrolling = if (hasPinnedBar) {
+            TopAppBarDefaults.pinnedScrollBehavior()
+        } else {
+            // Why: the collapsing bar takes the first scroll, so TalkBack gets no scroll event and stays silent longer.
+            TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        }
         Scaffold(
-            Modifier.nestedScroll(collapse.nestedScrollConnection).semantics { testTagsAsResourceId = true },
-            topBar = { LargeTopAppBar({ Text("Cards") }, scrollBehavior = collapse) },
+            Modifier.nestedScroll(scrolling.nestedScrollConnection).semantics { testTagsAsResourceId = true },
+            topBar = { LargeTopAppBar({ Text("Cards") }, scrollBehavior = scrolling) },
             floatingActionButton = { if (hasFloatingButton) addButton() },
         ) { padding ->
             LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -74,6 +79,10 @@ open class CardListActivity : ComponentActivity() {
     private companion object {
         const val CARD_COUNT = 25
     }
+}
+
+class PinnedBarListActivity : CardListActivity() {
+    override val hasPinnedBar = true
 }
 
 class FloatingButtonListActivity : CardListActivity() {
