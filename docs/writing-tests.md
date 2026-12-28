@@ -134,7 +134,8 @@ fun ScreenSession.openWith(button: String): ScreenWalk {
     return walkWindow()
 }
 
-fun ScreenWalk.stopSaying(text: String): Stop = stops.first { it.says(text) }
+fun ScreenWalk.stopSaying(text: String): Stop =
+    stops.firstOrNull { it.says(text) } ?: throw AssertionError("No stop says \"$text\".\n$this")
 ```
 
 A dialog test then starts with `openWith("Delete all").assertStaysInWindow()`. Find a stop by what it says, not by
