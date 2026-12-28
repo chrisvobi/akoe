@@ -90,6 +90,7 @@ internal class Round(start: Int? = null) {
         at = identity
         if (visited.add(identity)) {
             moves.clear()
+            pauses.clear()
             edge = null
             return null
         }
@@ -107,7 +108,7 @@ internal class Round(start: Int? = null) {
 }
 
 // Why: TalkBack pauses on a bar that stays on screen while the list under it is still scrolled down.
-private fun Round.isTop(paused: Boolean, canScrollUp: () -> Boolean) = paused && (!canScrollUp() || pausesAgain())
+private fun Round.isTop(paused: Boolean, canScrollUp: () -> Boolean) = (paused && !canScrollUp()) || pausesAgain()
 
 private fun Round.loopsAt(identity: Int) = movesTo(identity)?.none(::isEdge) ?: false
 

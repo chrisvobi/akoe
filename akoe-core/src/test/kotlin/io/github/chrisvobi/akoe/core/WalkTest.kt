@@ -240,6 +240,17 @@ class WalkTest {
     }
 
     @Test
+    fun theSamePauseAgainDoesNotEndTheWalkWhenNewStopsCameInBetween() {
+        val lastPage = arrayOf(to(3), to(4), to(1), to(2), pauseAt(2))
+        val nothingNew = arrayOf(to(3), to(4), to(1), to(2), pauseAt(2))
+
+        val walk = walkOver(1, to(2), pauseAt(2), *lastPage, to(5), *nothingNew, *nothingNew, canScrollDown = true)
+
+        assertEquals(WalkEnd.EDGE_THEN_WRAP, walk.end)
+        assertEquals(setOf(1, 2, 3, 4, 5), walk.ids().toSet())
+    }
+
+    @Test
     fun aBusyScreenThatHidesTheSecondEdgePauseStillEndsTheWalk() {
         val busy = step(moved = false, stop(4, "Slide 2"), timedOut = true)
 
@@ -379,6 +390,14 @@ class WalkTest {
         val scrolls = pauseWhileTheListScrollsUnder(2)
 
         assertEquals(stop(1, "One") to null, rewindFrom(3, to(2, "Two"), scrolls, to(1, "One"), pauseAt(1)))
+    }
+
+    @Test
+    fun rewindFindsATopThatKeepsMovingOnTheScreen() {
+        val pulses = pauseWhileTheListScrollsUnder(1)
+        val round = arrayOf(to(3), to(2), to(1, "One"), pulses)
+
+        assertEquals(stop(1, "One") to null, rewindFrom(2, to(1, "One"), pulses, *round, *round))
     }
 
     @Test
