@@ -39,8 +39,8 @@ so compare times within one base only.
 ## Known limits
 
 - **TalkBack 16 sometimes jumps to the top of the screen right after it scrolls a list.** It does so without Akoe's Compose
-  rule too. The walk then ends early and a test on that list can fail. Seen in about 1 run in 5 on one app, with a horizontal
-  list inside a vertical one. Look at the walk in the failure message before blaming the app, and run the test again.
+  rule too. A walk and `navigateTo` go on until TalkBack has gone round the screen without reaching anything new, so they
+  still get to the rows after it, but take longer. A long list can then need a higher `maxSteps`.
 - **TalkBack can skip rows of a long list after it scrolls**, for example from row 8 to row 17. The Compose test rule makes
   this more likely, because the scroll takes longer under it. Turn animations off for that test, see
   [Long lists](writing-tests.md#long-lists).
