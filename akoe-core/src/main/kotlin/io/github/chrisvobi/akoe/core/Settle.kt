@@ -30,6 +30,8 @@ internal class Settle(
 ) {
     val events = mutableListOf<JournalEvent>()
 
+    var hintEndsIt = true
+
     var moved = false
         private set
 
@@ -71,7 +73,7 @@ internal class Settle(
             awaitReaction && events.all { it.isGesture || it.isSpeech } -> false
 
             // Why: a stop without speech usually means TalkBack is late, and the next swipe would cut it off.
-            moved && expectFocusChange -> hintHeard() || (quiet >= quietMs && utterances().isNotEmpty())
+            moved && expectFocusChange -> (hintEndsIt && hintHeard()) || (quiet >= quietMs && utterances().isNotEmpty())
 
             moved -> quiet >= quietMs
 
@@ -200,6 +202,8 @@ internal fun DriverClient.heard(node: FocusedNode): List<String> =
 internal fun DriverClient.awaitHeard(config: AkoeConfig, pump: FramePump, clock: Clock) {
     val focus = focused()?.let(::sinceFocus)?.firstOrNull() ?: return
     val settle = Settle(null, true, config.quietMs, focus.time)
+    // Why: TalkBack says typed text in two utterances before the hint, unlike a node it was swiped to.
+    settle.hintEndsIt = false
     awaitSettled(settle, focus.seq - 1, config.stepTimeoutMs, pump, clock)
 }
 
